@@ -31,6 +31,18 @@ public class LogsModel(IDeviceStatusQueryService deviceStatusQueryService) : Pag
 	public int PageSize { get; set; } = 20;
 
 	/// <summary>
+	/// 开始时间，包含此时间
+	/// </summary>
+	[BindProperty(SupportsGet = true, Name = "from")]
+	public DateTimeOffset? From { get; set; }
+
+	/// <summary>
+	/// 结束时间，不包含此时间
+	/// </summary>
+	[BindProperty(SupportsGet = true, Name = "to")]
+	public DateTimeOffset? To { get; set; }
+
+	/// <summary>
 	/// 页面数据
 	/// </summary>
 	public LogListData PageData { get; private set; } = null!;
@@ -50,12 +62,24 @@ public class LogsModel(IDeviceStatusQueryService deviceStatusQueryService) : Pag
 	/// 处理日志总览页加载
 	/// </summary>
 	/// <param name="cancellationToken">取消令牌</param>
-	/// <returns>一个表示异步操作的任务</returns>
-	public async Task OnGetAsync(CancellationToken cancellationToken) =>
-		PageData = await deviceStatusQueryService.GetLogsAsync(
-			User,
-			DeviceKeyword,
-			PageNumber,
-			PageSize,
-			cancellationToken);
+	/// <returns>一个表示异步操作的任务，任务结果为页面或错误状态码</returns>
+	public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken) {
+		if (ModelState["from"]?.Errors.Count > 0 || ModelState["to"]?.Errors.Count > 0) {
+			return BadRequest();
+		}
+
+		try {
+			PageData = await deviceStatusQueryService.GetLogsAsync(
+				User,
+				DeviceKeyword,
+				PageNumber,
+				PageSize,
+				From,
+				To,
+				cancellationToken);
+			return Page();
+		} catch (DeviceStatusQueryException e) {
+			return StatusCode(e.StatusCode);
+		}
+	}
 }

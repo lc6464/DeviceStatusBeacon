@@ -4,11 +4,15 @@ namespace DeviceStatusBeacon.Services;
 
 public sealed partial class DeviceStatusQueryService {
 	/// <inheritdoc/>
-	public async Task<LogListData> GetLogsAsync(ClaimsPrincipal principal, string? deviceKeyword, int pageNumber, int pageSize, CancellationToken cancellationToken = default) =>
-		await GetLogsAsync(CreateQuerySessionAsync(principal), deviceKeyword, pageNumber, pageSize, cancellationToken);
+	public async Task<LogListData> GetLogsAsync(ClaimsPrincipal principal, string? deviceKeyword, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) =>
+		await GetLogsAsync(CreateQuerySessionAsync(principal), deviceKeyword, pageNumber, pageSize, startTime, endTime, cancellationToken);
 
 	/// <inheritdoc/>
-	public async Task<LogListData> GetLogsAsync(DeviceStatusQuerySession session, string? deviceKeyword, int pageNumber, int pageSize, CancellationToken cancellationToken = default) {
+	public async Task<LogListData> GetLogsAsync(DeviceStatusQuerySession session, string? deviceKeyword, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
+		if (startTime.HasValue && endTime.HasValue && startTime.Value >= endTime.Value) {
+			throw new DeviceStatusQueryException(StatusCodes.Status422UnprocessableEntity, "开始时间必须早于结束时间");
+		}
+
 		// 标准化分页选项
 		var normalizedPageNumber = NormalizePageNumber(pageNumber);
 		var normalizedPageSize = NormalizePageSize(pageSize, 1, MaxLogQueryCount);
@@ -17,6 +21,15 @@ public sealed partial class DeviceStatusQueryService {
 		var deviceSearchTerm = IdentitySearchTerm.Create(deviceKeyword, lookupNormalizer);
 		var filteredLogs = BuildAccessibleLogQuery(session)
 			.WhereDeviceMatches(deviceSearchTerm);
+
+		if (startTime.HasValue) {
+			var startTimeUtc = startTime.Value.UtcDateTime;
+			filteredLogs = filteredLogs.Where(log => log.LogTime >= startTimeUtc);
+		}
+		if (endTime.HasValue) {
+			var endTimeUtc = endTime.Value.UtcDateTime;
+			filteredLogs = filteredLogs.Where(log => log.LogTime < endTimeUtc);
+		}
 
 		// 统计查询范围内的日志总量，并按实际总页数纠正页码
 		var totalCount = await filteredLogs.CountAsync(cancellationToken);

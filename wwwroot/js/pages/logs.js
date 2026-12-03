@@ -16,6 +16,35 @@ if (root instanceof HTMLElement) {
     const canViewUsers = root.dataset.canViewUsers === "true";
     const simulatedLogButton = root.querySelector("[data-simulated-log-button]");
 
+    for (const input of root.querySelectorAll("[data-log-time-filter]")) {
+        const parameter = document.getElementById(input.dataset.logTimeFilter);
+        if (!(input instanceof HTMLInputElement) || !(parameter instanceof HTMLInputElement)) {
+            continue;
+        }
+
+        if (parameter.value) {
+            const date = new Date(parameter.value);
+            const localTime = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+            input.value = localTime.toISOString().slice(0, 16);
+        }
+
+        input.addEventListener("input", () => {
+            input.setCustomValidity("");
+            if (!input.value) {
+                parameter.value = "";
+                return;
+            }
+
+            const date = new Date(input.value);
+            const localTime = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+            if (Number.isNaN(date.getTime()) || localTime.toISOString().slice(0, 16) !== input.value) {
+                input.setCustomValidity("所选时间在当前时区无效。");
+                return;
+            }
+            parameter.value = date.toISOString();
+        });
+    }
+
     if (canManageLogs && simulatedLogButton && apiBase) {
         simulatedLogButton.addEventListener("click", () => {
             openSimulatedLogDialog(apiBase, requestVerificationToken);

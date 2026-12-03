@@ -16,6 +16,22 @@ public abstract class ServiceException(int statusCode, string problemTitle, stri
 }
 
 /// <summary>
+/// 表示设备状态查询过程中出现的业务失败。
+/// </summary>
+public sealed class DeviceStatusQueryException(int statusCode, string message)
+	: ServiceException(statusCode, GetProblemTitle(statusCode), message) {
+	/// <summary>
+	/// 获取设备状态查询失败对应的错误标题。
+	/// </summary>
+	/// <param name="statusCode">HTTP 状态码</param>
+	/// <returns>用于 ProblemDetails 的错误标题</returns>
+	private static string GetProblemTitle(int statusCode) => statusCode switch {
+		StatusCodes.Status422UnprocessableEntity => "日志查询条件无效",
+		_ => "设备状态查询失败"
+	};
+}
+
+/// <summary>
 /// 表示在线日志管理操作过程中出现的业务失败。
 /// </summary>
 public sealed class OnlineLogManagementException(int statusCode, string message)
