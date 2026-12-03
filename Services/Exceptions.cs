@@ -46,6 +46,7 @@ public sealed class AccessAdministrationException(int statusCode, string message
 	/// <returns>用于 ProblemDetails 的错误标题</returns>
 	private static string GetProblemTitle(int statusCode) => statusCode switch {
 		StatusCodes.Status400BadRequest => "用户或 API 凭据管理请求无效",
+		StatusCodes.Status403Forbidden => "不允许执行访问管理操作",
 		StatusCodes.Status404NotFound => "目标用户或 API 凭据不存在",
 		StatusCodes.Status409Conflict => "用户或 API 凭据管理状态冲突",
 		StatusCodes.Status422UnprocessableEntity => "用户或 API 凭据管理请求语义无效",

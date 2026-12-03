@@ -115,25 +115,25 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <inheritdoc/>
-	public async Task SetUserRoleAsync(Guid userId, SetUserRoleCommand command, CancellationToken cancellationToken = default) {
+	public async Task SetUserRoleAsync(Guid userId, SetUserRoleCommand command, Guid? executingUserId = null, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 		CommandValidation.EnsureValid(
 			command,
 			message => new AccessAdministrationException(StatusCodes.Status422UnprocessableEntity, message));
 
 		var user = await FindUserByIdAsync(userId);
-		await SetUserRoleAsync(user, command, cancellationToken);
+		await SetUserRoleAsync(user, command, executingUserId, cancellationToken);
 	}
 
 	/// <inheritdoc/>
-	public async Task SetUserRoleAsync(string userName, SetUserRoleCommand command, CancellationToken cancellationToken = default) {
+	public async Task SetUserRoleAsync(string userName, SetUserRoleCommand command, Guid? executingUserId = null, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 		CommandValidation.EnsureValid(
 			command,
 			message => new AccessAdministrationException(StatusCodes.Status422UnprocessableEntity, message));
 
 		var user = await FindUserByNameAsync(userName);
-		await SetUserRoleAsync(user, command, cancellationToken);
+		await SetUserRoleAsync(user, command, executingUserId, cancellationToken);
 	}
 
 	/// <inheritdoc/>
@@ -164,14 +164,16 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <inheritdoc/>
-	public async Task DeleteUserAsync(Guid userId, CancellationToken cancellationToken = default) {
+	public async Task DeleteUserAsync(Guid userId, Guid? executingUserId = null, CancellationToken cancellationToken = default) {
 		var user = await FindUserByIdAsync(userId);
+		EnsureNotExecutingUser(user.Id, executingUserId, "不允许删除当前登录用户");
 		EnsureIdentitySucceeded(await userManager.DeleteAsync(user));
 	}
 
 	/// <inheritdoc/>
-	public async Task DeleteUserAsync(string userName, CancellationToken cancellationToken = default) {
+	public async Task DeleteUserAsync(string userName, Guid? executingUserId = null, CancellationToken cancellationToken = default) {
 		var user = await FindUserByNameAsync(userName);
+		EnsureNotExecutingUser(user.Id, executingUserId, "不允许删除当前登录用户");
 		EnsureIdentitySucceeded(await userManager.DeleteAsync(user));
 	}
 
@@ -196,10 +198,12 @@ public sealed partial class AccessAdministrationService {
 	/// </summary>
 	/// <param name="user">用户实体</param>
 	/// <param name="command">用户角色更新请求</param>
+	/// <param name="executingUserId">执行者用户 ID</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
-	private async Task SetUserRoleAsync(User user, SetUserRoleCommand command, CancellationToken cancellationToken) {
+	private async Task SetUserRoleAsync(User user, SetUserRoleCommand command, Guid? executingUserId, CancellationToken cancellationToken) {
 		EnsureDefinedRole(command.Role, "无效的用户角色");
+		EnsureNotExecutingUser(user.Id, executingUserId, "不允许修改当前登录用户的角色");
 
 		// 获取当前的用户角色
 		var currentRoles = await userManager.GetRolesAsync(user);

@@ -159,24 +159,14 @@ public class SettingsModel(
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	public async Task<IActionResult> OnPostSetRoleAsync(CancellationToken cancellationToken) {
-		var target = await accessAdministrationQueryService.GetUserByNameAsync(UserName, cancellationToken);
-		if (target is null) {
-			return NotFound();
-		}
-
-		if (target.UserId == CurrentUserId && Role != PrincipalRole.Administrator) {
-			ErrorMessage = "不能在当前管理会话中降低自己的管理员角色。";
-			return RedirectToSettingsPage(target.UserName);
-		}
-
 		try {
-			await accessAdministrationService.SetUserRoleAsync(target.UserName, new() {
+			await accessAdministrationService.SetUserRoleAsync(UserName, new() {
 				Role = Role
-			}, cancellationToken);
+			}, CurrentUserId, cancellationToken);
 			StatusMessage = $"用户角色已更新为 {Role}。";
-			return RedirectToSettingsPage(target.UserName);
+			return RedirectToSettingsPage();
 		} catch (AccessAdministrationException e) {
-			return HandleAccessAdministrationException(e, target.UserName);
+			return HandleAccessAdministrationException(e);
 		}
 	}
 
@@ -191,18 +181,13 @@ public class SettingsModel(
 			return NotFound();
 		}
 
-		if (target.UserId == CurrentUserId) {
-			ErrorMessage = "不能在当前管理会话中删除自己。";
-			return RedirectToSettingsPage(target.UserName);
-		}
-
 		if (!string.Equals(DeleteConfirmationUserName?.Trim(), target.UserName, StringComparison.Ordinal)) {
 			ErrorMessage = "删除确认用户名不匹配。";
 			return RedirectToSettingsPage(target.UserName);
 		}
 
 		try {
-			await accessAdministrationService.DeleteUserAsync(target.UserName, cancellationToken);
+			await accessAdministrationService.DeleteUserAsync(target.UserName, CurrentUserId, cancellationToken);
 			StatusMessage = "用户已删除。";
 			return RedirectToPage("/Admin/Users/Index");
 		} catch (AccessAdministrationException e) {

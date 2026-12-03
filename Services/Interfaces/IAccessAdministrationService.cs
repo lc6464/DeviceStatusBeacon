@@ -71,18 +71,20 @@ public interface IAccessAdministrationService {
 	/// </summary>
 	/// <param name="userId">用户 ID</param>
 	/// <param name="command">用户角色更新请求</param>
+	/// <param name="executingUserId">执行者用户 ID</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
-	Task SetUserRoleAsync(Guid userId, SetUserRoleCommand command, CancellationToken cancellationToken = default);
+	Task SetUserRoleAsync(Guid userId, SetUserRoleCommand command, Guid? executingUserId = null, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// 更新指定用户的角色，并在需要时收窄其 API 凭据权限范围。
 	/// </summary>
 	/// <param name="userName">用户名</param>
 	/// <param name="command">用户角色更新请求</param>
+	/// <param name="executingUserId">执行者用户 ID</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
-	Task SetUserRoleAsync(string userName, SetUserRoleCommand command, CancellationToken cancellationToken = default);
+	Task SetUserRoleAsync(string userName, SetUserRoleCommand command, Guid? executingUserId = null, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// 更新指定用户的授权设备范围，并在需要时收窄其 API 凭据权限范围。
@@ -106,17 +108,19 @@ public interface IAccessAdministrationService {
 	/// 删除指定用户。
 	/// </summary>
 	/// <param name="userId">用户 ID</param>
+	/// <param name="executingUserId">执行者用户 ID</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
-	Task DeleteUserAsync(Guid userId, CancellationToken cancellationToken = default);
+	Task DeleteUserAsync(Guid userId, Guid? executingUserId = null, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// 删除指定用户。
 	/// </summary>
 	/// <param name="userName">用户名</param>
+	/// <param name="executingUserId">执行者用户 ID</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
-	Task DeleteUserAsync(string userName, CancellationToken cancellationToken = default);
+	Task DeleteUserAsync(string userName, Guid? executingUserId = null, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// 为指定用户创建 API 凭据。

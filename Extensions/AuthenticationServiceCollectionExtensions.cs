@@ -34,19 +34,11 @@ public static class AuthenticationServiceCollectionExtensions {
 				.AddEntityFrameworkStores<DeviceStatusBeaconContext>()
 				.AddDefaultTokenProviders();
 
-			// 配置默认认证入口
-			// 浏览器页面请求优先走 Identity Cookie
-			// 带 Authorization 头的程序化请求则转发到自定义签名认证方案
-			var authenticationBuilder = services.AddAuthentication(options => {
-				options.DefaultScheme = AuthenticationSchemeNames.Hybrid;
-				options.DefaultAuthenticateScheme = AuthenticationSchemeNames.Hybrid;
+			// 注册签名认证和 Identity Cookie，具体认证方案由页面和 API 的授权策略指定
+			// 公开页面同样通过全局 Cookie 策略识别登录状态，AllowAnonymous 只跳过访问限制
+			var authenticationBuilder = services.AddAuthentication(options =>
 				// 认证挑战默认交回 Identity Cookie，这样页面未登录时才能进入登录跳转分流
-				options.DefaultChallengeScheme = AuthenticationSchemeNames.IdentityCookie;
-			})
-				.AddPolicyScheme(AuthenticationSchemeNames.Hybrid, null, options => options.ForwardDefaultSelector = context =>
-					context.Request.Headers.Authorization.Count > 0
-						? AuthenticationSchemeNames.Signature
-						: AuthenticationSchemeNames.IdentityCookie)
+				options.DefaultChallengeScheme = AuthenticationSchemeNames.IdentityCookie)
 				.AddScheme<AuthenticationSchemeOptions, AuthenticationHandlerV1>(AuthenticationSchemeNames.Signature, null);
 
 			// 挂接 Identity Cookie，并收紧安全戳校验间隔，避免角色或账户状态变更长期滞后
@@ -74,7 +66,7 @@ public static class AuthenticationServiceCollectionExtensions {
 				};
 			});
 
-			// 显式拆分交互式用户、签名式 ApiCredential、设备主体，以及混合可访问的 API 策略
+			// 分别配置交互式用户、API 凭据和设备主体的授权策略
 			// 查询页本身只要求交互式登录，具体可见数据范围继续由服务层按角色和授权关系过滤
 			services.AddAuthorizationBuilder()
 				// 任意已登录后台用户都可进入受保护页面的基础层
@@ -91,7 +83,7 @@ public static class AuthenticationServiceCollectionExtensions {
 					.RequireRole(
 						nameof(PrincipalRole.DeviceManager),
 						nameof(PrincipalRole.Administrator)))
-				// 仅允许签名式 ApiCredential 以查询身份访问相应 API
+				// 仅允许签名式 ApiCredential 以查询身份访问查询类 API
 				// NameIdentifier 在这里用于排除未绑定具体凭据标识的异常主体
 				.AddPolicy(AuthorizationPolicyNames.ApiCredentialQueryAccess, policy => policy
 					.AddAuthenticationSchemes(AuthenticationSchemeNames.Signature)
@@ -106,21 +98,10 @@ public static class AuthenticationServiceCollectionExtensions {
 					.AddAuthenticationSchemes(AuthenticationSchemeNames.Signature)
 					.RequireClaim(ClaimTypes.NameIdentifier)
 					.RequireRole(nameof(PrincipalRole.Administrator)))
-				// 允许交互式用户和签名式 ApiCredential 共享查询类 API
-				.AddPolicy(AuthorizationPolicyNames.UserOrApiCredentialQueryAccess, policy => policy
-					.AddAuthenticationSchemes(AuthenticationSchemeNames.Hybrid)
-					.RequireRole(
-						nameof(PrincipalRole.LimitedQuery),
-						nameof(PrincipalRole.FullQuery),
-						nameof(PrincipalRole.DeviceManager),
-						nameof(PrincipalRole.Administrator)))
-				// 允许交互式管理员用户和签名式管理员凭据共享管理员 API
-				.AddPolicy(AuthorizationPolicyNames.UserOrApiCredentialAdminOnly, policy => policy
-					.AddAuthenticationSchemes(AuthenticationSchemeNames.Hybrid)
-					.RequireRole(nameof(PrincipalRole.Administrator)))
-				// 允许交互式设备管理员 / 管理员与对应的签名式凭据共享设备管理 API
-				.AddPolicy(AuthorizationPolicyNames.UserOrApiCredentialDeviceManagement, policy => policy
-					.AddAuthenticationSchemes(AuthenticationSchemeNames.Hybrid)
+				// 仅允许签名式设备管理员和管理员访问设备管理 API
+				.AddPolicy(AuthorizationPolicyNames.ApiCredentialDeviceManagement, policy => policy
+					.AddAuthenticationSchemes(AuthenticationSchemeNames.Signature)
+					.RequireClaim(ClaimTypes.NameIdentifier)
 					.RequireRole(
 						nameof(PrincipalRole.DeviceManager),
 						nameof(PrincipalRole.Administrator)))
@@ -142,11 +123,6 @@ public static class AuthenticationServiceCollectionExtensions {
 /// 认证方案名称。
 /// </summary>
 public static class AuthenticationSchemeNames {
-	/// <summary>
-	/// 应用默认混合认证入口。
-	/// </summary>
-	public const string Hybrid = "BeaconOrIdentity";
-
 	/// <summary>
 	/// Identity Cookie 认证方案。
 	/// </summary>
@@ -188,19 +164,9 @@ public static class AuthorizationPolicyNames {
 	public const string ApiCredentialAdminOnly = "ApiCredentialAdminOnly";
 
 	/// <summary>
-	/// 允许 User 或 ApiCredential 的查询策略。
+	/// 仅签名式 ApiCredential 设备管理主体。
 	/// </summary>
-	public const string UserOrApiCredentialQueryAccess = "UserOrApiCredentialQueryAccess";
-
-	/// <summary>
-	/// 允许 User 或 ApiCredential 的管理员策略。
-	/// </summary>
-	public const string UserOrApiCredentialAdminOnly = "UserOrApiCredentialAdminOnly";
-
-	/// <summary>
-	/// 允许 User 或 ApiCredential 的设备管理策略。
-	/// </summary>
-	public const string UserOrApiCredentialDeviceManagement = "UserOrApiCredentialDeviceManagement";
+	public const string ApiCredentialDeviceManagement = "ApiCredentialDeviceManagement";
 
 	/// <summary>
 	/// 允许设备或高权限主体提交日志。

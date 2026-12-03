@@ -16,7 +16,7 @@ public class DashboardModel(IDeviceStatusQueryService deviceStatusQueryService) 
 	/// <summary>
 	/// Dashboard 按需加载数据路径
 	/// </summary>
-	public string ActivityApiPath => field ??= Url.Content("~/api/dashboard/activity");
+	public string ActivityApiPath => field ??= Url.Content("~/api/internal/dashboard/activity");
 
 	/// <summary>
 	/// 处理 Dashboard 页面加载

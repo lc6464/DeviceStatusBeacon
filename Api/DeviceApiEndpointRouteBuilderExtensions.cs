@@ -18,22 +18,22 @@ public static class DeviceApiEndpointRouteBuilderExtensions {
 				.WithTags("Devices");
 
 			/*
-			// 创建设备端点，要求用户或 API 凭据具有设备管理权限
-			// 交互式管理 API 后续需要补 CSRF 防护，暂时不发布
+			// 创建设备端点，要求 API 凭据具有设备管理权限
+			// 设备管理端点暂不开放
 			group.MapPost("", DeviceApiHandlers.CreateDeviceAsync)
-				.RequireAuthorization(AuthorizationPolicyNames.UserOrApiCredentialDeviceManagement)
+				.RequireAuthorization(AuthorizationPolicyNames.ApiCredentialDeviceManagement)
 				.WithName("CreateDevice");
 			*/
 
-			// 设备日志端点，要求用户或 API 凭据具有日志提交权限
+			// 设备日志提交端点，允许设备以自身身份提交，允许具有日志提交权限的 API 凭据代设备提交
 			group.MapPost("/{deviceId:guid}/logs", DeviceApiHandlers.CreateOnlineLogAsync)
 				.RequireAuthorization(AuthorizationPolicyNames.LogSubmission)
 				.WithName("CreateDeviceOnlineLog");
 
 			/*
-			// 设备查询相关端点组，要求用户或 API 凭据具有查询访问权限
+			// 设备查询端点组，要求 API 凭据具有查询权限
 			var queryGroup = group.MapGroup("")
-				.RequireAuthorization(AuthorizationPolicyNames.UserOrApiCredentialQueryAccess);
+				.RequireAuthorization(AuthorizationPolicyNames.ApiCredentialQueryAccess);
 
 			queryGroup.MapGet("", DeviceApiHandlers.GetDevicesAsync)
 				.WithName("GetDevices");
@@ -44,9 +44,9 @@ public static class DeviceApiEndpointRouteBuilderExtensions {
 			queryGroup.MapGet("/by-name/{deviceName:identityName}", DeviceApiHandlers.GetDeviceByNameAsync)
 				.WithName("GetDeviceByName");
 
-			// 设备管理相关端点组，要求用户或 API 凭据具有设备管理权限
+			// 设备管理端点组，要求 API 凭据具有设备管理权限
 			var managedDeviceGroup = group.MapGroup("/{deviceId:guid}")
-				.RequireAuthorization(AuthorizationPolicyNames.UserOrApiCredentialDeviceManagement);
+				.RequireAuthorization(AuthorizationPolicyNames.ApiCredentialDeviceManagement);
 
 			managedDeviceGroup.MapPost("/reset-secret-key", DeviceApiHandlers.ResetDeviceSecretKeyAsync)
 				.WithName("ResetDeviceSecretKey");

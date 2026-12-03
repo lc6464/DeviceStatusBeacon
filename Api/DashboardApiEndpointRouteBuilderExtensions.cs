@@ -14,12 +14,11 @@ public static class DashboardApiEndpointRouteBuilderExtensions {
 		/// </summary>
 		/// <returns>当前端点构建器</returns>
 		public IEndpointRouteBuilder MapDashboardApiEndpoints() {
-			var group = endpoints.MapGroup("/api/dashboard")
-				.RequireAuthorization()
+			var group = endpoints.MapGroup("/api/internal/dashboard")
+				.RequireAuthorization(AuthorizationPolicyNames.InteractiveUser)
 				.WithTags("Dashboard");
 
 			group.MapGet("/activity", DashboardApiHandlers.GetActivityAsync)
-				.RequireAuthorization(AuthorizationPolicyNames.InteractiveUser)
 				.WithName("GetDashboardActivity");
 
 			return endpoints;

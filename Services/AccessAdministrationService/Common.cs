@@ -168,6 +168,18 @@ public sealed partial class AccessAdministrationService(
 	}
 
 	/// <summary>
+	/// 确保目标用户不是执行者自身。
+	/// </summary>
+	/// <param name="targetUserId">目标用户 ID</param>
+	/// <param name="executingUserId">执行者用户 ID</param>
+	/// <param name="message">目标用户为执行者自身时使用的错误消息</param>
+	private static void EnsureNotExecutingUser(Guid targetUserId, Guid? executingUserId, string message) {
+		if (targetUserId == executingUserId) {
+			throw new AccessAdministrationException(StatusCodes.Status403Forbidden, message);
+		}
+	}
+
+	/// <summary>
 	/// 确保角色值为已定义的主体角色。
 	/// </summary>
 	/// <param name="role">待校验的角色值</param>
