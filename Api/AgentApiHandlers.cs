@@ -16,12 +16,14 @@ internal static class AgentApiHandlers {
 	/// <param name="context">当前 HTTP 上下文</param>
 	/// <param name="agentChatService">Agent 对话服务</param>
 	/// <param name="antiforgery">防伪令牌服务</param>
+	/// <param name="loggerFactory">日志工厂</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	public static async Task ChatAsync(
 		HttpContext context,
 		IAgentChatService agentChatService,
 		IAntiforgery antiforgery,
+		ILoggerFactory loggerFactory,
 		CancellationToken cancellationToken) {
 		try {
 			// Agent 入口是交互式内部 API，必须和日志写入等内部接口一样校验 CSRF
@@ -31,15 +33,34 @@ internal static class AgentApiHandlers {
 			return;
 		}
 
+		if (!context.Request.HasJsonContentType()) {
+			await ApiProblemResults.CreateProblem(context, StatusCodes.Status415UnsupportedMediaType,
+				"请求内容类型不支持", "请使用 application/json 提交请求。").ExecuteAsync(context);
+			return;
+		}
+
+		AgentChatRequest? request;
+		try {
+			request = await context.Request.ReadFromJsonAsync<AgentChatRequest>(JsonOptions, cancellationToken);
+		} catch (JsonException) {
+			await ApiProblemResults.CreateProblem(context, StatusCodes.Status400BadRequest,
+				"Agent 请求无效", "请求体不是有效的 Agent JSON 数据。").ExecuteAsync(context);
+			return;
+		} catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+			return;
+		}
+
+		if (request is null) {
+			await ApiProblemResults.CreateProblem(context, StatusCodes.Status400BadRequest,
+				"Agent 请求无效", "Agent 请求体不能为空。").ExecuteAsync(context);
+			return;
+		}
+
 		// 这里使用 NDJSON 而不是普通 JSON，方便前端在模型调用和工具执行期间持续刷新状态
 		context.Response.ContentType = "application/x-ndjson; charset=utf-8";
 		context.Response.Headers.CacheControl = "no-store";
 
 		try {
-			// 手动读取请求体，避免 Minimal API 在进入 handler 前绑定失败并直接返回 500
-			var request = await context.Request.ReadFromJsonAsync<AgentChatRequest>(JsonOptions, cancellationToken)
-				?? throw new AgentChatException("Agent 请求体不能为空。");
-
 			// 后端不保存任何会话历史，只在本次请求内注入系统提示词、工具定义并执行工具调用
 			await agentChatService.ProcessAsync(
 				context.User,
@@ -56,8 +77,9 @@ internal static class AgentApiHandlers {
 			// 客户端主动取消请求时无需继续写响应
 		} catch (Exception e) {
 			// 非预期失败也尽量写成 Agent 事件，避免前端只看到一个中断的响应流
+			loggerFactory.CreateLogger(nameof(AgentApiHandlers)).LogError(e, "Agent 请求失败");
 			await WriteEventAsync(context, "error", new {
-				message = $"Agent 请求失败：{e.Message}"
+				message = "Agent 请求失败，请稍后重试。"
 			}, cancellationToken);
 			await WriteEventAsync(context, "done", null, cancellationToken);
 		}

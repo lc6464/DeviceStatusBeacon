@@ -15,6 +15,7 @@ public class SettingsModel(
 	/// 路由中的设备名称
 	/// </summary>
 	[BindProperty(SupportsGet = true, Name = "deviceName")]
+	[FromRoute]
 	public string DeviceName { get; set; } = string.Empty;
 
 	/// <summary>
@@ -33,7 +34,7 @@ public class SettingsModel(
 	/// 设备启用状态
 	/// </summary>
 	[BindProperty]
-	public bool Enabled { get; set; }
+	public bool? Enabled { get; set; }
 
 	/// <summary>
 	/// 删除确认设备名称
@@ -149,12 +150,17 @@ public class SettingsModel(
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	public async Task<IActionResult> OnPostSetEnabledAsync(CancellationToken cancellationToken) {
+		if (!Enabled.HasValue || ModelState[nameof(Enabled)]?.Errors.Count > 0) {
+			ErrorMessage = "设备启用状态无效。";
+			return RedirectToSettingsPage();
+		}
+
 		try {
 			await deviceAdministrationService.SetEnabledAsync(DeviceName, new() {
-				Enabled = Enabled
+				Enabled = Enabled.Value
 			}, cancellationToken);
 
-			StatusMessage = Enabled ? "设备已启用。" : "设备已停用。";
+			StatusMessage = Enabled.Value ? "设备已启用。" : "设备已停用。";
 			return RedirectToSettingsPage();
 		} catch (DeviceAdministrationException e) {
 			return HandleDeviceAdministrationException(e);

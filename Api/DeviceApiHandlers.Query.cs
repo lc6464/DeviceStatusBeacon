@@ -1,4 +1,6 @@
-﻿namespace DeviceStatusBeacon.Api;
+﻿using Microsoft.AspNetCore.Mvc;
+
+namespace DeviceStatusBeacon.Api;
 
 internal static partial class DeviceApiHandlers {
 	/// <summary>
@@ -60,7 +62,7 @@ internal static partial class DeviceApiHandlers {
 	/// <returns>设备详情 API 响应或统一错误响应</returns>
 	public static async Task<IResult> GetDeviceByNameAsync(
 		HttpContext context,
-		string deviceName,
+		[FromRoute] string deviceName,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken) {
 		var session = deviceStatusQueryService.CreateQuerySessionAsync(context.User);
@@ -123,7 +125,7 @@ internal static partial class DeviceApiHandlers {
 	/// <returns>日志列表 API 响应或统一错误响应</returns>
 	public static async Task<IResult> GetDeviceLogsByNameAsync(
 		HttpContext context,
-		string deviceName,
+		[FromRoute] string deviceName,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken,
 		DateTimeOffset? from = null,

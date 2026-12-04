@@ -47,7 +47,7 @@ internal static class ApiProblemResults {
 	/// <param name="title">错误标题</param>
 	/// <param name="detail">错误详情</param>
 	/// <returns>ProblemDetails JSON 响应</returns>
-	private static IResult CreateProblem(HttpContext context, int statusCode, string title, string detail) =>
+	public static IResult CreateProblem(HttpContext context, int statusCode, string title, string detail) =>
 		Results.Problem(ErrorPageHelper.CreateProblemDetails(
 			context,
 			statusCode,

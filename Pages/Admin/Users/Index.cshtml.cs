@@ -1,7 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using DeviceStatusBeacon.Pages;
 
 namespace DeviceStatusBeacon.Pages.Admin.Users;
 

@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Mvc;
 
 namespace DeviceStatusBeacon.Api;
 
@@ -19,7 +20,7 @@ internal static partial class LogApiHandlers {
 	/// <returns>创建成功结果或统一错误响应</returns>
 	public static async Task<IResult> CreateInternalOnlineLogAsync(
 		HttpContext context,
-		string deviceName,
+		[FromRoute] string deviceName,
 		CreateOnlineLogCommand request,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		IOnlineLogManagementService onlineLogManagementService,

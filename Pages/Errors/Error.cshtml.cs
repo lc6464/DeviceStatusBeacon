@@ -92,7 +92,10 @@ public class ErrorModel : PageModel {
 		RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier;
 		OriginalPathAndQuery = $"{Request.PathBase}{exceptionFeature.Path}{Request.QueryString}";
 
-		var (title, detail) = ErrorPageHelper.GetStatusPresentation(statusCode);
+		var (title, detail) = exceptionFeature.Error switch {
+			ServiceException serviceException => (serviceException.ProblemTitle, serviceException.Message),
+			_ => ErrorPageHelper.GetStatusPresentation(statusCode)
+		};
 		PageTitle = title;
 		Description = detail;
 

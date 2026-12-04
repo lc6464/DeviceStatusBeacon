@@ -31,7 +31,7 @@ public class CreateModel(IAccessAdministrationService accessAdministrationServic
 	/// 用户角色
 	/// </summary>
 	[BindProperty]
-	public PrincipalRole Role { get; set; } = PrincipalRole.LimitedQuery;
+	public PrincipalRole? Role { get; set; }
 
 	/// <summary>
 	/// 成功提示
@@ -56,12 +56,17 @@ public class CreateModel(IAccessAdministrationService accessAdministrationServic
 			return RedirectToPage("/Admin/Users/Create");
 		}
 
+		if (!Role.HasValue || ModelState[nameof(Role)]?.Errors.Count > 0) {
+			ErrorMessage = "用户角色无效。";
+			return RedirectToPage("/Admin/Users/Create");
+		}
+
 		try {
 			var result = await accessAdministrationService.CreateUserAsync(new() {
 				UserName = UserName.Trim(),
 				DisplayName = string.IsNullOrEmpty(DisplayName) ? null : DisplayName,
 				Password = Password,
-				Role = Role
+				Role = Role.Value
 			}, cancellationToken);
 
 			StatusMessage = $"用户 {result.UserName} 已创建。";

@@ -14,6 +14,7 @@ internal static class ErrorPageHelper {
 	/// <returns>应当返回给客户端的 HTTP 状态码</returns>
 	public static int GetExceptionStatusCode(Exception? exception) =>
 		exception switch {
+			ServiceException serviceException => serviceException.StatusCode,
 			BadHttpRequestException badHttpRequestException => badHttpRequestException.StatusCode,
 			_ => StatusCodes.Status500InternalServerError
 		};

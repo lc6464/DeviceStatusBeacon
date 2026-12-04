@@ -15,6 +15,7 @@ public class SettingsModel(
 	/// 路由中的用户名
 	/// </summary>
 	[BindProperty(SupportsGet = true, Name = "userName")]
+	[FromRoute]
 	public string UserName { get; set; } = string.Empty;
 
 	/// <summary>
@@ -39,7 +40,7 @@ public class SettingsModel(
 	/// 用户角色
 	/// </summary>
 	[BindProperty]
-	public PrincipalRole Role { get; set; }
+	public PrincipalRole? Role { get; set; }
 
 	/// <summary>
 	/// 删除确认用户名
@@ -159,9 +160,14 @@ public class SettingsModel(
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	public async Task<IActionResult> OnPostSetRoleAsync(CancellationToken cancellationToken) {
+		if (!Role.HasValue || ModelState[nameof(Role)]?.Errors.Count > 0) {
+			ErrorMessage = "用户角色无效。";
+			return RedirectToSettingsPage();
+		}
+
 		try {
 			await accessAdministrationService.SetUserRoleAsync(UserName, new() {
-				Role = Role
+				Role = Role.Value
 			}, CurrentUserId, cancellationToken);
 			StatusMessage = $"用户角色已更新为 {Role}。";
 			return RedirectToSettingsPage();

@@ -69,7 +69,10 @@ try {
 app.UseReverseProxyForwardedHeaders();
 
 // 异常和空响应状态码交给  Error / StatusCode 页面处理
-app.UseExceptionHandler("/error");
+app.UseExceptionHandler(new ExceptionHandlerOptions {
+	ExceptionHandlingPath = "/error",
+	AllowStatusCode404Response = true
+});
 app.UseStatusCodePagesWithReExecute("/status-code/{0}");
 
 app.UseStaticFiles();

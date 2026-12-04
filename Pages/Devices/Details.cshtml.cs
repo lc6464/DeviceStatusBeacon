@@ -13,6 +13,7 @@ public class DetailsModel(IDeviceStatusQueryService deviceStatusQueryService) : 
 	/// 路由中的设备名称
 	/// </summary>
 	[BindProperty(SupportsGet = true, Name = "deviceName")]
+	[FromRoute]
 	public string DeviceName { get; set; } = string.Empty;
 
 	/// <summary>
