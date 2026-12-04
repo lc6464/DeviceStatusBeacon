@@ -30,7 +30,6 @@ public static class DeviceApiEndpointRouteBuilderExtensions {
 				.RequireAuthorization(AuthorizationPolicyNames.LogSubmission)
 				.WithName("CreateDeviceOnlineLog");
 
-			/*
 			// 设备查询端点组，要求 API 凭据具有查询权限
 			var queryGroup = group.MapGroup("")
 				.RequireAuthorization(AuthorizationPolicyNames.ApiCredentialQueryAccess);
@@ -44,6 +43,7 @@ public static class DeviceApiEndpointRouteBuilderExtensions {
 			queryGroup.MapGet("/by-name/{deviceName:identityName}", DeviceApiHandlers.GetDeviceByNameAsync)
 				.WithName("GetDeviceByName");
 
+			/*
 			// 设备管理端点组，要求 API 凭据具有设备管理权限
 			var managedDeviceGroup = group.MapGroup("/{deviceId:guid}")
 				.RequireAuthorization(AuthorizationPolicyNames.ApiCredentialDeviceManagement);

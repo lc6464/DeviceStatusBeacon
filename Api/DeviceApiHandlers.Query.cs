@@ -8,7 +8,7 @@ internal static partial class DeviceApiHandlers {
 	/// <param name="deviceStatusQueryService">设备状态查询服务</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <param name="q">设备名称或显示名称筛选关键字</param>
-	/// <param name="page">页码</param>
+	/// <param name="pageNumber">页码</param>
 	/// <param name="pageSize">每页数量</param>
 	/// <returns>设备列表 API 响应</returns>
 	public static async Task<IResult> GetDevicesAsync(
@@ -16,12 +16,12 @@ internal static partial class DeviceApiHandlers {
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken,
 		string? q = null,
-		int page = 1,
+		int pageNumber = 1,
 		int pageSize = 20) {
 		var devices = await deviceStatusQueryService.GetDevicesAsync(
 			context.User,
 			q,
-			page,
+			pageNumber,
 			pageSize,
 			cancellationToken);
 

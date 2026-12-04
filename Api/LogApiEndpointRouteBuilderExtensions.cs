@@ -10,10 +10,20 @@ public static class LogApiEndpointRouteBuilderExtensions {
 	/// <param name="endpoints">当前应用正在配置的端点路由构建器</param>
 	extension(IEndpointRouteBuilder endpoints) {
 		/// <summary>
-		/// 注册 Log 相关内部 Minimal API 端点。
+		/// 注册 Log 相关 Minimal API 端点。
 		/// </summary>
 		/// <returns>当前端点构建器</returns>
-		public IEndpointRouteBuilder MapLogInternalApiEndpoints() {
+		public IEndpointRouteBuilder MapLogApiEndpoints() {
+			var queryGroup = endpoints.MapGroup("/api/logs")
+				.WithTags("Logs")
+				.RequireAuthorization(AuthorizationPolicyNames.ApiCredentialQueryAccess);
+
+			queryGroup.MapGet("", LogApiHandlers.GetLogsAsync)
+				.WithName("GetLogs");
+
+			queryGroup.MapGet("/{onlineLogId:long}", LogApiHandlers.GetOnlineLogAsync)
+				.WithName("GetOnlineLogById");
+
 			var group = endpoints.MapGroup("/api/internal/logs")
 				.WithTags("InternalLogs");
 

@@ -16,7 +16,7 @@ public static class ApplicationApiEndpointRouteBuilderExtensions {
 		public IEndpointRouteBuilder MapApplicationApiEndpoints() {
 			endpoints.MapDashboardApiEndpoints();
 			endpoints.MapDeviceApiEndpoints();
-			endpoints.MapLogInternalApiEndpoints();
+			endpoints.MapLogApiEndpoints();
 			endpoints.MapAgentInternalApiEndpoints();
 			return endpoints;
 		}
