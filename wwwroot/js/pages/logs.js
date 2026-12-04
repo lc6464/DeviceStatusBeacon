@@ -15,6 +15,21 @@ if (root instanceof HTMLElement) {
     const canManageLogs = root.dataset.canManageLogs === "true";
     const canViewUsers = root.dataset.canViewUsers === "true";
     const simulatedLogButton = root.querySelector("[data-simulated-log-button]");
+    const deviceFilter = document.getElementById("log-device-filter");
+    const exactFilter = document.getElementById("log-exact-filter");
+
+    if (deviceFilter instanceof HTMLInputElement && exactFilter instanceof HTMLInputElement) {
+        exactFilter.addEventListener("change", () => {
+            deviceFilter.placeholder = exactFilter.checked ? "精确设备名称" : "设备名称或显示名称";
+            if (exactFilter.checked) {
+                deviceFilter.pattern = identityNamePattern.source.slice(1, -1);
+                deviceFilter.title = identityNameTitle;
+            } else {
+                deviceFilter.removeAttribute("pattern");
+                deviceFilter.removeAttribute("title");
+            }
+        });
+    }
 
     for (const input of root.querySelectorAll("[data-log-time-filter]")) {
         const parameter = document.getElementById(input.dataset.logTimeFilter);

@@ -86,11 +86,12 @@ public interface IDeviceStatusQueryService {
 	/// <param name="deviceKeyword">设备筛选关键字</param>
 	/// <param name="pageNumber">页码</param>
 	/// <param name="pageSize">每页数量</param>
+	/// <param name="exactDeviceMatch">是否按设备名称精确匹配</param>
 	/// <param name="startTime">开始时间，包含此时间</param>
 	/// <param name="endTime">结束时间，不包含此时间</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为日志列表页数据</returns>
-	Task<LogListData> GetLogsAsync(ClaimsPrincipal principal, string? deviceKeyword, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default);
+	Task<LogListData> GetLogsAsync(ClaimsPrincipal principal, string? deviceKeyword, int pageNumber, int pageSize, bool exactDeviceMatch, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// 获取日志列表页数据。
@@ -99,11 +100,12 @@ public interface IDeviceStatusQueryService {
 	/// <param name="deviceKeyword">设备筛选关键字</param>
 	/// <param name="pageNumber">页码</param>
 	/// <param name="pageSize">每页数量</param>
+	/// <param name="exactDeviceMatch">是否按设备名称精确匹配</param>
 	/// <param name="startTime">开始时间，包含此时间</param>
 	/// <param name="endTime">结束时间，不包含此时间</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为日志列表页数据</returns>
-	Task<LogListData> GetLogsAsync(DeviceStatusQuerySession session, string? deviceKeyword, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default);
+	Task<LogListData> GetLogsAsync(DeviceStatusQuerySession session, string? deviceKeyword, int pageNumber, int pageSize, bool exactDeviceMatch, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// 获取单条在线日志详细信息。

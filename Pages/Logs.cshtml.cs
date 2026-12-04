@@ -19,6 +19,12 @@ public class LogsModel(IDeviceStatusQueryService deviceStatusQueryService) : Pag
 	}
 
 	/// <summary>
+	/// 是否按设备名称精确匹配
+	/// </summary>
+	[BindProperty(SupportsGet = true, Name = "exact")]
+	public bool Exact { get; set; } = false;
+
+	/// <summary>
 	/// 页码
 	/// </summary>
 	[BindProperty(SupportsGet = true, Name = "pageNumber")]
@@ -41,6 +47,11 @@ public class LogsModel(IDeviceStatusQueryService deviceStatusQueryService) : Pag
 	/// </summary>
 	[BindProperty(SupportsGet = true, Name = "to")]
 	public DateTimeOffset? To { get; set; }
+
+	/// <summary>
+	/// 失败提示
+	/// </summary>
+	public string? ErrorMessage { get; private set; }
 
 	/// <summary>
 	/// 页面数据
@@ -68,18 +79,26 @@ public class LogsModel(IDeviceStatusQueryService deviceStatusQueryService) : Pag
 			return BadRequest();
 		}
 
+		var session = deviceStatusQueryService.CreateQuerySessionAsync(User);
 		try {
 			PageData = await deviceStatusQueryService.GetLogsAsync(
-				User,
+				session,
 				DeviceKeyword,
 				PageNumber,
 				PageSize,
+				Exact,
 				From,
 				To,
 				cancellationToken);
 			return Page();
 		} catch (DeviceStatusQueryException e) {
-			return StatusCode(e.StatusCode);
+			ErrorMessage = e.Message;
+			PageData = new(
+				session.ToData(),
+				new(0, 1, Math.Clamp(PageSize, 1, DeviceStatusQueryService.MaxLogQueryCount)),
+				[]);
+			Response.StatusCode = e.StatusCode;
+			return Page();
 		}
 	}
 }

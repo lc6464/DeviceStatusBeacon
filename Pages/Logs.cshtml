@@ -48,16 +48,28 @@
 		}
 	</header>
 
+	@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage)) {
+		<div class="notice notice--danger" role="alert">@Model.ErrorMessage</div>
+	}
+
 	<section class="panel panel--form">
 		<form method="get" class="filter-toolbar">
 			<input type="hidden" name="pageNumber" value="1" />
 			<div class="field field--grow">
-				<label for="log-device-filter" class="field__label">设备筛选</label>
+				<div class="button-row">
+					<label for="log-device-filter" class="field__label">设备筛选</label>
+					<label class="field__label">
+						<input id="log-exact-filter" type="checkbox" name="exact" value="true" checked="@(Model.Exact ? "checked" : null)" />
+						精确匹配设备名称
+					</label>
+				</div>
 				<input id="log-device-filter"
 					   name="device"
 					   value="@Model.DeviceKeyword"
 					   class="field__input"
-					   placeholder="设备名称或显示名称"
+					   placeholder="@(Model.Exact ? "精确设备名称" : "设备名称或显示名称")"
+					   pattern="@(Model.Exact ? @"[A-Za-z\d][A-Za-z\d_\-]{2,62}[A-Za-z\d]" : null)"
+					   title="@(Model.Exact ? "设备名称长度为 4 到 64 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字。" : null)"
 					   data-select-on-focus />
 			</div>
 
@@ -105,7 +117,7 @@
 			}
 			<span class="meta-pill">权限范围 @session.Role.GetDeviceQueryScopeText()</span>
 			@if (!string.IsNullOrWhiteSpace(Model.DeviceKeyword)) {
-				<span class="meta-pill">筛选 @Model.DeviceKeyword</span>
+				<span class="meta-pill">@(Model.Exact ? "精确匹配" : "筛选") @Model.DeviceKeyword</span>
 			}
 		</div>
 	</section>
@@ -117,6 +129,7 @@
 				@if (pagination.HasPreviousPage) {
 					<a asp-page="/Logs"
 					   asp-route-device="@Model.DeviceKeyword"
+					   asp-route-exact="@Model.Exact"
 					   asp-route-from="@Model.From?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
 					   asp-route-to="@Model.To?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
 					   asp-route-pageNumber="@(pagination.PageNumber - 1)"
@@ -131,6 +144,7 @@
 				@if (pagination.HasNextPage) {
 					<a asp-page="/Logs"
 					   asp-route-device="@Model.DeviceKeyword"
+					   asp-route-exact="@Model.Exact"
 					   asp-route-from="@Model.From?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
 					   asp-route-to="@Model.To?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
 					   asp-route-pageNumber="@(pagination.PageNumber + 1)"

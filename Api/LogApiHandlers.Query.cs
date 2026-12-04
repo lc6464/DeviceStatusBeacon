@@ -8,6 +8,7 @@ internal static partial class LogApiHandlers {
 	/// <param name="deviceStatusQueryService">设备状态查询服务</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <param name="device">设备名称或显示名称筛选关键字</param>
+	/// <param name="exact">是否按设备名称精确匹配</param>
 	/// <param name="from">开始时间，包含此时间</param>
 	/// <param name="to">结束时间，不包含此时间</param>
 	/// <param name="pageNumber">页码</param>
@@ -18,6 +19,7 @@ internal static partial class LogApiHandlers {
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken,
 		string? device = null,
+		bool exact = false,
 		DateTimeOffset? from = null,
 		DateTimeOffset? to = null,
 		int pageNumber = 1,
@@ -28,6 +30,7 @@ internal static partial class LogApiHandlers {
 				device,
 				pageNumber,
 				pageSize,
+				exact,
 				from,
 				to,
 				cancellationToken);

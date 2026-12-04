@@ -25,7 +25,7 @@ public sealed partial class DeviceStatusQueryService(DeviceStatusBeaconContext d
 	/// <summary>
 	/// 日志查询允许的最大分页大小。
 	/// </summary>
-	private const int MaxLogQueryCount = 100;
+	internal const int MaxLogQueryCount = 100;
 
 	/// <summary>
 	/// 单设备详情中返回的最近日志数量。

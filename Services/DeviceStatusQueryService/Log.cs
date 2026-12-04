@@ -4,11 +4,11 @@ namespace DeviceStatusBeacon.Services;
 
 public sealed partial class DeviceStatusQueryService {
 	/// <inheritdoc/>
-	public async Task<LogListData> GetLogsAsync(ClaimsPrincipal principal, string? deviceKeyword, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) =>
-		await GetLogsAsync(CreateQuerySessionAsync(principal), deviceKeyword, pageNumber, pageSize, startTime, endTime, cancellationToken);
+	public async Task<LogListData> GetLogsAsync(ClaimsPrincipal principal, string? deviceKeyword, int pageNumber, int pageSize, bool exactDeviceMatch, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) =>
+		await GetLogsAsync(CreateQuerySessionAsync(principal), deviceKeyword, pageNumber, pageSize, exactDeviceMatch: exactDeviceMatch, startTime, endTime, cancellationToken);
 
 	/// <inheritdoc/>
-	public async Task<LogListData> GetLogsAsync(DeviceStatusQuerySession session, string? deviceKeyword, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
+	public async Task<LogListData> GetLogsAsync(DeviceStatusQuerySession session, string? deviceKeyword, int pageNumber, int pageSize, bool exactDeviceMatch, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
 		if (startTime.HasValue && endTime.HasValue && startTime.Value >= endTime.Value) {
 			throw new DeviceStatusQueryException(StatusCodes.Status422UnprocessableEntity, "开始时间必须早于结束时间");
 		}
@@ -17,10 +17,16 @@ public sealed partial class DeviceStatusQueryService {
 		var normalizedPageNumber = NormalizePageNumber(pageNumber);
 		var normalizedPageSize = NormalizePageSize(pageSize, 1, MaxLogQueryCount);
 
-		// 构建当前可读取的日志范围，并应用设备关键字筛选
-		var deviceSearchTerm = IdentitySearchTerm.Create(deviceKeyword, lookupNormalizer);
-		var filteredLogs = BuildAccessibleLogQuery(session)
-			.WhereDeviceMatches(deviceSearchTerm);
+		// 构建当前可读取的日志范围，并应用设备筛选
+		var filteredLogs = BuildAccessibleLogQuery(session);
+		if (exactDeviceMatch && !string.IsNullOrWhiteSpace(deviceKeyword)) {
+			var deviceNameLookup = IdentityNameLookup.TryCreate(deviceKeyword, lookupNormalizer)
+				?? throw new DeviceStatusQueryException(StatusCodes.Status422UnprocessableEntity, "设备名称格式无效，长度应当为 4 到 64 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字");
+			filteredLogs = filteredLogs.WhereDeviceName(deviceNameLookup);
+		} else {
+			var deviceSearchTerm = IdentitySearchTerm.Create(deviceKeyword, lookupNormalizer);
+			filteredLogs = filteredLogs.WhereDeviceMatches(deviceSearchTerm);
+		}
 
 		if (startTime.HasValue) {
 			var startTimeUtc = startTime.Value.UtcDateTime;
