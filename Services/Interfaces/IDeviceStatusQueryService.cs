@@ -108,6 +108,58 @@ public interface IDeviceStatusQueryService {
 	Task<LogListData> GetLogsAsync(DeviceStatusQuerySession session, string? deviceKeyword, int pageNumber, int pageSize, bool exactDeviceMatch, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default);
 
 	/// <summary>
+	/// 按设备名称获取日志列表页数据。
+	/// </summary>
+	/// <param name="principal">当前登录主体</param>
+	/// <param name="deviceName">设备名称</param>
+	/// <param name="pageNumber">页码</param>
+	/// <param name="pageSize">每页数量</param>
+	/// <param name="startTime">开始时间，包含此时间</param>
+	/// <param name="endTime">结束时间，不包含此时间</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>一个表示异步操作的任务，任务结果为日志列表页数据</returns>
+	Task<LogListData> GetLogsByDeviceNameAsync(ClaimsPrincipal principal, string deviceName, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// 按设备名称获取日志列表页数据。
+	/// </summary>
+	/// <param name="session">查询会话</param>
+	/// <param name="deviceName">设备名称</param>
+	/// <param name="pageNumber">页码</param>
+	/// <param name="pageSize">每页数量</param>
+	/// <param name="startTime">开始时间，包含此时间</param>
+	/// <param name="endTime">结束时间，不包含此时间</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>一个表示异步操作的任务，任务结果为日志列表页数据</returns>
+	Task<LogListData> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// 按设备 ID 获取日志列表页数据。
+	/// </summary>
+	/// <param name="principal">当前登录主体</param>
+	/// <param name="deviceId">设备 ID</param>
+	/// <param name="pageNumber">页码</param>
+	/// <param name="pageSize">每页数量</param>
+	/// <param name="startTime">开始时间，包含此时间</param>
+	/// <param name="endTime">结束时间，不包含此时间</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>一个表示异步操作的任务，任务结果为日志列表页数据</returns>
+	Task<LogListData> GetLogsByDeviceIdAsync(ClaimsPrincipal principal, Guid deviceId, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// 按设备 ID 获取日志列表页数据。
+	/// </summary>
+	/// <param name="session">查询会话</param>
+	/// <param name="deviceId">设备 ID</param>
+	/// <param name="pageNumber">页码</param>
+	/// <param name="pageSize">每页数量</param>
+	/// <param name="startTime">开始时间，包含此时间</param>
+	/// <param name="endTime">结束时间，不包含此时间</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>一个表示异步操作的任务，任务结果为日志列表页数据</returns>
+	Task<LogListData> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default);
+
+	/// <summary>
 	/// 获取单条在线日志详细信息。
 	/// </summary>
 	/// <param name="principal">当前登录主体</param>

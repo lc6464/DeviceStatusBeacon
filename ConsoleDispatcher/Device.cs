@@ -13,38 +13,46 @@ public static partial class ConsoleDispatcher {
 		var deviceStatusQuerySession = deviceStatusQueryService.CreatePrivilegedQuerySession();
 		var deviceAdministrationService = sp.GetRequiredService<IDeviceAdministrationService>();
 
-		return argsAfterVerb switch {
-			// device list
-			["list"] => await HandleDeviceListAsync(deviceStatusQueryService, deviceStatusQuerySession),
+		try {
+			return argsAfterVerb switch {
+				// device list
+				["list"] => await HandleDeviceListAsync(deviceStatusQueryService, deviceStatusQuerySession),
 
-			// device query <part-of-name>
-			["query", var partOfName] => await HandleDeviceQueryAsync(deviceStatusQueryService, deviceStatusQuerySession, partOfName),
+				// device query <part-of-name>
+				["query", var partOfName] => await HandleDeviceQueryAsync(deviceStatusQueryService, deviceStatusQuerySession, partOfName),
 
-			// device show <name>
-			["show", var name] => await HandleDeviceShowAsync(deviceStatusQueryService, deviceStatusQuerySession, name),
+				// device show <name>
+				["show", var name] => await HandleDeviceShowAsync(deviceStatusQueryService, deviceStatusQuerySession, name),
 
-			// device history <name> <count>
-			["history", var name, var countString] => await HandleDeviceHistoryAsync(deviceStatusQueryService, deviceStatusQuerySession, name, countString),
+				// device history <name> <count>
+				["history", var name, var countString] => await HandleDeviceHistoryAsync(deviceStatusQueryService, deviceStatusQuerySession, name, countString),
 
-			// device add <name> [display-name]
-			["add", var name, var displayName] => await HandleDeviceAddAsync(deviceAdministrationService, name, displayName),
-			["add", var name] => await HandleDeviceAddAsync(deviceAdministrationService, name),
+				// device add <name> [display-name]
+				["add", var name, var displayName] => await HandleDeviceAddAsync(deviceAdministrationService, name, displayName),
+				["add", var name] => await HandleDeviceAddAsync(deviceAdministrationService, name),
 
-			// device reset-key <name>
-			["reset-key", var name] => await HandleDeviceResetKeyAsync(deviceAdministrationService, name),
+				// device reset-key <name>
+				["reset-key", var name] => await HandleDeviceResetKeyAsync(deviceAdministrationService, name),
 
-			// device rename <old-name> <new-name>
-			["rename", var oldName, var newName] => await HandleDeviceRenameAsync(deviceAdministrationService, oldName, newName),
+				// device rename <old-name> <new-name>
+				["rename", var oldName, var newName] => await HandleDeviceRenameAsync(deviceAdministrationService, oldName, newName),
 
-			// device set-display-name <name> <display-name>
-			["set-display-name", var name, var displayName] => await HandleDeviceSetDisplayNameAsync(deviceAdministrationService, name, displayName),
+				// device set-display-name <name> <display-name>
+				["set-display-name", var name, var displayName] => await HandleDeviceSetDisplayNameAsync(deviceAdministrationService, name, displayName),
 
-			// device delete <name>
-			["delete", var name] => await HandleDeviceDeleteAsync(deviceAdministrationService, name),
+				// device delete <name>
+				["delete", var name] => await HandleDeviceDeleteAsync(deviceAdministrationService, name),
 
-			// 无效的 device 命令参数
-			_ => ExitWithInvalidCommandMessage("device")
-		};
+				// 无效的 device 命令参数
+				_ => ExitWithInvalidCommandMessage("device")
+			};
+		} catch (DeviceStatusQueryException e) {
+			Console.WriteLine(e.Message);
+			return e.StatusCode switch {
+				StatusCodes.Status400BadRequest or StatusCodes.Status422UnprocessableEntity => 3,
+				_ => 6
+			};
+		}
 	}
 
 	/// <summary>

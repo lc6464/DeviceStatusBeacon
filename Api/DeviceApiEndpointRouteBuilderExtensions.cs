@@ -43,6 +43,12 @@ public static class DeviceApiEndpointRouteBuilderExtensions {
 			queryGroup.MapGet("/by-name/{deviceName:identityName}", DeviceApiHandlers.GetDeviceByNameAsync)
 				.WithName("GetDeviceByName");
 
+			queryGroup.MapGet("/{deviceId:guid}/logs", DeviceApiHandlers.GetDeviceLogsByIdAsync)
+				.WithName("GetDeviceLogsById");
+
+			queryGroup.MapGet("/by-name/{deviceName:identityName}/logs", DeviceApiHandlers.GetDeviceLogsByNameAsync)
+				.WithName("GetDeviceLogsByName");
+
 			/*
 			// 设备管理端点组，要求 API 凭据具有设备管理权限
 			var managedDeviceGroup = group.MapGroup("/{deviceId:guid}")

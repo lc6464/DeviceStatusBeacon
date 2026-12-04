@@ -56,10 +56,7 @@ public sealed partial class DeviceStatusQueryService {
 
 	/// <inheritdoc/>
 	public async Task<DeviceSummary?> GetDeviceByNameAsync(DeviceStatusQuerySession session, string deviceName, CancellationToken cancellationToken = default) {
-		var deviceNameLookup = IdentityNameLookup.TryCreate(deviceName, lookupNormalizer);
-		if (deviceNameLookup is null) {
-			return null;
-		}
+		var deviceNameLookup = CreateDeviceNameLookup(deviceName);
 
 		// 构建当前可读取的设备范围，并应用设备名称筛选
 		var filteredDevices = BuildAccessibleDeviceQuery(session)

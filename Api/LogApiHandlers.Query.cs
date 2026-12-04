@@ -35,9 +35,7 @@ internal static partial class LogApiHandlers {
 				to,
 				cancellationToken);
 
-			return Results.Ok(new LogListApiResponse(
-				logs.Pagination,
-				logs.Logs));
+			return Results.Ok(LogListApiResponse.FromData(logs));
 		} catch (DeviceStatusQueryException e) {
 			return ApiProblemResults.FromServiceException(context, e);
 		}

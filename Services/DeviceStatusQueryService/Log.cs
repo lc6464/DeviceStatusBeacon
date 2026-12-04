@@ -9,49 +9,41 @@ public sealed partial class DeviceStatusQueryService {
 
 	/// <inheritdoc/>
 	public async Task<LogListData> GetLogsAsync(DeviceStatusQuerySession session, string? deviceKeyword, int pageNumber, int pageSize, bool exactDeviceMatch, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
-		if (startTime.HasValue && endTime.HasValue && startTime.Value >= endTime.Value) {
-			throw new DeviceStatusQueryException(StatusCodes.Status422UnprocessableEntity, "开始时间必须早于结束时间");
-		}
-
-		// 标准化分页选项
-		var normalizedPageNumber = NormalizePageNumber(pageNumber);
-		var normalizedPageSize = NormalizePageSize(pageSize, 1, MaxLogQueryCount);
-
 		// 构建当前可读取的日志范围，并应用设备筛选
 		var filteredLogs = BuildAccessibleLogQuery(session);
 		if (exactDeviceMatch && !string.IsNullOrWhiteSpace(deviceKeyword)) {
-			var deviceNameLookup = IdentityNameLookup.TryCreate(deviceKeyword, lookupNormalizer)
-				?? throw new DeviceStatusQueryException(StatusCodes.Status422UnprocessableEntity, "设备名称格式无效，长度应当为 4 到 64 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字");
+			var deviceNameLookup = CreateDeviceNameLookup(deviceKeyword);
 			filteredLogs = filteredLogs.WhereDeviceName(deviceNameLookup);
 		} else {
 			var deviceSearchTerm = IdentitySearchTerm.Create(deviceKeyword, lookupNormalizer);
 			filteredLogs = filteredLogs.WhereDeviceMatches(deviceSearchTerm);
 		}
 
-		if (startTime.HasValue) {
-			var startTimeUtc = startTime.Value.UtcDateTime;
-			filteredLogs = filteredLogs.Where(log => log.LogTime >= startTimeUtc);
-		}
-		if (endTime.HasValue) {
-			var endTimeUtc = endTime.Value.UtcDateTime;
-			filteredLogs = filteredLogs.Where(log => log.LogTime < endTimeUtc);
-		}
+		return await QueryLogListAsync(session, filteredLogs, pageNumber, pageSize, startTime, endTime, cancellationToken);
+	}
 
-		// 统计查询范围内的日志总量，并按实际总页数纠正页码
-		var totalCount = await filteredLogs.CountAsync(cancellationToken);
-		normalizedPageNumber = NormalizePageNumberForTotalCount(normalizedPageNumber, normalizedPageSize, totalCount);
+	/// <inheritdoc/>
+	public async Task<LogListData> GetLogsByDeviceNameAsync(ClaimsPrincipal principal, string deviceName, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) =>
+		await GetLogsByDeviceNameAsync(CreateQuerySessionAsync(principal), deviceName, pageNumber, pageSize, startTime, endTime, cancellationToken);
 
-		// 查询当前页的日志列表
-		var logs = await QueryLogsPageAsync(
-			filteredLogs,
-			CalculateSkipCount(normalizedPageNumber, normalizedPageSize),
-			normalizedPageSize,
-			cancellationToken);
+	/// <inheritdoc/>
+	public async Task<LogListData> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
+		var deviceNameLookup = CreateDeviceNameLookup(deviceName);
 
-		return new(
-			session.ToData(),
-			new(totalCount, normalizedPageNumber, normalizedPageSize),
-			logs);
+		var filteredLogs = BuildAccessibleLogQuery(session)
+			.WhereDeviceName(deviceNameLookup);
+		return await QueryLogListAsync(session, filteredLogs, pageNumber, pageSize, startTime, endTime, cancellationToken);
+	}
+
+	/// <inheritdoc/>
+	public async Task<LogListData> GetLogsByDeviceIdAsync(ClaimsPrincipal principal, Guid deviceId, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) =>
+		await GetLogsByDeviceIdAsync(CreateQuerySessionAsync(principal), deviceId, pageNumber, pageSize, startTime, endTime, cancellationToken);
+
+	/// <inheritdoc/>
+	public async Task<LogListData> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
+		var filteredLogs = BuildAccessibleLogQuery(session)
+			.WhereDeviceId(deviceId);
+		return await QueryLogListAsync(session, filteredLogs, pageNumber, pageSize, startTime, endTime, cancellationToken);
 	}
 
 	/// <inheritdoc/>
@@ -78,10 +70,7 @@ public sealed partial class DeviceStatusQueryService {
 
 	/// <inheritdoc/>
 	public Task<IReadOnlyCollection<OnlineLogSummary>> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int take, CancellationToken cancellationToken = default) {
-		var deviceNameLookup = IdentityNameLookup.TryCreate(deviceName, lookupNormalizer);
-		if (deviceNameLookup is null) {
-			return Task.FromResult<IReadOnlyCollection<OnlineLogSummary>>([]);
-		}
+		var deviceNameLookup = CreateDeviceNameLookup(deviceName);
 
 		// 标准化查询数量
 		var normalizedTake = NormalizePageSize(take, 1, MaxLogQueryCount);
@@ -103,6 +92,52 @@ public sealed partial class DeviceStatusQueryService {
 			.WhereDeviceId(deviceId);
 
 		return QueryLogsPageAsync(filteredLogs, 0, normalizedTake, cancellationToken);
+	}
+
+	/// <summary>
+	/// 按日期范围查询日志列表页数据。
+	/// </summary>
+	/// <param name="session">查询会话</param>
+	/// <param name="filteredLogs">已应用权限和设备筛选的日志查询</param>
+	/// <param name="pageNumber">页码</param>
+	/// <param name="pageSize">每页数量</param>
+	/// <param name="startTime">开始时间，包含此时间</param>
+	/// <param name="endTime">结束时间，不包含此时间</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>一个表示异步操作的任务，任务结果为日志列表页数据</returns>
+	private async Task<LogListData> QueryLogListAsync(DeviceStatusQuerySession session, IQueryable<OnlineLog> filteredLogs, int pageNumber, int pageSize, DateTimeOffset? startTime, DateTimeOffset? endTime, CancellationToken cancellationToken) {
+		if (startTime.HasValue && endTime.HasValue && startTime.Value >= endTime.Value) {
+			throw new DeviceStatusQueryException(StatusCodes.Status422UnprocessableEntity, "开始时间必须早于结束时间");
+		}
+
+		// 标准化分页选项
+		var normalizedPageNumber = NormalizePageNumber(pageNumber);
+		var normalizedPageSize = NormalizePageSize(pageSize, 1, MaxLogQueryCount);
+
+		if (startTime.HasValue) {
+			var startTimeUtc = startTime.Value.UtcDateTime;
+			filteredLogs = filteredLogs.Where(log => log.LogTime >= startTimeUtc);
+		}
+		if (endTime.HasValue) {
+			var endTimeUtc = endTime.Value.UtcDateTime;
+			filteredLogs = filteredLogs.Where(log => log.LogTime < endTimeUtc);
+		}
+
+		// 统计查询范围内的日志总量，并按实际总页数纠正页码
+		var totalCount = await filteredLogs.CountAsync(cancellationToken);
+		normalizedPageNumber = NormalizePageNumberForTotalCount(normalizedPageNumber, normalizedPageSize, totalCount);
+
+		// 查询当前页的日志列表
+		var logs = await QueryLogsPageAsync(
+			filteredLogs,
+			CalculateSkipCount(normalizedPageNumber, normalizedPageSize),
+			normalizedPageSize,
+			cancellationToken);
+
+		return new(
+			session.ToData(),
+			new(totalCount, normalizedPageNumber, normalizedPageSize),
+			logs);
 	}
 
 	/// <summary>

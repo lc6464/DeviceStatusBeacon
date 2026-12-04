@@ -26,7 +26,7 @@ public sealed class DeviceStatusQueryException(int statusCode, string message)
 	/// <param name="statusCode">HTTP 状态码</param>
 	/// <returns>用于 ProblemDetails 的错误标题</returns>
 	private static string GetProblemTitle(int statusCode) => statusCode switch {
-		StatusCodes.Status422UnprocessableEntity => "日志查询条件无效",
+		StatusCodes.Status422UnprocessableEntity => "查询条件无效",
 		_ => "设备状态查询失败"
 	};
 }

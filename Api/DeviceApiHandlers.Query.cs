@@ -25,9 +25,7 @@ internal static partial class DeviceApiHandlers {
 			pageSize,
 			cancellationToken);
 
-		return Results.Ok(new DeviceListApiResponse(
-			devices.Pagination,
-			devices.Devices));
+		return Results.Ok(DeviceListApiResponse.FromData(devices));
 	}
 
 	/// <summary>
@@ -72,5 +70,79 @@ internal static partial class DeviceApiHandlers {
 			cancellationToken);
 
 		return deviceDetails is null ? ApiProblemResults.DeviceNotFound(context) : Results.Ok(deviceDetails);
+	}
+
+	/// <summary>
+	/// 按设备 ID 获取日志列表。
+	/// </summary>
+	/// <param name="context">当前 HTTP 上下文</param>
+	/// <param name="deviceId">设备 ID</param>
+	/// <param name="deviceStatusQueryService">设备状态查询服务</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <param name="from">开始时间，包含此时间</param>
+	/// <param name="to">结束时间，不包含此时间</param>
+	/// <param name="pageNumber">页码</param>
+	/// <param name="pageSize">每页数量</param>
+	/// <returns>日志列表 API 响应或统一错误响应</returns>
+	public static async Task<IResult> GetDeviceLogsByIdAsync(
+		HttpContext context,
+		Guid deviceId,
+		IDeviceStatusQueryService deviceStatusQueryService,
+		CancellationToken cancellationToken,
+		DateTimeOffset? from = null,
+		DateTimeOffset? to = null,
+		int pageNumber = 1,
+		int pageSize = 20) {
+		try {
+			var logs = await deviceStatusQueryService.GetLogsByDeviceIdAsync(
+				context.User,
+				deviceId,
+				pageNumber,
+				pageSize,
+				from,
+				to,
+				cancellationToken);
+
+			return Results.Ok(LogListApiResponse.FromData(logs));
+		} catch (DeviceStatusQueryException e) {
+			return ApiProblemResults.FromServiceException(context, e);
+		}
+	}
+
+	/// <summary>
+	/// 按设备名称获取日志列表。
+	/// </summary>
+	/// <param name="context">当前 HTTP 上下文</param>
+	/// <param name="deviceName">设备名称</param>
+	/// <param name="deviceStatusQueryService">设备状态查询服务</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <param name="from">开始时间，包含此时间</param>
+	/// <param name="to">结束时间，不包含此时间</param>
+	/// <param name="pageNumber">页码</param>
+	/// <param name="pageSize">每页数量</param>
+	/// <returns>日志列表 API 响应或统一错误响应</returns>
+	public static async Task<IResult> GetDeviceLogsByNameAsync(
+		HttpContext context,
+		string deviceName,
+		IDeviceStatusQueryService deviceStatusQueryService,
+		CancellationToken cancellationToken,
+		DateTimeOffset? from = null,
+		DateTimeOffset? to = null,
+		int pageNumber = 1,
+		int pageSize = 20) {
+		try {
+			var logs = await deviceStatusQueryService.GetLogsByDeviceNameAsync(
+				context.User,
+				deviceName,
+				pageNumber,
+				pageSize,
+				from,
+				to,
+				cancellationToken);
+
+			return Results.Ok(LogListApiResponse.FromData(logs));
+		} catch (DeviceStatusQueryException e) {
+			return ApiProblemResults.FromServiceException(context, e);
+		}
 	}
 }

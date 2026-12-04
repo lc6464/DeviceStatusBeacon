@@ -221,6 +221,8 @@ public sealed class AgentChatService(HttpClient httpClient, IDeviceStatusQuerySe
 		} catch (JsonException) {
 			// 参数解析失败作为工具结果返回给模型，让模型有机会修正参数后继续调用
 			return CreateToolError("工具参数不是合法 JSON。");
+		} catch (DeviceStatusQueryException e) {
+			return CreateToolError(e.Message);
 		}
 	}
 
