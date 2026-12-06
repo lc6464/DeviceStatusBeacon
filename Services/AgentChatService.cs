@@ -525,17 +525,15 @@ public sealed class AgentChatService(HttpClient httpClient, IDeviceStatusQuerySe
 			: $"{normalizedEndpoint}/chat/completions";
 	}
 
-	private static AgentToolResult CreateToolSuccess(object result, string summary) {
+	private static AgentToolResult CreateToolSuccess(object result, string summary) =>
 		// Content 是完整工具结果，前端会持久化到 tool 消息供下一轮模型继续使用
-		return new(true, JsonSerializer.Serialize(result, JsonOptions), summary);
-	}
+		new(true, JsonSerializer.Serialize(result, JsonOptions), summary);
 
-	private static AgentToolResult CreateToolError(string message) {
+	private static AgentToolResult CreateToolError(string message) =>
 		// 工具错误也作为 JSON 内容返回给模型，保持 function calling 协议形态一致
-		return new(false, JsonSerializer.Serialize(new {
+		new(false, JsonSerializer.Serialize(new {
 			Error = message
 		}, JsonOptions), message);
-	}
 
 	private static object MapDeviceSummary(DeviceSummary device) => new {
 		device.DeviceId,
@@ -598,6 +596,8 @@ public sealed class AgentChatService(HttpClient httpClient, IDeviceStatusQuerySe
 		return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 	}
 
+#pragma warning disable IDE0079 // 请删除不必要的忽略
+#pragma warning disable IDE0046 // 转换为条件表达式
 	private static long? GetLong(JsonElement arguments, string propertyName) {
 		// 模型可能把数字参数生成为字符串，这里同时兼容 number 和 string
 		if (!arguments.TryGetProperty(propertyName, out var value)) {
@@ -611,6 +611,8 @@ public sealed class AgentChatService(HttpClient httpClient, IDeviceStatusQuerySe
 		}
 		return null;
 	}
+#pragma warning restore IDE0046 // 转换为条件表达式
+#pragma warning restore IDE0079 // 请删除不必要的忽略
 
 	private static int GetBoundedInt(JsonElement arguments, string propertyName, int defaultValue, int minimum, int maximum) {
 		// take 等数量参数必须做边界收敛，避免一次工具调用返回过多数据
