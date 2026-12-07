@@ -5,6 +5,16 @@ const deviceNamePlaceholder = "DeviceNamePlaceholder";
 const userNamePlaceholder = "UserNamePlaceholder";
 const identityNamePattern = /^[A-Za-z\d][A-Za-z\d_\-]{2,62}[A-Za-z\d]$/;
 const identityNameTitle = "设备名称长度为 4 到 64 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字。";
+// 日志详情和消息修改后的重新渲染共用同一个时间格式化器
+const dateTimeFormatter = new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+});
 const root = document.querySelector("[data-log-details-root]");
 
 if (root instanceof HTMLElement) {
@@ -19,10 +29,11 @@ if (root instanceof HTMLElement) {
     const exactFilter = document.getElementById("log-exact-filter");
 
     if (deviceFilter instanceof HTMLInputElement && exactFilter instanceof HTMLInputElement) {
+        // 普通搜索允许名称片段，只有精确匹配时才应用完整设备名称规则
         exactFilter.addEventListener("change", () => {
             deviceFilter.placeholder = exactFilter.checked ? "精确设备名称" : "设备名称或显示名称";
             if (exactFilter.checked) {
-                deviceFilter.pattern = identityNamePattern.source.slice(1, -1);
+                deviceFilter.pattern = identityNamePattern.source;
                 deviceFilter.title = identityNameTitle;
             } else {
                 deviceFilter.removeAttribute("pattern");
@@ -32,6 +43,7 @@ if (root instanceof HTMLElement) {
     }
 
     for (const input of root.querySelectorAll("[data-log-time-filter]")) {
+        // 可见控件显示本地时间，对应隐藏字段保存实际提交的 UTC 参数
         const parameter = document.getElementById(input.dataset.logTimeFilter);
         if (!(input instanceof HTMLInputElement) || !(parameter instanceof HTMLInputElement)) {
             continue;
@@ -52,6 +64,7 @@ if (root instanceof HTMLElement) {
 
             const date = new Date(input.value);
             const localTime = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+            // 转回本地文本后比较，拒绝夏令时切换期间被 Date 自动调整的无效时间
             if (Number.isNaN(date.getTime()) || localTime.toISOString().slice(0, 16) !== input.value) {
                 input.setCustomValidity("所选时间在当前时区无效。");
                 return;
@@ -60,31 +73,28 @@ if (root instanceof HTMLElement) {
         });
     }
 
-    if (canManageLogs && simulatedLogButton && apiBase) {
+    if (canManageLogs) {
         simulatedLogButton.addEventListener("click", () => {
             openSimulatedLogDialog(apiBase, requestVerificationToken);
         });
     }
 
-    if (apiBase) {
-        for (const button of root.querySelectorAll("[data-log-id]")) {
-            button.addEventListener("click", () => {
-                const logId = button.getAttribute("data-log-id");
-                if (logId) {
-                    void openLogDetails(apiBase, logId, {
-                        deviceDetailsUrlTemplate,
-                        userDetailsUrlTemplate,
-                        requestVerificationToken,
-                        canManageLogs,
-                        canViewUsers,
-                        sourceButton: button
-                    });
-                }
+    for (const button of root.querySelectorAll("[data-log-id]")) {
+        button.addEventListener("click", () => {
+            const logId = button.getAttribute("data-log-id");
+            void openLogDetails(apiBase, logId, {
+                deviceDetailsUrlTemplate,
+                userDetailsUrlTemplate,
+                requestVerificationToken,
+                canManageLogs,
+                canViewUsers,
+                sourceButton: button
             });
-        }
+        });
     }
 }
 
+// 创建模拟提交表单，校验通过后由内部 API 记录日志
 function openSimulatedLogDialog(apiUrl, requestVerificationToken) {
     const deviceNameInput = createElement("input", {
         className: "field__input",
@@ -92,7 +102,7 @@ function openSimulatedLogDialog(apiUrl, requestVerificationToken) {
             id: "simulated-log-device-name",
             minlength: 4,
             maxlength: 64,
-            pattern: "[A-Za-z\\d][A-Za-z\\d_\\-]{2,62}[A-Za-z\\d]",
+            pattern: identityNamePattern.source,
             placeholder: "设备名称",
             title: identityNameTitle
         }
@@ -155,6 +165,7 @@ function openSimulatedLogDialog(apiUrl, requestVerificationToken) {
     });
 }
 
+// 读取并校验用户输入，提交失败时保留弹窗内容供修改和重试
 async function submitSimulatedLog(apiUrl, requestVerificationToken, {
     deviceNameInput,
     addressesInput,
@@ -232,6 +243,7 @@ function createField(label, input) {
     });
 }
 
+// 地址支持逗号和换行分隔，保留空项以识别连续分隔符等输入错误
 function parseAddressList(value) {
     const normalizedValue = value.trim();
     if (!normalizedValue) {
@@ -251,6 +263,7 @@ function parseAddressList(value) {
     };
 }
 
+// 先打开加载占位，再读取详情；读取期间禁用来源按钮，避免重复打开
 async function openLogDetails(apiBase, logId, options) {
     const { sourceButton } = options;
     const modal = openLoadingLogDetailsDialog(logId);
@@ -303,13 +316,11 @@ function openLoadingLogDetailsDialog(logId) {
     return modal;
 }
 
+// 根据页面管理能力生成操作按钮，修改消息后沿用同一份配置刷新详情
 function updateLogDetailsDialog(apiBase, modal, onlineLog, options) {
     const {
-        deviceDetailsUrlTemplate,
-        userDetailsUrlTemplate,
         requestVerificationToken,
         canManageLogs,
-        canViewUsers,
         sourceButton
     } = options;
 
@@ -323,11 +334,7 @@ function updateLogDetailsDialog(apiBase, modal, onlineLog, options) {
         editButton.addEventListener("click", () => {
             openEditMessageDialog(apiBase, onlineLog, requestVerificationToken, updatedMessage => {
                 onlineLog.message = updatedMessage;
-                modal.setContent(createLogDetailsContent(onlineLog, {
-                    canViewUsers,
-                    deviceDetailsUrlTemplate,
-                    userDetailsUrlTemplate
-                }));
+                modal.setContent(createLogDetailsContent(onlineLog, options));
                 updateLogListMessage(sourceButton, updatedMessage);
             });
         });
@@ -341,11 +348,7 @@ function updateLogDetailsDialog(apiBase, modal, onlineLog, options) {
 
     closeButton.addEventListener("click", () => modal.close());
 
-    modal.setContent(createLogDetailsContent(onlineLog, {
-        canViewUsers,
-        deviceDetailsUrlTemplate,
-        userDetailsUrlTemplate
-    }));
+    modal.setContent(createLogDetailsContent(onlineLog, options));
     modal.footerElement.replaceChildren(createElement("div", {
         className: "modal-dialog__button-row",
         children: footerChildren
@@ -359,14 +362,14 @@ function showLogDetailsError(modal, message) {
     }));
 }
 
+// 详情字段按后端契约读取
+// 提交用户可能不存在，且用户详情链接仅对管理员显示
 function createLogDetailsContent(onlineLog, { canViewUsers, deviceDetailsUrlTemplate, userDetailsUrlTemplate }) {
-    const reportedAddresses = Array.isArray(onlineLog.reportedAddresses)
-        ? onlineLog.reportedAddresses
-        : [];
     const deviceUrl = createTemplateUrl(deviceDetailsUrlTemplate, deviceNamePlaceholder, onlineLog.deviceName);
-    const userUrl = canViewUsers
-        ? createTemplateUrl(userDetailsUrlTemplate, userNamePlaceholder, onlineLog.submittedByUserName)
-        : null;
+    let userUrl = null;
+    if (canViewUsers && onlineLog.submittedByUserName != null) {
+        userUrl = createTemplateUrl(userDetailsUrlTemplate, userNamePlaceholder, onlineLog.submittedByUserName);
+    }
 
     return createElement("div", {
         className: "log-details",
@@ -378,10 +381,10 @@ function createLogDetailsContent(onlineLog, { canViewUsers, deviceDetailsUrlTemp
                     name: onlineLog.deviceName,
                     href: deviceUrl
                 })],
-                ["日志时间", formatLocalDateTime(onlineLog.logTime)],
-                ["来源地址", onlineLog.reporterRemoteAddress || "未知", "code-text"],
+                ["日志时间", dateTimeFormatter.format(new Date(onlineLog.logTime))],
+                ["来源地址", onlineLog.reporterRemoteAddress ?? "未知", "code-text"],
                 ["提交者", createSubmittedByElement(onlineLog, userUrl)],
-                ["提交消息", getMessageText(onlineLog.message)]
+                ["提交消息", onlineLog.message ?? "暂无消息"]
             ]),
             createElement("section", {
                 className: "log-details__section",
@@ -390,13 +393,14 @@ function createLogDetailsContent(onlineLog, { canViewUsers, deviceDetailsUrlTemp
                         className: "log-details__section-title",
                         text: "完整 IP 地址列表"
                     }),
-                    createAddressList(reportedAddresses)
+                    createAddressList(onlineLog.reportedAddresses)
                 ]
             })
         ]
     });
 }
 
+// 普通值写入文本，设备身份和提交者等复杂内容由调用方提供 DOM 节点
 function createDetailsGrid(rows) {
     const list = createElement("dl", {
         className: "log-details__grid"
@@ -419,7 +423,7 @@ function createDetailsGrid(rows) {
         if (value instanceof Node) {
             valueElement.append(value);
         } else {
-            valueElement.textContent = value ?? "未知";
+            valueElement.textContent = value;
         }
 
         row.append(valueElement);
@@ -446,11 +450,12 @@ function createAddressList(addresses) {
     });
 }
 
+// 设备自身提交和提交用户已被删除时都没有用户信息，使用统一说明
 function createSubmittedByElement(onlineLog, userUrl) {
     const userName = onlineLog.submittedByUserName;
     const displayName = onlineLog.submittedByUserDisplayName;
 
-    if (!userName && !displayName) {
+    if (userName == null) {
         return createElement("span", {
             className: "log-details__muted",
             text: "提交者为设备自身或提交用户已不存在"
@@ -459,22 +464,22 @@ function createSubmittedByElement(onlineLog, userUrl) {
 
     return createEntityIdentity({
         displayName,
-        name: userName ?? "用户名未知",
-        href: userName ? userUrl : null
+        name: userName,
+        href: userUrl
     });
 }
 
 function createEntityIdentity({ displayName, name, href }) {
     const children = [];
 
-    if (displayName) {
+    if (displayName != null) {
         children.push(createElement("span", {
             className: "entity-identity__display",
             text: displayName
         }));
     }
 
-    if (href) {
+    if (href != null) {
         children.push(createElement("a", {
             className: "entity-identity__name entity-identity__link",
             text: name,
@@ -554,6 +559,7 @@ function openEditMessageDialog(apiBase, onlineLog, requestVerificationToken, onU
     });
 }
 
+// 空白输入按清空消息提交，成功后同步列表与详情，失败时恢复按钮供重试
 async function saveMessage(apiBase, onlineLogId, value, requestVerificationToken, { saveButton, cancelButton, errorElement, modal, onUpdated }) {
     const nextMessage = value.trim() || null;
     setButtonsDisabled([saveButton, cancelButton], true);
@@ -628,7 +634,7 @@ function updateLogListMessage(sourceButton, message) {
     const item = sourceButton.closest("[data-log-item]");
     const target = item?.querySelector("[data-log-message-value]");
     if (target) {
-        target.textContent = getMessageText(message);
+        target.textContent = message ?? "暂无消息";
     }
 }
 
@@ -652,39 +658,12 @@ function setButtonsDisabled(buttons, disabled) {
     }
 }
 
-function getMessageText(message) {
-    return message?.trim() || "暂无消息";
-}
-
+// 模板由 Razor 生成并包含应用子目录，名称作为单个路径片段编码
 function createTemplateUrl(template, placeholder, value) {
-    if (!template || !value) {
-        return null;
-    }
-
     return template.replace(placeholder, encodeURIComponent(value));
 }
 
-function formatLocalDateTime(value) {
-    if (!value) {
-        return "未知";
-    }
-
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-        return "未知";
-    }
-
-    return new Intl.DateTimeFormat("zh-CN", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false
-    }).format(date);
-}
-
+// 失败响应可能来自代理或错误页，只有可解析的 JSON 才尝试读取业务说明
 async function readProblemMessage(response, fallbackMessage) {
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.includes("application/problem+json") && !contentType.includes("application/json")) {

@@ -5,6 +5,15 @@ const activeSessionKey = "deviceStatusBeacon.agent.activeSession.v1";
 const endpointKey = "deviceStatusBeacon.agent.endpoint.v1";
 const modelKey = "deviceStatusBeacon.agent.model.v1";
 const apiKeyStorageKey = "deviceStatusBeacon.agent.apiKey.v1";
+// 工具步骤会反复渲染，显示名称映射只创建一次
+const toolDisplayNames = {
+    get_system_time: "系统时间",
+    get_system_overview: "系统概览",
+    list_devices: "设备列表",
+    get_device_details: "设备详情",
+    get_device_logs: "设备日志",
+    get_log_details: "日志详情"
+};
 
 const root = document.querySelector("[data-agent-root]");
 
@@ -12,6 +21,7 @@ if (root instanceof HTMLElement) {
     initializeAgent(root);
 }
 
+// 绑定会话和输入事件，从浏览器存储恢复模型配置及最近对话
 function initializeAgent(root) {
     const apiUrl = root.dataset.agentApiUrl;
     const requestVerificationToken = root.dataset.requestVerificationToken;
@@ -46,6 +56,7 @@ function initializeAgent(root) {
     };
     ensureActiveSession(state);
 
+    // 模型配置保存在本地，API Key 仅保存在当前标签页的 sessionStorage
     endpointInput.value = localStorage.getItem(endpointKey) || "https://api.deepseek.com";
     modelInput.value = localStorage.getItem(modelKey) || "deepseek-chat";
     apiKeyInput.value = sessionStorage.getItem(apiKeyStorageKey) || "";
@@ -100,6 +111,7 @@ function initializeAgent(root) {
     }
 }
 
+// 当前轮次先临时显示，收到成功结果和模型消息后才写入会话历史
 async function sendMessage({
     state,
     apiUrl,
@@ -194,6 +206,7 @@ async function sendMessage({
     }
 }
 
+// 逐行读取 NDJSON，按事件更新临时轮次及工具执行状态
 async function readAgentStream(response, pendingRound, statusElement, onUpdate) {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -207,6 +220,7 @@ async function readAgentStream(response, pendingRound, statusElement, onUpdate) 
             break;
         }
 
+        // 网络分块不一定在行尾结束，最后一段留给下一次读取继续拼接
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
@@ -255,6 +269,7 @@ async function readAgentStream(response, pendingRound, statusElement, onUpdate) 
     };
 }
 
+// 根据 toolCallId 更新原步骤；未找到开始记录时直接补充结束记录
 function updateToolStep(toolSteps, payload) {
     const toolCallId = payload?.toolCallId;
     const existingStep = toolSteps.find(step => step.toolCallId === toolCallId);
@@ -331,6 +346,7 @@ function renderChat(target, session) {
     target.scrollTop = target.scrollHeight;
 }
 
+// 临时轮次接在已有历史之后显示，不提前修改已保存的轮次
 function renderPendingRound(target, session, pendingRound) {
     target.replaceChildren();
 
@@ -395,16 +411,10 @@ function createToolSummary(toolSteps) {
 }
 
 function getToolDisplayName(name) {
-    return {
-        get_system_time: "系统时间",
-        get_system_overview: "系统概览",
-        list_devices: "设备列表",
-        get_device_details: "设备详情",
-        get_device_logs: "设备日志",
-        get_log_details: "日志详情"
-    }[name] ?? name;
+    return toolDisplayNames[name] ?? name;
 }
 
+// 本地历史可能来自旧版本或被修改，解析失败时回落为空会话列表
 function loadSessions() {
     try {
         const sessions = JSON.parse(localStorage.getItem(sessionsKey) || "[]");
@@ -414,6 +424,7 @@ function loadSessions() {
     }
 }
 
+// 删除或恢复历史后重新确定当前会话，列表为空时创建一个新会话
 function ensureActiveSession(state) {
     if (!state.sessions.some(session => session.id === state.activeSessionId)) {
         state.activeSessionId = state.sessions[0]?.id ?? null;
@@ -449,6 +460,7 @@ function createSession() {
     };
 }
 
+// 按更新时间保留最近会话，并限制每个会话保存的轮数
 function pruneSessions(sessions) {
     return sessions
         .map(session => ({
@@ -482,6 +494,7 @@ function saveProvider(endpointInput, modelInput, apiKeyInput) {
     sessionStorage.setItem(apiKeyStorageKey, apiKeyInput.value.trim());
 }
 
+// 请求模型时只拼接已保存的协议消息，工具展示摘要不参与请求
 function flattenModelMessages(session) {
     return session.rounds.flatMap(round => Array.isArray(round.modelMessages) ? round.modelMessages : []);
 }
@@ -490,6 +503,7 @@ function createSessionTitle(text) {
     return text.length > 24 ? `${text.slice(0, 24)}...` : text;
 }
 
+// 请求失败时兼容业务 JSON 与非 JSON 响应，后者使用默认提示
 async function readProblemMessage(response, fallbackMessage) {
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.includes("application/problem+json") && !contentType.includes("application/json")) {
