@@ -56,9 +56,9 @@
     gap: var(--space-xl);
 }
 
-.dashboard-activity[data-activity-state="loading"],
-.dashboard-activity[data-activity-state="error"] {
-    display: block;
+.dashboard-activity__note {
+    margin: 0;
+    font-size: 0.9rem;
 }
 
 .dashboard-activity-list {
@@ -101,6 +101,16 @@
 
 .dashboard-activity-item__summary > :last-child {
     justify-self: end;
+}
+
+.dashboard-activity-item__summary > a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+.dashboard-activity-item__summary > a:focus-visible {
+    outline: var(--focus-width) solid var(--color-accent-emphasis);
+    outline-offset: var(--focus-width);
 }
 
 .dashboard-activity-item__summary > *,

@@ -20,6 +20,7 @@
 			<h1 class="page-header__title">仪表板</h1>
 			<p class="page-header__subtitle">查看当前账户可见的设备、日志和最近活动。</p>
 		</div>
+		<div class="button-row" id="dashboard-log-shortcut"></div>
 	</header>
 
 	<section class="dashboard-overview">
@@ -81,8 +82,9 @@
 
 		<div class="dashboard-activity"
 			 id="dashboard-activity"
-			 data-activity-state="loading"
 			 data-activity-url="@Model.ActivityApiPath"
+			 data-logs-url="@Url.Page("/Logs")"
+			 data-recent-active-window-hours="@Model.Overview.RecentActiveWindowHours"
 			 data-device-details-url-template="@Url.Page("/Devices/Details", new { deviceName = "DeviceNamePlaceholder" })">
 			<div class="empty-state">正在加载近期设备活动。</div>
 		</div>

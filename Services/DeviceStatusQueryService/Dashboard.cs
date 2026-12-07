@@ -50,7 +50,7 @@ public sealed partial class DeviceStatusQueryService {
 			.Where(device => device.LatestLogTime != null && device.LatestLogTime >= recentActiveCutoff)
 			.OrderByDescending(device => device.LatestLogTime)
 			.ThenBy(device => device.NormalizedDeviceName)
-			.Take(DashboardDeviceActivityCount)
+			.Take(DashboardDeviceActivityCount + 1)
 			.Select(device => new DeviceActivitySummary(
 				device.DeviceName,
 				device.DisplayName,
@@ -61,6 +61,11 @@ public sealed partial class DeviceStatusQueryService {
 				device.OnlineLogs.Count(log => log.LogTime >= recentActiveCutoff)))
 			.ToListAsync(cancellationToken);
 
-		return new(accessibleLogCount, recentDeviceActivities);
+		var hasMoreDeviceActivities = recentDeviceActivities.Count > DashboardDeviceActivityCount;
+		if (hasMoreDeviceActivities) {
+			recentDeviceActivities.RemoveAt(recentDeviceActivities.Count - 1);
+		}
+
+		return new(accessibleLogCount, recentActiveCutoff, recentDeviceActivities, hasMoreDeviceActivities);
 	}
 }

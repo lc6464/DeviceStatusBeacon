@@ -164,10 +164,14 @@ public sealed record DashboardOverviewData(
 /// Dashboard 中按需加载的补充摘要与最近活动数据。
 /// </summary>
 /// <param name="AccessibleLogCount">当前查询会话范围内可读取的日志总数</param>
+/// <param name="RecentActiveCutoff">近期活动开始时间（UTC），包含此时间</param>
 /// <param name="RecentDeviceActivities">近期活跃设备摘要</param>
+/// <param name="HasMoreDeviceActivities">是否还有未展示的近期活跃设备</param>
 public sealed record DashboardActivityData(
 	int AccessibleLogCount,
-	IReadOnlyCollection<DeviceActivitySummary> RecentDeviceActivities
+	DateTime RecentActiveCutoff,
+	IReadOnlyCollection<DeviceActivitySummary> RecentDeviceActivities,
+	bool HasMoreDeviceActivities
 );
 
 /// <summary>

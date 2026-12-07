@@ -1,18 +1,34 @@
 const activityTarget = document.getElementById("dashboard-activity");
 const totalLogCountTarget = document.getElementById("dashboard-total-log-count");
+const logShortcutTarget = document.getElementById("dashboard-log-shortcut");
 const deviceNamePlaceholder = "DeviceNamePlaceholder";
+
+// 列表中的上报时间共用同一个格式化器
+const dateTimeFormatter = new Intl.DateTimeFormat("zh-CN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+});
 
 // 仪表板页面是单实例结构，直接按约定的元素 ID 读取即可
 if (activityTarget instanceof HTMLElement) {
     const activityUrl = activityTarget.dataset.activityUrl;
     const deviceDetailsUrlTemplate = activityTarget.dataset.deviceDetailsUrlTemplate;
-    if (activityUrl) {
-        void loadDashboardActivity(activityUrl, activityTarget, totalLogCountTarget, deviceDetailsUrlTemplate);
-    }
+    const logsPageUrl = activityTarget.dataset.logsUrl;
+    const recentActiveWindowHours = Number(activityTarget.dataset.recentActiveWindowHours);
+    void loadDashboardActivity(activityUrl, activityTarget, totalLogCountTarget, {
+        deviceDetailsUrlTemplate,
+        logsPageUrl,
+        recentActiveWindowHours
+    });
 }
 
 // 加载仪表板最近活动数据，并在成功后刷新对应内容区域
-async function loadDashboardActivity(activityUrl, target, totalLogCountTarget, deviceDetailsUrlTemplate) {
+async function loadDashboardActivity(activityUrl, target, totalLogCountTarget, options) {
     try {
         const response = await fetch(activityUrl, {
             headers: {
@@ -26,53 +42,64 @@ async function loadDashboardActivity(activityUrl, target, totalLogCountTarget, d
         }
 
         const data = await response.json();
-        renderDashboardActivity(target, data, totalLogCountTarget, deviceDetailsUrlTemplate);
+        renderDashboardActivity(target, data, totalLogCountTarget, options);
     } catch {
         // 按需摘要与最近活动共享同一请求，失败时统一回落到占位值
-        setMetricValue(totalLogCountTarget, "-");
-        target.dataset.activityState = "error";
+        totalLogCountTarget.textContent = "-";
+        logShortcutTarget.replaceChildren();
         target.replaceChildren(createEmptyState("最近活动加载失败，请稍后刷新页面重试。"));
     }
 }
 
 // 把最近活动响应数据渲染为设备活动列表
-function renderDashboardActivity(target, data, totalLogCountTarget, deviceDetailsUrlTemplate) {
-    // 对外部 JSON 做最小结构约束，避免异常响应直接破坏页面渲染，同时做空值回落
-    const accessibleLogCount = Number.isInteger(data.accessibleLogCount) ? data.accessibleLogCount : "-";
-    const recentDeviceActivities = Array.isArray(data.recentDeviceActivities)
-        ? data.recentDeviceActivities
-        : [];
+function renderDashboardActivity(target, data, totalLogCountTarget, { deviceDetailsUrlTemplate, logsPageUrl, recentActiveWindowHours }) {
+    const recentDeviceActivities = data.recentDeviceActivities;
+    totalLogCountTarget.textContent = data.accessibleLogCount;
 
-    setMetricValue(totalLogCountTarget, accessibleLogCount);
+    // 使用服务端统计起点和页面提供的窗口长度推算范围，不依赖浏览器当前时间
+    const recentActiveCutoff = Date.parse(data.recentActiveCutoff);
+    const url = new URL(logsPageUrl, window.location.origin);
+    url.searchParams.set("from", new Date(recentActiveCutoff).toISOString());
+    url.searchParams.set("to", new Date(recentActiveCutoff + recentActiveWindowHours * 60 * 60 * 1000).toISOString());
+    logShortcutTarget.replaceChildren(createElement("a", {
+        className: "button button--secondary",
+        text: `近 ${recentActiveWindowHours} 小时日志`,
+        attributes: { href: url.href }
+    }));
 
-    target.dataset.activityState = "ready";
-    target.replaceChildren(renderRecentDeviceActivities(recentDeviceActivities, deviceDetailsUrlTemplate));
-}
-
-// 把延后加载的摘要指标同步到顶部概览卡片
-function setMetricValue(target, value) {
-    if (target instanceof HTMLElement) {
-        target.textContent = String(value);
+    // 设备日志入口统一使用精确匹配，全局日志入口不附加设备筛选条件
+    url.searchParams.set("exact", "true");
+    target.replaceChildren(renderRecentDeviceActivities(recentDeviceActivities, deviceDetailsUrlTemplate, url.href));
+    if (data.hasMoreDeviceActivities) {
+        target.append(createElement("p", {
+            className: "dashboard-activity__note subtext",
+            text: `此列表仅展示最近活动的 ${recentDeviceActivities.length} 台设备，可通过页面右上角按钮查询更多日志。`
+        }));
     }
 }
 
 // 渲染近期活跃设备列表
-function renderRecentDeviceActivities(devices, deviceDetailsUrlTemplate) {
+function renderRecentDeviceActivities(devices, deviceDetailsUrlTemplate, recentLogsUrl) {
     if (devices.length === 0) {
         return createEmptyState("近期暂无设备活动。");
     }
 
     const list = createElement("div", { className: "dashboard-activity-list" });
+    const deviceLogsUrl = new URL(recentLogsUrl);
     for (const device of devices) {
-        const deviceName = device.deviceName ?? "";
-        const displayName = device.displayName?.trim();
-        const latestLogTime = formatLocalDateTime(device.latestLogTime);
+        const deviceName = device.deviceName;
+        deviceLogsUrl.searchParams.set("device", deviceName);
+
         const enabledText = device.enabled ? "启用" : "停用";
         const enabledClass = device.enabled ? "status-pill--success" : "status-pill--muted";
-        const latestReportedAddresses = getRecentReportedAddressSummary(device.latestReportedAddresses);
-        const latestReporterRemoteAddress = device.latestReporterRemoteAddress || "未知";
-        const recentLogCount = Number.isInteger(device.recentLogCount) ? device.recentLogCount : 0;
-        const deviceDetailsUrl = createTemplateUrl(deviceDetailsUrlTemplate, deviceNamePlaceholder, deviceName);
+        const deviceDetailsUrl = deviceDetailsUrlTemplate.replace(deviceNamePlaceholder, encodeURIComponent(deviceName));
+        const latestReporterRemoteAddress = device.latestReporterRemoteAddress ?? "未知";
+
+        // 仪表板最近活动只展示前两个地址，保持和设备列表一致的摘要密度
+        const reportedAddresses = device.latestReportedAddresses ?? [];
+        const latestReportedAddresses = reportedAddresses.length === 0
+            ? "暂无地址"
+            : reportedAddresses.slice(0, 2).join(", ");
 
         // 使用 textContent 路径组装纯文本字段，避免依赖模板拼接和 HTML 转义
         const article = createElement("article", {
@@ -88,14 +115,14 @@ function renderRecentDeviceActivities(devices, deviceDetailsUrlTemplate) {
                                     className: `status-pill ${enabledClass}`,
                                     text: enabledText
                                 }),
-                                createDeviceIdentity(deviceName, displayName, deviceDetailsUrl)
+                                createDeviceIdentity(deviceName, device.displayName, deviceDetailsUrl)
                             ]
                         }),
                         createElement("div", {
                             className: "dashboard-activity-item__summary",
                             children: [
-                                createLabeledDetail("近期日志", recentLogCount),
-                                createLabeledDetail("最近上报时间", latestLogTime)
+                                createLabeledDetail("近期日志", device.recentLogCount, { href: deviceLogsUrl.href }),
+                                createLabeledDetail("最近上报时间", dateTimeFormatter.format(new Date(device.latestLogTime)))
                             ]
                         })
                     ]
@@ -105,7 +132,7 @@ function renderRecentDeviceActivities(devices, deviceDetailsUrlTemplate) {
                     children: [
                         createLabeledDetail("最近地址", latestReportedAddresses, {
                             valueClassName: "network-address",
-                            overflowText: "..."
+                            overflowText: reportedAddresses.length > 2 ? "..." : null
                         }),
                         createLabeledDetail("来源地址", latestReporterRemoteAddress, {
                             valueClassName: "network-address"
@@ -121,57 +148,19 @@ function renderRecentDeviceActivities(devices, deviceDetailsUrlTemplate) {
     return list;
 }
 
-// 仪表板最近活动只展示前两个地址，保持和设备列表一致的摘要密度
-function getRecentReportedAddressSummary(addresses) {
-    if (!Array.isArray(addresses) || addresses.length === 0) {
-        return {
-            text: "暂无地址",
-            hasOverflow: false
-        };
-    }
-
-    return {
-        text: addresses.slice(0, 2).join(", "),
-        hasOverflow: addresses.length > 2
-    };
-}
-
-// 将服务端返回的时间值格式化为本地可读时间文本
-function formatLocalDateTime(value) {
-    if (!value) {
-        return "暂无日志";
-    }
-
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-        return "时间未知";
-    }
-
-    return new Intl.DateTimeFormat("zh-CN", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        second: "2-digit",
-        hour12: false
-    }).format(date);
-}
-
 // 创建用于“标签 + 值”结构的详情行
-function createLabeledDetail(label, value, { valueClassName, overflowText } = {}) {
-    // 标签仍使用独立 span，方便复用现有 detail-label 样式
-    const row = document.createElement("div");
-    const valueText = typeof value === "object" && value !== null && "text" in value
-        ? value.text
-        : value;
-    const hasOverflow = typeof value === "object" && value !== null && Boolean(value.hasOverflow);
+function createLabeledDetail(label, value, { valueClassName, overflowText, href } = {}) {
+    // 传入 href 时让标签和值整体可点击，其余详情仍使用普通容器
+    const row = createElement(href != null ? "a" : "div", {
+        attributes: { href }
+    });
     const valueElement = createElement("span", {
         className: valueClassName,
-        text: valueText
+        text: value
     });
 
-    if (hasOverflow && overflowText) {
+    // 传入 overflowText 时在值后追加 span，提示用户还有更多内容未显示
+    if (overflowText != null) {
         valueElement.append(
             " ",
             createElement("span", {
@@ -181,6 +170,7 @@ function createLabeledDetail(label, value, { valueClassName, overflowText } = {}
         );
     }
 
+    // 标签仍使用独立 span，方便复用现有 detail-label 样式
     row.append(
         createElement("span", {
             className: "detail-label",
@@ -194,36 +184,24 @@ function createLabeledDetail(label, value, { valueClassName, overflowText } = {}
 
 // 创建 Dashboard 和列表页共用的设备身份结构
 function createDeviceIdentity(deviceName, displayName, deviceDetailsUrl) {
-    return createElement("div", {
-        className: "entity-identity",
-        children: [
-            displayName
-                ? createElement("span", {
-                    className: "entity-identity__display",
-                    text: displayName
-                })
-                : null,
-            deviceDetailsUrl
-                ? createElement("a", {
-                    className: "entity-identity__name entity-identity__link",
-                    text: deviceName,
-                    attributes: { href: deviceDetailsUrl }
-                })
-                : createElement("span", {
-                    className: "entity-identity__name",
-                    text: deviceName
-                })
-        ]
+    const identity = createElement("div", {
+        className: "entity-identity"
     });
-}
 
-// 使用 Razor 生成的路由模板构造详情地址，兼容应用部署在非根路径下的情况
-function createTemplateUrl(template, placeholder, value) {
-    if (!template || !value) {
-        return null;
+    if (displayName != null) {
+        identity.append(createElement("span", {
+            className: "entity-identity__display",
+            text: displayName
+        }));
     }
 
-    return template.replace(placeholder, encodeURIComponent(value));
+    identity.append(createElement("a", {
+        className: "entity-identity__name entity-identity__link",
+        text: deviceName,
+        attributes: { href: deviceDetailsUrl }
+    }));
+
+    return identity;
 }
 
 // 创建统一的空状态占位块
