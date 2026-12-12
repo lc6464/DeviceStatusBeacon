@@ -133,12 +133,8 @@
 									</div>
 								</td>
 								<td>@(user.Role?.ToString() ?? "未设置")</td>
-								<td>
-									<span class="meta-pill">授权设备 @user.AuthorizedDeviceCount</span>
-								</td>
-								<td>
-									<span class="meta-pill">API 凭据 @user.ApiCredentialCount</span>
-								</td>
+								<td>@user.AuthorizedDeviceCount</td>
+								<td>@user.ApiCredentialCount</td>
 							</tr>
 						}
 					</tbody>
