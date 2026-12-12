@@ -88,7 +88,13 @@
     min-width: 0;
 }
 
+.dashboard-activity-item__identity .status-pill {
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
 .dashboard-activity-item__identity .entity-identity {
+    flex: 1;
     margin-bottom: 0;
 }
 
@@ -139,6 +145,11 @@
 @media (max-width: 40em) {
     .dashboard-activity-item__main {
         grid-template-columns: 1fr;
+        gap: var(--space-lg);
+    }
+
+    .dashboard-activity-item__identity {
+        align-items: start;
     }
 
     .dashboard-metric-grid {
@@ -148,9 +159,26 @@
     .dashboard-activity-item__summary {
         grid-template-columns: 1fr;
         justify-content: stretch;
+        gap: var(--space-lg);
     }
 
     .dashboard-activity-item__summary > :last-child {
-        justify-self: start;
+        justify-self: stretch;
+    }
+
+    .dashboard-activity-item__details {
+        gap: var(--space-lg);
+    }
+
+    .dashboard-activity-item__summary > *,
+    .dashboard-activity-item__details > * {
+        display: grid;
+        grid-template-columns: 6em minmax(0, 1fr);
+        align-items: baseline;
+        gap: var(--space-md);
+    }
+
+    .dashboard-activity-item .detail-label {
+        margin-right: 0;
     }
 }

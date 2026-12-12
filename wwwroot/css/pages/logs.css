@@ -344,54 +344,38 @@
 }
 
 @media (max-width: 45em) {
+    .log-item,
     .log-item__row {
-        align-items: flex-start;
-    }
-
-    .log-item__meta {
-        justify-items: start;
-    }
-
-    .log-item__details {
-        grid-template-columns: 1fr;
-        grid-column: auto;
+        grid-template-columns: var(--log-item-left-label-width) minmax(0, 1fr);
     }
 
     .log-item__row {
-        grid-template-columns: 1fr;
-    }
-
-    .log-item {
-        grid-template-columns: 1fr;
+        row-gap: var(--space-sm);
     }
 
     .log-item__identity,
     .log-item__detail--addresses,
     .log-item__detail--message {
-        grid-column: auto;
-        grid-template-columns: var(--log-item-left-label-width) minmax(0, 1fr);
+        grid-column: 1 / -1;
     }
 
     .log-item__meta {
-        grid-column: auto;
-        grid-template-columns: var(--log-item-left-label-width) minmax(0, 1fr);
-        justify-content: stretch;
+        /* 来源和时间直接参与条目头部的网格排列。 */
+        display: contents;
     }
 
     .log-item__meta-source {
         grid-column: 1 / -1;
+        font-size: 0.92rem;
+        line-height: 1.45;
     }
 
-    .log-item__meta time,
-    .log-item__meta-label,
-    .log-item__meta-value,
-    .log-item .entity-identity,
-    .log-item__details-button,
-    .log-item__detail--addresses .detail-label,
-    .log-item__detail--addresses .log-item__scroll-value,
-    .log-item__detail--message .detail-label,
-    .log-item__detail--message .log-item__scroll-value {
-        grid-column: auto;
+    .log-item__meta time {
+        grid-column: 1 / -1;
+        grid-row: 1;
+        justify-self: start;
+        font-size: 0.92rem;
+        line-height: 1.45;
     }
 
     .log-details__row {

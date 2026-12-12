@@ -98,6 +98,7 @@
 }
 
 .admin-users-table {
+    min-width: 38rem;
     table-layout: fixed;
 }
 
@@ -106,32 +107,15 @@
 }
 
 .admin-users-table__user {
-    width: 24rem;
+    width: 40%;
 }
 
 .admin-users-table__role {
-    width: 12rem;
+    width: 26%;
 }
 
 .admin-users-table__count {
-    width: 10rem;
-}
-
-.admin-users-table.admin-users-table--summary th:nth-child(1),
-.admin-users-table.admin-users-table--summary td:nth-child(1) {
-    width: 24rem;
-}
-
-.admin-users-table.admin-users-table--summary th:nth-child(2),
-.admin-users-table.admin-users-table--summary td:nth-child(2) {
-    width: 12rem;
-}
-
-.admin-users-table.admin-users-table--summary th:nth-child(3),
-.admin-users-table.admin-users-table--summary td:nth-child(3),
-.admin-users-table.admin-users-table--summary th:nth-child(4),
-.admin-users-table.admin-users-table--summary td:nth-child(4) {
-    width: 10rem;
+    width: 17%;
 }
 
 .settings-inline-form {
@@ -180,7 +164,6 @@
         grid-template-columns: 1fr;
     }
 
-    .settings-inline-form,
     .settings-action-row {
         align-items: stretch;
         flex-direction: column;

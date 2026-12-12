@@ -232,11 +232,30 @@
 }
 
 @media (max-width: 45em) {
+    .devices-table {
+        min-width: 46rem;
+    }
+
+    .devices-table__device {
+        width: 24%;
+    }
+
+    .devices-table__time {
+        width: 7.5rem;
+    }
+
+    .devices-table__addresses {
+        width: auto;
+    }
+
+    .devices-table__source {
+        width: 23%;
+    }
+
     .device-detail {
         grid-template-columns: 1fr;
     }
 
-    .settings-inline-form,
     .settings-action-row {
         align-items: stretch;
         flex-direction: column;

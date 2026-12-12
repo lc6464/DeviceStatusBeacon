@@ -126,6 +126,7 @@ code {
     width: min(var(--container-wide), calc(100% - var(--container-gutter) - var(--container-gutter)));
     min-height: 3.25rem;
     margin: 0 auto;
+    padding-block: var(--space-md);
 }
 
 .app-header__start,
@@ -139,6 +140,10 @@ code {
     align-items: center;
     gap: var(--space-lg);
     flex-wrap: wrap;
+}
+
+.app-header__actions {
+    max-width: 100%;
 }
 
 .app-brand {
@@ -195,6 +200,8 @@ code {
     padding: 0 var(--space-md);
     font-size: 0.9rem;
     font-weight: 600;
+    max-width: 100%;
+    overflow-wrap: anywhere;
 }
 
 .button {
@@ -289,6 +296,7 @@ code {
 
 .page {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-xl);
 }
 
@@ -469,6 +477,7 @@ code {
 
 .info-list__row dd {
     margin: 0;
+    overflow-wrap: anywhere;
 }
 
 .entity-identity {
