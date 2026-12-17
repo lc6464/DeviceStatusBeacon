@@ -113,7 +113,7 @@ function openSimulatedLogDialog(apiUrl, requestVerificationToken) {
         attributes: {
             id: "simulated-log-addresses",
             rows: 4,
-            placeholder: "192.168.1.10, 10.0.0.5"
+            placeholder: "最多 16 个，逗号或换行分隔\n192.168.1.10, 10.0.0.5"
         }
     });
 
@@ -197,7 +197,12 @@ async function submitSimulatedLog(apiUrl, requestVerificationToken, {
     }
 
     if (addressList.hasEmptyAddress) {
-        errorElement.textContent = "IP 地址不能为空。";
+        errorElement.textContent = "地址列表存在空项，请移除连续或首尾的逗号。";
+        return;
+    }
+
+    if (reportedAddresses.length > 16) {
+        errorElement.textContent = "上报地址不能超过 16 个。";
         return;
     }
 
@@ -243,7 +248,7 @@ function createField(label, input) {
     });
 }
 
-// 地址支持逗号和换行分隔，保留空项以识别连续分隔符等输入错误
+// 逗号之间允许换行和空白行，但保留空的逗号分段，避免静默忽略漏填的地址
 function parseAddressList(value) {
     const normalizedValue = value.trim();
     if (!normalizedValue) {
@@ -254,8 +259,13 @@ function parseAddressList(value) {
     }
 
     const addresses = normalizedValue
-        .split(/[,，\n]/)
-        .map(address => address.trim());
+        .split(/[,，]/)
+        .flatMap(part => {
+            const addresses = part.split(/\r\n|\r|\n/)
+                .map(address => address.trim())
+                .filter(address => address !== "");
+            return addresses.length === 0 ? [""] : addresses;
+        });
 
     return {
         addresses,
@@ -672,6 +682,15 @@ async function readProblemMessage(response, fallbackMessage) {
 
     try {
         const problem = await response.json();
+        // 模型校验的具体说明位于 errors，优先展示字段错误，而不是通用标题
+        if (problem.errors != null && typeof problem.errors === "object") {
+            const messages = Object.values(problem.errors)
+                .flat()
+                .filter(message => typeof message === "string" && message !== "");
+            if (messages.length > 0) {
+                return messages.join("\n");
+            }
+        }
         return problem.detail || problem.title || fallbackMessage;
     } catch {
         return fallbackMessage;

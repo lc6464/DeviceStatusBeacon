@@ -42,7 +42,7 @@ public sealed class OnlineLogManagementService(DeviceStatusBeaconContext dbConte
 		var newLog = new OnlineLog {
 			DeviceId = deviceId,
 			LogTime = DateTime.UtcNow,
-			ReportedAddresses = command.ReportedAddresses,
+			ReportedAddresses = command.ReportedAddresses!.Value,
 			ReporterRemoteAddress = reporterRemoteAddress,
 			SubmittedByUserId = submittedByUserId,
 			Message = command.Message?.Trim() // Message 可能为 null，但不会是空白字符串，直接 ?.Trim() 即可

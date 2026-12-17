@@ -43,7 +43,10 @@ builder.Services.AddRazorPages(options => options.Conventions.AuthorizeFolder("/
 builder.Services.AddApplicationAuthenticationAndAuthorization();
 builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 builder.Services.AddValidation();
-builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.Converters.Add(new IPAddressJsonConverter()));
+builder.Services.ConfigureHttpJsonOptions(options => {
+	options.SerializerOptions.Converters.Add(new IPAddressJsonConverter());
+	options.SerializerOptions.Converters.Add(new ReportedAddressListJsonConverter());
+});
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
 	context.ProblemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier);
 
