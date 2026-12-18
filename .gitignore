@@ -419,3 +419,6 @@ FodyWeavers.xsd
 
 # Visual Studio Code workspace settings
 .vscode/
+
+# Playwright CLI files
+.playwright-cli/
