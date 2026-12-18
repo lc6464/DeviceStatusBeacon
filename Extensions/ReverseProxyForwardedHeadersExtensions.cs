@@ -107,7 +107,7 @@ public static class ReverseProxyForwardedHeadersExtensions {
 	/// <exception cref="FormatException">当网段配置不符合 CIDR 表示法时</exception>
 	private static List<NetworkRange> GetKnownNetworks(IConfigurationSection section) {
 		var knownNetworkValues = GetStringList(section, "KnownNetworks");
-		var knownNetworks = new List<NetworkRange>(knownNetworkValues.Count);
+		List<NetworkRange> knownNetworks = new(knownNetworkValues.Count);
 
 		foreach (var knownNetworkValue in knownNetworkValues) {
 			knownNetworks.Add(ParseKnownNetwork(knownNetworkValue));
@@ -136,7 +136,7 @@ public static class ReverseProxyForwardedHeadersExtensions {
 	/// <exception cref="FormatException">当配置数组中包含空字符串时</exception>
 	private static List<string> GetStringList(IConfigurationSection section, string key) {
 		var values = section.GetSection(key).Get<string[]>() ?? [];
-		var list = new List<string>(values.Length);
+		List<string> list = new(values.Length);
 
 		foreach (var value in values) {
 			if (string.IsNullOrWhiteSpace(value)) {
