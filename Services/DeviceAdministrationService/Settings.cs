@@ -79,7 +79,7 @@ public sealed partial class DeviceAdministrationService {
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为密钥重置结果</returns>
 	private async Task<ResetDeviceSecretKeyCommandResult> ResetSecretKeyAsync(IQueryable<Device> devices, CancellationToken cancellationToken) {
-		var unprotectedSecretKey = ISecurityServiceV1.GenerateRandomBytes();
+		var unprotectedSecretKey = SecurityServiceV1.GenerateRandomBytes();
 		var protectedSecretKey = dataProtector.ProtectKey(unprotectedSecretKey);
 
 		var updatedCount = await devices.ExecuteUpdateAsync(

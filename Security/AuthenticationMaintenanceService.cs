@@ -10,8 +10,13 @@
 /// </list>
 /// </remarks>
 public sealed class AuthenticationMaintenanceService(
-	INonceReplayProtectionService nonceReplayProtectionService,
+	NonceReplayProtectionService nonceReplayProtectionService,
 	ILogger<AuthenticationMaintenanceService> logger) : BackgroundService {
+	/// <summary>
+	/// 防重放服务中过期 nonce 记录的清理周期
+	/// </summary>
+	private static readonly TimeSpan NonceCleanupInterval = TimeSpan.FromSeconds(60);
+
 	/// <inheritdoc/>
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
 		try {
@@ -32,7 +37,7 @@ public sealed class AuthenticationMaintenanceService(
 	/// <returns>一个表示异步操作的任务</returns>
 	private async Task RunNonceCleanupLoopAsync(CancellationToken stoppingToken) {
 		// 创建一个周期性定时器来触发 nonce 清理任务
-		using PeriodicTimer nonceCleanupTimer = new(INonceReplayProtectionService.NonceCleanupInterval);
+		using PeriodicTimer nonceCleanupTimer = new(NonceCleanupInterval);
 
 		while (await nonceCleanupTimer.WaitForNextTickAsync(stoppingToken)) {
 			try {

@@ -17,9 +17,9 @@ public static class CustomServiceCollectionExtensions {
 		/// <returns>当前的 <see cref="IServiceCollection"/>，用于链式调用</returns>
 		public IServiceCollection AddCustomServices() {
 			services.AddHostedService<AuthenticationMaintenanceService>()
-				.AddSingleton<IDataProtectorV1, DataProtectorV1>()
-				.AddSingleton<INonceReplayProtectionService, NonceReplayProtectionService>()
-				.AddSingleton<ISecurityServiceV1, SecurityServiceV1>()
+				.AddSingleton<DataProtectorV1>()
+				.AddSingleton<NonceReplayProtectionService>()
+				.AddSingleton<SecurityServiceV1>()
 				.AddScoped<IDeviceStatusQueryService, DeviceStatusQueryService>()
 				.AddScoped<IDeviceAdministrationService, DeviceAdministrationService>()
 				.AddScoped<IAccessAdministrationService, AccessAdministrationService>()

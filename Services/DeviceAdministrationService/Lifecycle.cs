@@ -12,7 +12,7 @@ public sealed partial class DeviceAdministrationService {
 
 		EnsureValidDeviceName(command.DeviceName, "设备名称不符合身份标识格式");
 
-		var unprotectedSecretKey = ISecurityServiceV1.GenerateRandomBytes();
+		var unprotectedSecretKey = SecurityServiceV1.GenerateRandomBytes();
 		var newDevice = new Device {
 			DeviceName = command.DeviceName,
 			NormalizedDeviceName = IdentityNameLookup.CreateFromValidName(command.DeviceName, lookupNormalizer).NormalizedName,

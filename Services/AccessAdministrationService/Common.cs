@@ -9,7 +9,7 @@ public sealed partial class AccessAdministrationService(
 	DeviceStatusBeaconContext dbContext,
 	UserManager<User> userManager,
 	ILookupNormalizer lookupNormalizer,
-	IDataProtectorV1 dataProtector) : IAccessAdministrationService {
+	DataProtectorV1 dataProtector) : IAccessAdministrationService {
 	/// <summary>
 	/// API 凭据所属用户摘要。
 	/// </summary>

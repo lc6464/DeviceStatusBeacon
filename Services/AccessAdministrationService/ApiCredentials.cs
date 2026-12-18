@@ -110,7 +110,7 @@ public sealed partial class AccessAdministrationService {
 	/// <inheritdoc/>
 	public async Task<ResetApiCredentialSecretKeyCommandResult> ResetApiCredentialSecretKeyAsync(Guid apiCredentialId, CancellationToken cancellationToken = default) {
 		// 未保护的操作密钥只在本次返回
-		var unprotectedSecretKey = ISecurityServiceV1.GenerateRandomBytes();
+		var unprotectedSecretKey = SecurityServiceV1.GenerateRandomBytes();
 		var protectedSecretKey = dataProtector.ProtectKey(unprotectedSecretKey);
 
 		var updatedCount = await dbContext.ApiCredentials
@@ -144,7 +144,7 @@ public sealed partial class AccessAdministrationService {
 		EnsureApiCredentialRoleWithinOwnerRole(command.Role, owner.Role);
 
 		// API 凭据密钥创建结果必须一次性返回明文，后续只能重置
-		var unprotectedSecretKey = ISecurityServiceV1.GenerateRandomBytes();
+		var unprotectedSecretKey = SecurityServiceV1.GenerateRandomBytes();
 		var newCredential = new ApiCredential {
 			UserId = owner.UserId,
 			DisplayName = command.DisplayName,

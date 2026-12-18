@@ -72,7 +72,7 @@ public sealed record AuthenticationHeaderV1(AuthenticationSchemeV1 Scheme, Guid 
 		// 当前 Device 使用 DeviceId，ApiCredential 使用 ApiCredentialId
 
 		// 确保 authorizationHeaderValueString 长度在允许范围内且非全空白
-		if (authorizationHeaderValueSpan.Length is < ISecurityServiceV1.MinAuthorizationHeaderValueLength or > ISecurityServiceV1.MaxAuthorizationHeaderValueLength
+		if (authorizationHeaderValueSpan.Length is < SecurityServiceV1.MinAuthorizationHeaderValueLength or > SecurityServiceV1.MaxAuthorizationHeaderValueLength
 			|| authorizationHeaderValueSpan.IsWhiteSpace()) {
 			return false;
 		}
@@ -111,9 +111,9 @@ public sealed record AuthenticationHeaderV1(AuthenticationSchemeV1 Scheme, Guid 
 		// 确保 timestamp 可解析为 long
 		// 确保 signatureBase64 解码后的长度合法
 		// 确保 identity 可解析为 Guid
-		if (nonceSpan.Length is < ISecurityServiceV1.MinNonceLength or > ISecurityServiceV1.MaxNonceLength
+		if (nonceSpan.Length is < SecurityServiceV1.MinNonceLength or > SecurityServiceV1.MaxNonceLength
 			|| !long.TryParse(timestampSpan, out var timestamp)
-			|| ISecurityServiceV1.GetBase64DecodedLength(signatureBase64Span) != HMACSHA256.HashSizeInBytes
+			|| SecurityServiceV1.GetBase64DecodedLength(signatureBase64Span) != HMACSHA256.HashSizeInBytes
 			|| !Guid.TryParseExact(identitySpan, "D", out var identity)) {
 			return false;
 		}

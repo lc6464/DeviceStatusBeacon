@@ -21,7 +21,7 @@ public sealed record SignatureBasisV1(string RequestMethod, string RequestPathAn
 	/// 返回用于计算签名的 UTF-8 字节序列
 	/// </summary>
 	/// <returns>用于计算签名的 UTF-8 字节序列</returns>
-	public ReadOnlySpan<byte> GetUtf8Bytes() => ISecurityServiceV1.SecureUtf8Encoding.GetBytes(ToString());
+	public ReadOnlySpan<byte> GetUtf8Bytes() => SecurityServiceV1.SecureUtf8Encoding.GetBytes(ToString());
 
 	/// <summary>
 	/// 计算签名
@@ -53,7 +53,7 @@ public sealed record SignatureBasisV1(string RequestMethod, string RequestPathAn
 	/// <returns>验证结果</returns>
 	public bool VerifySignature(ReadOnlySpan<byte> secretKey, string signatureBase64) {
 		// 检查签名长度是否正确
-		if (ISecurityServiceV1.GetBase64DecodedLength(signatureBase64) != HMACSHA256.HashSizeInBytes) {
+		if (SecurityServiceV1.GetBase64DecodedLength(signatureBase64) != HMACSHA256.HashSizeInBytes) {
 			return false;
 		}
 

@@ -8,7 +8,7 @@ namespace DeviceStatusBeacon.Services;
 public sealed partial class DeviceAdministrationService(
 	DeviceStatusBeaconContext dbContext,
 	ILookupNormalizer lookupNormalizer,
-	IDataProtectorV1 dataProtector) : IDeviceAdministrationService {
+	DataProtectorV1 dataProtector) : IDeviceAdministrationService {
 	/// <summary>
 	/// 设备管理目标。
 	/// </summary>

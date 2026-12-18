@@ -1,31 +1,9 @@
 ﻿namespace DeviceStatusBeacon.Security;
 
 /// <summary>
-/// 为签名式鉴权提供 nonce 防重放保护的服务
-/// </summary>
-public interface INonceReplayProtectionService {
-	/// <summary>
-	/// nonce 清理周期
-	/// </summary>
-	protected internal static readonly TimeSpan NonceCleanupInterval = TimeSpan.FromSeconds(60);
-
-	/// <summary>
-	/// 尝试预留当前鉴权头中的 nonce，以防止后续重放
-	/// </summary>
-	/// <param name="authHeader">已经通过格式校验与时间戳校验的鉴权头</param>
-	/// <returns>如果 nonce 预留成功则返回 true；如果 nonce 已被占用或当前请求已失效则返回 false</returns>
-	bool TryReserve(AuthenticationHeaderV1 authHeader);
-
-	/// <summary>
-	/// 清理当前已经过期的 nonce 键
-	/// </summary>
-	void CleanupExpiredNonces();
-}
-
-/// <summary>
 /// 基于进程内存字典的 nonce 防重放服务
 /// </summary>
-public sealed class NonceReplayProtectionService : INonceReplayProtectionService {
+public sealed class NonceReplayProtectionService {
 	/// <summary>
 	/// 保护 nonce 的检查、预留和过期清理操作
 	/// </summary>
@@ -36,10 +14,14 @@ public sealed class NonceReplayProtectionService : INonceReplayProtectionService
 	/// </summary>
 	private readonly Dictionary<(AuthenticationSchemeV1 Scheme, Guid Identity, string Nonce), long> reservedNonceExpirations = [];
 
-	/// <inheritdoc/>
+	/// <summary>
+	/// 尝试预留当前鉴权头中的 nonce，以防止后续重放
+	/// </summary>
+	/// <param name="authHeader">已经通过格式校验与时间戳校验的鉴权头</param>
+	/// <returns>如果 nonce 预留成功则返回 true；如果 nonce 已被占用或当前请求已失效则返回 false</returns>
 	public bool TryReserve(AuthenticationHeaderV1 authHeader) {
 		var currentTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-		var absoluteExpiration = authHeader.Timestamp + ISecurityServiceV1.MaxAllowedTimestampDriftInSeconds;
+		var absoluteExpiration = authHeader.Timestamp + SecurityServiceV1.MaxAllowedTimestampDriftInSeconds;
 
 		// 理论上调用方已经完成了时间戳校验；这里仍补一层兜底，避免把已失效请求写入防重放结构
 		if (absoluteExpiration <= currentTimestamp) {
@@ -61,7 +43,9 @@ public sealed class NonceReplayProtectionService : INonceReplayProtectionService
 		}
 	}
 
-	/// <inheritdoc/>
+	/// <summary>
+	/// 清理当前已经过期的 nonce 键
+	/// </summary>
 	public void CleanupExpiredNonces() {
 		var currentTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 

@@ -9,8 +9,8 @@ namespace DeviceStatusBeacon.Security;
 public class AuthenticationHandlerV1(IOptionsMonitor<AuthenticationSchemeOptions> options,
 	ILoggerFactory logger,
 	UrlEncoder encoder,
-	ISecurityServiceV1 securityService,
-	INonceReplayProtectionService nonceReplayProtectionService,
+	SecurityServiceV1 securityService,
+	NonceReplayProtectionService nonceReplayProtectionService,
 	AuthenticationFailureBlockService failureBlock,
 	DeviceStatusBeaconContext dbContext) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder) {
 	/// <summary>
@@ -41,7 +41,7 @@ public class AuthenticationHandlerV1(IOptionsMonitor<AuthenticationSchemeOptions
 		}
 
 		// 时间戳验证
-		if (!ISecurityServiceV1.IsTimestampWithinAllowedDrift(authHeader.Timestamp)) {
+		if (!SecurityServiceV1.IsTimestampWithinAllowedDrift(authHeader.Timestamp)) {
 			return AuthenticateResult.Fail("鉴权信息时间戳超出允许范围");
 		}
 
