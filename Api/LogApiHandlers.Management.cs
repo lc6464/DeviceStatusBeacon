@@ -23,7 +23,7 @@ internal static partial class LogApiHandlers {
 		[FromRoute] string deviceName,
 		CreateOnlineLogCommand request,
 		IDeviceStatusQueryService deviceStatusQueryService,
-		IOnlineLogManagementService onlineLogManagementService,
+		OnlineLogManagementService onlineLogManagementService,
 		IAntiforgery antiforgery,
 		CancellationToken cancellationToken) {
 		try {
@@ -65,7 +65,7 @@ internal static partial class LogApiHandlers {
 		HttpContext context,
 		long onlineLogId,
 		UpdateOnlineLogMessageCommand request,
-		IOnlineLogManagementService onlineLogManagementService,
+		OnlineLogManagementService onlineLogManagementService,
 		IAntiforgery antiforgery,
 		CancellationToken cancellationToken) {
 		try {
@@ -91,7 +91,7 @@ internal static partial class LogApiHandlers {
 	public static async Task<IResult> DeleteOnlineLogAsync(
 		HttpContext context,
 		long onlineLogId,
-		IOnlineLogManagementService onlineLogManagementService,
+		OnlineLogManagementService onlineLogManagementService,
 		IAntiforgery antiforgery,
 		CancellationToken cancellationToken) {
 		try {

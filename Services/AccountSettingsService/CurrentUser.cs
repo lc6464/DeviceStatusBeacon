@@ -3,7 +3,13 @@
 namespace DeviceStatusBeacon.Services;
 
 public sealed partial class AccountSettingsService {
-	/// <inheritdoc/>
+	/// <summary>
+	/// 更新当前用户的显示名称
+	/// </summary>
+	/// <param name="principal">当前登录主体</param>
+	/// <param name="command">显示名称更新请求</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>一个表示异步操作的任务</returns>
 	public async Task SetDisplayNameAsync(ClaimsPrincipal principal, SetCurrentUserDisplayNameCommand command, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 		CommandValidation.EnsureValid(
@@ -23,7 +29,13 @@ public sealed partial class AccountSettingsService {
 		}
 	}
 
-	/// <inheritdoc/>
+	/// <summary>
+	/// 修改当前用户的密码
+	/// </summary>
+	/// <param name="principal">当前登录主体</param>
+	/// <param name="command">密码修改请求</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>一个表示异步操作的任务</returns>
 	public async Task ChangePasswordAsync(ClaimsPrincipal principal, ChangeCurrentUserPasswordCommand command, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 		CommandValidation.EnsureValid(

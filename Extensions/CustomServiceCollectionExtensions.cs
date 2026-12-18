@@ -24,8 +24,8 @@ public static class CustomServiceCollectionExtensions {
 				.AddScoped<IDeviceAdministrationService, DeviceAdministrationService>()
 				.AddScoped<IAccessAdministrationService, AccessAdministrationService>()
 				.AddScoped<IAccessAdministrationQueryService, AccessAdministrationQueryService>()
-				.AddScoped<IAccountSettingsService, AccountSettingsService>()
-				.AddScoped<IOnlineLogManagementService, OnlineLogManagementService>();
+				.AddScoped<AccountSettingsService>()
+				.AddScoped<OnlineLogManagementService>();
 			services.AddHttpClient<IAgentChatService, AgentChatService>(client => client.Timeout = TimeSpan.FromSeconds(120));
 			return services;
 		}

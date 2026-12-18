@@ -17,7 +17,7 @@ internal static partial class DeviceApiHandlers {
 		HttpContext context,
 		Guid deviceId,
 		CreateOnlineLogCommand request,
-		IOnlineLogManagementService onlineLogManagementService,
+		OnlineLogManagementService onlineLogManagementService,
 		CancellationToken cancellationToken) {
 		// 尝试获取已认证的设备实体
 		var authenticatedDevice = context.GetAuthenticatedSignatureEntity<Device>();

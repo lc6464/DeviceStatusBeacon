@@ -10,7 +10,7 @@ namespace DeviceStatusBeacon.Pages.Account;
 /// </summary>
 [Authorize(Policy = AuthorizationPolicyNames.InteractiveUser)]
 public class SettingsModel(
-	IAccountSettingsService accountSettingsService,
+	AccountSettingsService accountSettingsService,
 	IDeviceStatusQueryService deviceStatusQueryService,
 	UserManager<User> userManager,
 	SignInManager<User> signInManager) : PageModel {

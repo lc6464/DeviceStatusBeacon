@@ -9,7 +9,7 @@ namespace DeviceStatusBeacon.Services;
 public sealed partial class AccountSettingsService(
 	DeviceStatusBeaconContext dbContext,
 	UserManager<User> userManager,
-	IAccessAdministrationService accessAdministrationService) : IAccountSettingsService {
+	IAccessAdministrationService accessAdministrationService) {
 	/// <summary>
 	/// 当前用户摘要。
 	/// </summary>
