@@ -6,6 +6,7 @@
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Platforms>x64;ARM64</Platforms>
 		<Version>0.1.0</Version>
+		<DefaultItemExcludes>$(DefaultItemExcludes);LocalDocuments/**</DefaultItemExcludes>
 	</PropertyGroup>
 
 	<ItemGroup>
