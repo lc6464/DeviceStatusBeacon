@@ -8,6 +8,7 @@ namespace DeviceStatusBeacon.Pages.Admin.Users;
 /// 管理员单用户设置页模型
 /// </summary>
 [Authorize(Policy = AuthorizationPolicyNames.InteractiveAdminOnly)]
+[RateLimit(RateLimitCategory.ManagementWrite)]
 public class SettingsModel(
 	IAccessAdministrationQueryService accessAdministrationQueryService,
 	IAccessAdministrationService accessAdministrationService) : PageModel {
@@ -75,6 +76,7 @@ public class SettingsModel(
 	/// </summary>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为页面加载结果</returns>
+	[RateLimit(RateLimitCategory.Read)]
 	public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken) {
 		var user = await accessAdministrationQueryService.GetUserByNameAsync(UserName, cancellationToken);
 		if (user is null) {

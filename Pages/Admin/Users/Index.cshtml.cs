@@ -8,6 +8,7 @@ namespace DeviceStatusBeacon.Pages.Admin.Users;
 /// 管理员用户列表页模型
 /// </summary>
 [Authorize(Policy = AuthorizationPolicyNames.InteractiveAdminOnly)]
+[RateLimit(RateLimitCategory.Read)]
 public class IndexModel(IAccessAdministrationQueryService accessAdministrationQueryService) : PageModel {
 	/// <summary>
 	/// 搜索关键字

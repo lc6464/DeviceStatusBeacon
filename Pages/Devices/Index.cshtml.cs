@@ -8,6 +8,7 @@ namespace DeviceStatusBeacon.Pages.Devices;
 /// 设备列表页模型
 /// </summary>
 [Authorize(Policy = AuthorizationPolicyNames.InteractiveUser)]
+[RateLimit(RateLimitCategory.Read)]
 public class IndexModel(IDeviceStatusQueryService deviceStatusQueryService) : PageModel {
 	/// <summary>
 	/// 搜索关键字

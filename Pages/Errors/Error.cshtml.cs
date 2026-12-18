@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace DeviceStatusBeacon.Pages.Errors;
 
@@ -10,6 +11,7 @@ namespace DeviceStatusBeacon.Pages.Errors;
 /// 未处理异常错误页模型
 /// </summary>
 [AllowAnonymous]
+[DisableRateLimiting]
 [ResponseCache(NoStore = true)]
 [IgnoreAntiforgeryToken]
 public class ErrorModel : PageModel {

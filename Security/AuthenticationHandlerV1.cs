@@ -11,7 +11,16 @@ public class AuthenticationHandlerV1(IOptionsMonitor<AuthenticationSchemeOptions
 	UrlEncoder encoder,
 	ISecurityServiceV1 securityService,
 	INonceReplayProtectionService nonceReplayProtectionService,
+	AuthenticationFailureBlockService failureBlock,
 	DeviceStatusBeaconContext dbContext) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder) {
+	/// <summary>
+	/// 当前请求是否在签名校验前被阻断
+	/// </summary>
+	/// <remarks>
+	/// 认证挑战沿用本次请求的阻断判断，避免记录失败后再次查询已更新的阻断状态。
+	/// 触发阻断的请求仍返回 401，随后被阻断的请求才返回 429。
+	/// </remarks>
+	private bool wasSignatureAuthenticationBlocked = false;
 
 	/// <inheritdoc/>
 	protected override async Task<AuthenticateResult> HandleAuthenticateAsync() {
@@ -19,6 +28,12 @@ public class AuthenticationHandlerV1(IOptionsMonitor<AuthenticationSchemeOptions
 		var authorizationHeaderValues = Request.Headers.Authorization;
 		if (authorizationHeaderValues.Count == 0) {
 			return AuthenticateResult.NoResult();
+		}
+
+		// 在查询数据库前检查来源是否已被阻断
+		if (failureBlock.IsBlocked(Context, AuthenticationFailureKind.Signature)) {
+			wasSignatureAuthenticationBlocked = true;
+			return AuthenticateResult.Fail("签名认证失败次数过多，请稍后再试");
 		}
 
 		if (!AuthenticationHeaderV1.TryParse(authorizationHeaderValues: authorizationHeaderValues, out var authHeader)) {
@@ -45,7 +60,7 @@ public class AuthenticationHandlerV1(IOptionsMonitor<AuthenticationSchemeOptions
 				.SingleOrDefaultAsync(d => d.DeviceId == authHeader.Identity && d.Enabled);
 
 			if (device is null) {
-				return AuthenticateResult.Fail("无法找到指定 DeviceId 的设备实体，或找到的设备实体已被禁用");
+				return RecordFailureAndFail("无法找到指定 DeviceId 的设备实体，或找到的设备实体已被禁用");
 			}
 
 			entity = device;
@@ -56,7 +71,7 @@ public class AuthenticationHandlerV1(IOptionsMonitor<AuthenticationSchemeOptions
 				.SingleOrDefaultAsync(c => c.ApiCredentialId == authHeader.Identity && c.Enabled);
 
 			if (apiCredential is null) {
-				return AuthenticateResult.Fail("无法找到指定 ApiCredentialId 的 API 凭据实体，或找到的 API 凭据实体已被禁用");
+				return RecordFailureAndFail("无法找到指定 ApiCredentialId 的 API 凭据实体，或找到的 API 凭据实体已被禁用");
 			}
 
 			entity = apiCredential;
@@ -69,11 +84,11 @@ public class AuthenticationHandlerV1(IOptionsMonitor<AuthenticationSchemeOptions
 		// 签名验证
 		var signatureBasis = SignatureBasisV1.FromHttpRequest(Request, authHeader.Timestamp, authHeader.Nonce);
 		if (!securityService.VerifySignature(entity, signatureBasis, authHeader.SignatureBase64)) {
-			return AuthenticateResult.Fail("鉴权签名验证失败");
+			return RecordFailureAndFail("鉴权签名验证失败");
 		}
 
-		// 在签名正确后再消费 nonce，避免无效请求占用防重放窗口；
-		// 一旦 nonce 已经被消费，则说明当前请求极有可能是重放请求
+		// 仅在签名验证通过后预留 nonce，避免无效请求占用防重放窗口
+		// 重复提交或验证期间过期的请求仍会被拒绝，但不累计认证失败次数，避免客户端重试影响同一出口的其他设备
 		if (!nonceReplayProtectionService.TryReserve(authHeader)) {
 			return AuthenticateResult.Fail("鉴权 nonce 已被使用，当前请求疑似重放");
 		}
@@ -82,9 +97,36 @@ public class AuthenticationHandlerV1(IOptionsMonitor<AuthenticationSchemeOptions
 		Context.Items[HttpContextAuthenticationExtensions.AuthenticatedEntityItemKey] = entity;
 
 		// 构建认证票据
-		var identity = new ClaimsIdentity(claims, Scheme.Name);
-		var principal = new ClaimsPrincipal(identity);
-		var ticket = new AuthenticationTicket(principal, Scheme.Name);
-		return AuthenticateResult.Success(ticket);
+		ClaimsIdentity identity = new(claims, Scheme.Name);
+		ClaimsPrincipal principal = new(identity);
+		return AuthenticateResult.Success(new(principal, Scheme.Name));
+	}
+
+	/// <inheritdoc/>
+	/// <remarks>
+	/// 如果当前请求在签名校验前已被阻断，则返回 HTTP 429。
+	/// 其他情况交由基类处理，返回 HTTP 401。
+	/// </remarks>
+	protected override Task HandleChallengeAsync(AuthenticationProperties properties) {
+		if (!wasSignatureAuthenticationBlocked) {
+			return base.HandleChallengeAsync(properties);
+		}
+
+		Response.StatusCode = StatusCodes.Status429TooManyRequests;
+		return Task.CompletedTask;
+	}
+
+	/// <summary>
+	/// 记录当前来源的签名认证失败并返回失败结果
+	/// </summary>
+	/// <remarks>
+	/// 仅在设备或凭据不存在、已禁用或签名校验失败时调用。
+	/// 认证头解析、时间戳和 nonce 校验失败不计入阻断次数。
+	/// </remarks>
+	/// <param name="message">认证失败原因</param>
+	/// <returns>包含指定失败原因的认证结果</returns>
+	private AuthenticateResult RecordFailureAndFail(string message) {
+		failureBlock.RecordFailure(Context, AuthenticationFailureKind.Signature);
+		return AuthenticateResult.Fail(message);
 	}
 }

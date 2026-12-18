@@ -11,7 +11,7 @@ namespace DeviceStatusBeacon.Pages.Account;
 /// </summary>
 [AllowAnonymous]
 [ResponseCache(NoStore = true)]
-public class LoginModel(SignInManager<User> signInManager) : PageModel {
+public class LoginModel(SignInManager<User> signInManager, AuthenticationFailureBlockService failureBlock) : PageModel {
 	/// <summary>
 	/// 登录表单输入
 	/// </summary>
@@ -51,9 +51,19 @@ public class LoginModel(SignInManager<User> signInManager) : PageModel {
 			return Page();
 		}
 
+		if (failureBlock.IsBlocked(HttpContext, AuthenticationFailureKind.Login)) {
+			return StatusCode(StatusCodes.Status429TooManyRequests);
+		}
+
 		var result = await signInManager.PasswordSignInAsync(Input.UserName, Input.Password, isPersistent: false, lockoutOnFailure: true);
 		if (result.Succeeded) {
 			return RedirectToResolvedReturnUrl();
+		}
+
+		// 已锁定账户的重复登录不计入 IP 失败次数，避免影响同一出口的其他用户
+		// Identity 同样以 IsLockedOut 表示本次失败触发的账户锁定，此时也不额外计数
+		if (!result.IsLockedOut && !result.IsNotAllowed && !result.RequiresTwoFactor) {
+			failureBlock.RecordFailure(HttpContext, AuthenticationFailureKind.Login);
 		}
 
 		ModelState.AddModelError(string.Empty, result.IsLockedOut ? "当前账户已被暂时锁定。" : "用户名或密码不正确。");

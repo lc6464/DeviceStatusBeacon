@@ -8,6 +8,7 @@ namespace DeviceStatusBeacon.Pages.Devices;
 /// 设备管理页模型
 /// </summary>
 [Authorize(Policy = AuthorizationPolicyNames.InteractiveDeviceManagement)]
+[RateLimit(RateLimitCategory.ManagementWrite)]
 public class SettingsModel(
 	IDeviceStatusQueryService deviceStatusQueryService,
 	IDeviceAdministrationService deviceAdministrationService) : PageModel {
@@ -79,6 +80,7 @@ public class SettingsModel(
 	/// </summary>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
+	[RateLimit(RateLimitCategory.Read)]
 	public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken) {
 		var session = deviceStatusQueryService.CreateQuerySessionAsync(User);
 

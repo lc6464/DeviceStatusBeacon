@@ -7,6 +7,7 @@ namespace DeviceStatusBeacon.Pages;
 /// Dashboard 页面模型
 /// </summary>
 [Authorize(Policy = AuthorizationPolicyNames.InteractiveUser)]
+[RateLimit(RateLimitCategory.Read)]
 public class DashboardModel(IDeviceStatusQueryService deviceStatusQueryService) : PageModel {
 	/// <summary>
 	/// Dashboard 首屏摘要数据

@@ -66,6 +66,7 @@ public class SettingsModel(
 	/// </summary>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
+	[RateLimit(RateLimitCategory.ManagementWrite)]
 	public async Task<IActionResult> OnPostSetDisplayNameAsync(CancellationToken cancellationToken) {
 		var displayName = string.IsNullOrWhiteSpace(DisplayName) ? null : DisplayName.Trim();
 
@@ -87,6 +88,7 @@ public class SettingsModel(
 	/// </summary>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
+	[RateLimit(RateLimitCategory.ManagementWrite)]
 	public async Task<IActionResult> OnPostChangePasswordAsync(CancellationToken cancellationToken) {
 		if (string.IsNullOrWhiteSpace(CurrentPassword)) {
 			ErrorMessage = "当前密码不能为空。";

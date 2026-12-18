@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace DeviceStatusBeacon.Pages.Errors;
 
@@ -10,6 +11,7 @@ namespace DeviceStatusBeacon.Pages.Errors;
 /// HTTP 状态码页模型
 /// </summary>
 [AllowAnonymous]
+[DisableRateLimiting]
 [ResponseCache(NoStore = true)]
 [IgnoreAntiforgeryToken]
 public class StatusCodeModel : PageModel {

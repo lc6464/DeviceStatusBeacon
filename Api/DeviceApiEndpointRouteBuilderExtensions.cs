@@ -27,11 +27,13 @@ public static class DeviceApiEndpointRouteBuilderExtensions {
 
 			// 设备日志提交端点，允许设备以自身身份提交，允许具有日志提交权限的 API 凭据代设备提交
 			group.MapPost("/{deviceId:guid}/logs", DeviceApiHandlers.CreateOnlineLogAsync)
+				.WithRateLimit(RateLimitCategory.LogWrite)
 				.RequireAuthorization(AuthorizationPolicyNames.LogSubmission)
 				.WithName("CreateDeviceOnlineLog");
 
 			// 设备查询端点组，要求 API 凭据具有查询权限
 			var queryGroup = group.MapGroup("")
+				.WithRateLimit(RateLimitCategory.Read)
 				.RequireAuthorization(AuthorizationPolicyNames.ApiCredentialQueryAccess);
 
 			queryGroup.MapGet("", DeviceApiHandlers.GetDevicesAsync)

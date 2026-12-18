@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace DeviceStatusBeacon.Pages;
 
@@ -8,6 +9,7 @@ namespace DeviceStatusBeacon.Pages;
 /// 公开首页模型
 /// </summary>
 [AllowAnonymous]
+[DisableRateLimiting]
 public class IndexModel : PageModel {
 	/// <summary>
 	/// 处理首页加载

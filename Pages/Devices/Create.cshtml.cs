@@ -44,6 +44,7 @@ public class CreateModel(IDeviceAdministrationService deviceAdministrationServic
 	/// </summary>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
+	[RateLimit(RateLimitCategory.ManagementWrite)]
 	public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken) {
 		if (string.IsNullOrWhiteSpace(DeviceName)) {
 			ErrorMessage = "设备名称不能为空。";

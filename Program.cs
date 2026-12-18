@@ -41,6 +41,7 @@ builder.Services.Configure<RouteOptions>(options =>
 // 注册 Razor Pages、认证与授权、验证器、JSON 序列化器和问题详情处理
 builder.Services.AddRazorPages(options => options.Conventions.AuthorizeFolder("/", AuthorizationPolicyNames.InteractiveUser));
 builder.Services.AddApplicationAuthenticationAndAuthorization();
+builder.Services.AddApplicationRateLimiting(builder.Configuration);
 builder.Services.AddAntiforgery(options => options.HeaderName = "RequestVerificationToken");
 builder.Services.AddValidation();
 builder.Services.ConfigureHttpJsonOptions(options => {
@@ -81,6 +82,8 @@ app.UseStatusCodePagesWithReExecute("/status-code/{0}");
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
+// 将请求限速中间件后置以复用端点策略选定的主体
+app.UseRateLimiter();
 
 app.MapApplicationApiEndpoints();
 app.MapRazorPages();

@@ -15,6 +15,7 @@ public static class LogApiEndpointRouteBuilderExtensions {
 		/// <returns>当前端点构建器</returns>
 		public IEndpointRouteBuilder MapLogApiEndpoints() {
 			var queryGroup = endpoints.MapGroup("/api/logs")
+				.WithRateLimit(RateLimitCategory.Read)
 				.WithTags("Logs")
 				.RequireAuthorization(AuthorizationPolicyNames.ApiCredentialQueryAccess);
 
@@ -28,18 +29,22 @@ public static class LogApiEndpointRouteBuilderExtensions {
 				.WithTags("InternalLogs");
 
 			group.MapPost("/by-name/{deviceName:identityName}", LogApiHandlers.CreateInternalOnlineLogAsync)
+				.WithRateLimit(RateLimitCategory.LogWrite)
 				.RequireAuthorization(AuthorizationPolicyNames.InteractiveDeviceManagement)
 				.WithName("CreateOnlineLogByDeviceName");
 
 			group.MapGet("/{onlineLogId:long}", LogApiHandlers.GetOnlineLogAsync)
+				.WithRateLimit(RateLimitCategory.Read)
 				.RequireAuthorization(AuthorizationPolicyNames.InteractiveUser)
 				.WithName("GetOnlineLog");
 
 			group.MapPut("/{onlineLogId:long}/message", LogApiHandlers.UpdateOnlineLogMessageAsync)
+				.WithRateLimit(RateLimitCategory.LogWrite)
 				.RequireAuthorization(AuthorizationPolicyNames.InteractiveDeviceManagement)
 				.WithName("UpdateOnlineLogMessage");
 
 			group.MapDelete("/{onlineLogId:long}", LogApiHandlers.DeleteOnlineLogAsync)
+				.WithRateLimit(RateLimitCategory.LogWrite)
 				.RequireAuthorization(AuthorizationPolicyNames.InteractiveDeviceManagement)
 				.WithName("DeleteOnlineLog");
 

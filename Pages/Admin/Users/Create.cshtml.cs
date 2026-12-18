@@ -50,6 +50,7 @@ public class CreateModel(IAccessAdministrationService accessAdministrationServic
 	/// </summary>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
+	[RateLimit(RateLimitCategory.ManagementWrite)]
 	public async Task<IActionResult> OnPostAsync(CancellationToken cancellationToken) {
 		if (string.IsNullOrWhiteSpace(UserName) || string.IsNullOrWhiteSpace(Password)) {
 			ErrorMessage = "用户名和初始密码不能为空。";

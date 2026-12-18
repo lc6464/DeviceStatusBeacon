@@ -19,6 +19,7 @@ public static class DashboardApiEndpointRouteBuilderExtensions {
 				.WithTags("Dashboard");
 
 			group.MapGet("/activity", DashboardApiHandlers.GetActivityAsync)
+				.WithRateLimit(RateLimitCategory.Read)
 				.WithName("GetDashboardActivity");
 
 			return endpoints;

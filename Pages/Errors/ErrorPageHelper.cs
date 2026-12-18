@@ -54,6 +54,7 @@ internal static class ErrorPageHelper {
 		StatusCodes.Status405MethodNotAllowed => ("请求方式不支持", "当前入口不支持这类 HTTP 请求方式。"),
 		StatusCodes.Status409Conflict => ("操作状态冲突", "当前资源状态与请求操作不匹配，请刷新后重试。"),
 		StatusCodes.Status422UnprocessableEntity => ("请求语义无效", "请求内容可以解析，但不符合当前业务规则。"),
+		StatusCodes.Status429TooManyRequests => ("请求过于频繁", "当前请求次数或并发数已达到限制，请稍后再试。"),
 		StatusCodes.Status500InternalServerError => ("服务器内部错误", "服务器处理当前请求时发生未预期错误，请保留请求标识以便排查。"),
 		> 500 and < 600 => ("服务器内部错误", "服务器处理当前请求时发生未预期错误，请保留请求标识以便排查。"),
 		_ => ($"状态码 {statusCode}", "服务器返回了一个未单独适配的 HTTP 状态码。")

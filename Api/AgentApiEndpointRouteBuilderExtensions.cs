@@ -19,6 +19,7 @@ public static class AgentApiEndpointRouteBuilderExtensions {
 				.WithTags("InternalAgent");
 
 			group.MapPost("/chat", AgentApiHandlers.ChatAsync)
+				.WithRateLimit(RateLimitCategory.AgentChat)
 				.WithName("AgentChat");
 
 			return endpoints;
