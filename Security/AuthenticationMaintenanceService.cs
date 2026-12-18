@@ -6,30 +6,28 @@
 /// <remarks>
 /// 当前统一承载的周期任务有：
 /// <list type="bullet">
-/// <item><description>定期清理防重放保护服务中过期的 nonce 键</description></item>
+/// <item><description>定期清理防重放服务中过期的 nonce 记录。</description></item>
 /// </list>
 /// </remarks>
 public sealed class AuthenticationMaintenanceService(
 	INonceReplayProtectionService nonceReplayProtectionService,
-	ILogger<AuthenticationMaintenanceService> logger
-	) : BackgroundService {
+	ILogger<AuthenticationMaintenanceService> logger) : BackgroundService {
 	/// <inheritdoc/>
 	protected override async Task ExecuteAsync(CancellationToken stoppingToken) {
 		try {
 			// 启动 nonce 清理循环，并在应用停止时取消循环
 			var nonceCleanupLoopTask = RunNonceCleanupLoopAsync(stoppingToken);
 
-			await nonceCleanupLoopTask;
-		} catch (OperationCanceledException) {
-			// 当应用停止时，取消令牌会触发 OperationCanceledException，这里捕获并忽略它
-			return;
+			// 等待所有后台任务完成，此处预留未来更多任务的扩展性
+			await Task.WhenAll(nonceCleanupLoopTask);
+		} catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) {
+			// 应用停止时取消定时器等待，正常结束清理循环
 		}
 	}
 
 	/// <summary>
-	/// 运行 nonce 清理循环。
+	/// 运行 nonce 清理循环
 	/// </summary>
-	/// <param name="nonceCleanupTimer">nonce 清理定时器</param>
 	/// <param name="stoppingToken">应用停止取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	private async Task RunNonceCleanupLoopAsync(CancellationToken stoppingToken) {

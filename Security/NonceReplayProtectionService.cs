@@ -27,14 +27,14 @@ public interface INonceReplayProtectionService {
 /// </summary>
 public sealed class NonceReplayProtectionService : INonceReplayProtectionService {
 	/// <summary>
-	/// 用于保护 nonce 字典读写的一把锁
+	/// 保护 nonce 的检查、预留和过期清理操作
 	/// </summary>
 	private readonly Lock _lock = new();
 
 	/// <summary>
 	/// 当前已经预留的 nonce 键及其过期时间戳（单位为秒）
 	/// </summary>
-	private readonly Dictionary<string, long> reservedNonceExpirations = new(StringComparer.Ordinal);
+	private readonly Dictionary<(AuthenticationSchemeV1 Scheme, Guid Identity, string Nonce), long> reservedNonceExpirations = [];
 
 	/// <inheritdoc/>
 	public bool TryReserve(AuthenticationHeaderV1 authHeader) {
@@ -46,15 +46,11 @@ public sealed class NonceReplayProtectionService : INonceReplayProtectionService
 			return false;
 		}
 
-		// 以鉴权方案、主体标识和 nonce 组合出唯一键，避免不同主体之间互相影响
-		// GUID 之间冲突的概率极低，此处不区分 Device 和 ApiCredential 这两类主体标识
-		var nonceCacheKey = $"{authHeader.Scheme}:{authHeader.Identity:D}:{authHeader.Nonce}";
+		// 以鉴权方案、主体标识和 nonce 组合出唯一键，不同鉴权方案或主体可以独立使用相同的 nonce
+		var nonceCacheKey = (authHeader.Scheme, authHeader.Identity, authHeader.Nonce);
 
 		lock (_lock) {
-			// nonce 的主索引只保留一份字典：
-			// 如果键不存在，则直接写入；
-			// 如果键已存在但已过期，则原位刷新；
-			// 如果键已存在且尚未过期，则视为重放
+			// 仅拒绝仍在有效期内的重复请求，已过期的记录直接覆盖
 			if (reservedNonceExpirations.TryGetValue(nonceCacheKey, out var existingExpiration)
 				&& existingExpiration > currentTimestamp) {
 				return false;
@@ -67,23 +63,13 @@ public sealed class NonceReplayProtectionService : INonceReplayProtectionService
 
 	/// <inheritdoc/>
 	public void CleanupExpiredNonces() {
-		List<string>? expiredNonceKeys = null;
 		var currentTimestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
 		lock (_lock) {
-			// 遍历字典找出所有过期的 nonce 键
-			// 不在遍历过程中直接修改字典，避免枚举器失效
-			foreach (var pair in reservedNonceExpirations) {
-				if (pair.Value <= currentTimestamp) {
-					expiredNonceKeys ??= [];
-					expiredNonceKeys.Add(pair.Key);
-				}
-			}
-
-			// 如果没有过期的 nonce 键，则直接返回；否则逐个从字典中移除这些键
-			if (expiredNonceKeys is { Count: > 0 }) {
-				foreach (var nonceKey in expiredNonceKeys) {
-					reservedNonceExpirations.Remove(nonceKey);
+			// 遍历字典找出所有过期的 nonce 键并逐个移除
+			foreach (var (key, expiration) in reservedNonceExpirations) {
+				if (expiration <= currentTimestamp) {
+					reservedNonceExpirations.Remove(key);
 				}
 			}
 		}
