@@ -2,36 +2,22 @@
 
 public sealed partial class AccessAdministrationService {
 	/// <summary>
-	/// 更新授权设备列表。
+	/// 按当前范围与目标范围的差异更新用户设备授权关系
 	/// </summary>
+	/// <remarks>调用方负责在同一事务内读取当前范围、检查并发修改及保存变更</remarks>
 	/// <param name="userId">用户 ID</param>
-	/// <param name="authorizedDeviceIds">新的授权设备 ID 列表</param>
-	/// <param name="isNewUser">是否为新建用户</param>
+	/// <param name="currentDeviceIds">数据库中已授权的设备 ID 集合，新建用户时为空集合</param>
+	/// <param name="requestedDeviceIds">需要保存的完整授权设备 ID 集合</param>
 	/// <param name="cancellationToken">取消令牌</param>
-	/// <returns>规范化后的授权设备 ID 集合</returns>
-	private async Task<HashSet<Guid>> UpdateAuthorizedDeviceLinksAsync(
+	/// <returns>一个表示异步操作的任务，任务结果为是否移除了现有授权</returns>
+	private async Task<bool> UpdateAuthorizedDeviceLinksAsync(
 		Guid userId,
-		IReadOnlyCollection<Guid>? authorizedDeviceIds,
-		bool isNewUser,
+		HashSet<Guid> currentDeviceIds,
+		HashSet<Guid> requestedDeviceIds,
 		CancellationToken cancellationToken) {
-		// 规范化授权设备 ID 列表，去除 Guid.Empty
-		var requestedDeviceIds = authorizedDeviceIds?
-			.Where(deviceId => deviceId != Guid.Empty)
-			.ToHashSet() ?? [];
-
-		// 取出当前授权设备 ID 列表
-		// 新建用户没有任何授权设备，直接使用空集合
-		var currentDeviceIds = isNewUser
-			? []
-			: await dbContext.DeviceUsers
-				.AsNoTracking()
-				.Where(authorization => authorization.AuthorizedUsersId == userId)
-				.Select(authorization => authorization.AuthorizedDevicesDeviceId)
-				.ToHashSetAsync(cancellationToken);
-
-		// 计算需要移除和新增的授权设备 ID
-		var removedDeviceIds = currentDeviceIds.Except(requestedDeviceIds).ToHashSet();
-		var addedDeviceIds = requestedDeviceIds.Except(currentDeviceIds).ToHashSet();
+		// 两侧均已去重，直接用对方的集合判断是否存在，差异列表无需再次去重
+		var removedDeviceIds = currentDeviceIds.Where(id => !requestedDeviceIds.Contains(id)).ToList();
+		var addedDeviceIds = requestedDeviceIds.Where(id => !currentDeviceIds.Contains(id)).ToList();
 
 		// 先校验新增目标设备存在，再更新中间表；否则业务异常后会留下被局部修改的跟踪状态
 		if (addedDeviceIds.Count > 0) {
@@ -46,6 +32,8 @@ public sealed partial class AccessAdministrationService {
 
 		// 先移除被裁剪的授权设备
 		if (removedDeviceIds.Count > 0) {
+			// 同一 DbContext 可能已跟踪授权关系，ExecuteDeleteAsync 不会同步跟踪状态和导航集合
+			// 通过 RemoveRange 统一保存，避免撤销后重新授权同一设备时发生复合主键跟踪冲突
 			var removedAuthorizations = await dbContext.DeviceUsers
 				.Where(authorization => authorization.AuthorizedUsersId == userId
 					&& removedDeviceIds.Contains(authorization.AuthorizedDevicesDeviceId))
@@ -61,7 +49,7 @@ public sealed partial class AccessAdministrationService {
 			});
 		}
 
-		return requestedDeviceIds;
+		return removedDeviceIds.Count > 0;
 	}
 
 	/// <summary>
@@ -78,10 +66,7 @@ public sealed partial class AccessAdministrationService {
 		IReadOnlyCollection<Guid>? authorizedDeviceIds,
 		bool isNewApiCredential,
 		CancellationToken cancellationToken) {
-		// 规范化授权设备 ID 列表，去除 Guid.Empty
-		var requestedDeviceIds = authorizedDeviceIds?
-			.Where(deviceId => deviceId != Guid.Empty)
-			.ToHashSet() ?? [];
+		var requestedDeviceIds = authorizedDeviceIds?.ToHashSet() ?? [];
 
 		// 取出当前 API 凭据授权设备 ID 列表
 		var currentDeviceIds = isNewApiCredential

@@ -34,6 +34,7 @@ public sealed class CreateUserCommand : IValidatableObject {
 	/// 用户有权限查询的设备 ID 列表，仅在 <see cref="Role"/> 为 <see cref="PrincipalRole.LimitedQuery"/> 时生效。
 	/// </summary>
 	/// <remarks>用户角色高于 <see cref="PrincipalRole.LimitedQuery"/> 时，此列表将如实落库，但不会影响用户的查询权限。</remarks>
+	[NoEmptyGuids(ErrorMessage = "用户授权设备列表不能包含空 GUID。")]
 	public IReadOnlyCollection<Guid>? AuthorizedDeviceIds { get; init; }
 
 	/// <inheritdoc/>
@@ -95,10 +96,19 @@ public sealed class SetUserRoleCommand {
 /// </summary>
 public sealed class SetUserAuthorizedDevicesCommand {
 	/// <summary>
+	/// 开始编辑时用户已授权的全部设备 ID
+	/// </summary>
+	/// <remarks>当前数据库中授权已与目标一致时视为保存成功，否则原始范围必须与数据库一致</remarks>
+	[Required(ErrorMessage = "原始授权设备列表不能为空。")]
+	[NoEmptyGuids(ErrorMessage = "原始授权设备列表不能包含空 GUID。")]
+	public required IReadOnlyCollection<Guid> OriginalAuthorizedDeviceIds { get; init; }
+
+	/// <summary>
 	/// 用户有权限查询的设备 ID 列表，仅在用户角色为 <see cref="PrincipalRole.LimitedQuery"/> 时生效。
 	/// </summary>
 	/// <remarks>用户角色高于 <see cref="PrincipalRole.LimitedQuery"/> 时，此列表将如实落库，但不会影响用户的查询权限。</remarks>
 	[Required(ErrorMessage = "用户授权设备列表不能为空。")]
+	[NoEmptyGuids(ErrorMessage = "用户授权设备列表不能包含空 GUID。")]
 	public required IReadOnlyCollection<Guid> AuthorizedDeviceIds { get; init; }
 }
 
@@ -123,6 +133,7 @@ public sealed class CreateApiCredentialCommand : IValidatableObject {
 	/// API 凭据有权限查询的设备 ID 列表，仅在 <see cref="Role"/> 为 <see cref="PrincipalRole.LimitedQuery"/> 时生效。
 	/// </summary>
 	/// <remarks>凭据角色高于 <see cref="PrincipalRole.LimitedQuery"/> 时，此列表将如实落库，但不会影响凭据的查询权限。</remarks>
+	[NoEmptyGuids(ErrorMessage = "API 凭据授权设备列表不能包含空 GUID。")]
 	public IReadOnlyCollection<Guid>? AuthorizedDeviceIds { get; init; }
 
 	/// <inheritdoc/>
@@ -177,6 +188,7 @@ public sealed class SetApiCredentialAuthorizedDevicesCommand {
 	/// </summary>
 	/// <remarks>凭据角色高于 <see cref="PrincipalRole.LimitedQuery"/> 时，此列表将如实落库，但不会影响凭据的查询权限。</remarks>
 	[Required(ErrorMessage = "API 凭据授权设备列表不能为空。")]
+	[NoEmptyGuids(ErrorMessage = "API 凭据授权设备列表不能包含空 GUID。")]
 	public required IReadOnlyCollection<Guid> AuthorizedDeviceIds { get; init; }
 }
 
@@ -189,6 +201,7 @@ public sealed class SetDeviceAuthorizedUsersCommand {
 	/// </summary>
 	/// <remarks>列表中存在用户角色高于 <see cref="PrincipalRole.LimitedQuery"/> 时，此列表将如实落库，但不会影响该用户的查询权限。</remarks>
 	[Required(ErrorMessage = "设备授权用户列表不能为空。")]
+	[NoEmptyGuids(ErrorMessage = "设备授权用户列表不能包含空 GUID。")]
 	public required IReadOnlyCollection<Guid> AuthorizedUserIds { get; init; }
 }
 

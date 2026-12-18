@@ -21,7 +21,8 @@ public sealed partial class AccessAdministrationService {
 
 		EnsureIdentitySucceeded(await userManager.CreateAsync(newUser, command.Password));
 		EnsureIdentitySucceeded(await userManager.AddToRoleAsync(newUser, command.Role.ToString()));
-		await UpdateAuthorizedDeviceLinksAsync(newUser.Id, command.AuthorizedDeviceIds, true, cancellationToken);
+		var authorizedDeviceIds = command.AuthorizedDeviceIds?.ToHashSet() ?? [];
+		await UpdateAuthorizedDeviceLinksAsync(newUser.Id, [], authorizedDeviceIds, cancellationToken);
 		await dbContext.SaveChangesAsync(cancellationToken);
 
 		await transaction.CommitAsync(cancellationToken);
@@ -257,15 +258,33 @@ public sealed partial class AccessAdministrationService {
 			? parsedRole
 			: throw new AccessAdministrationException(StatusCodes.Status409Conflict, "目标用户未正确设置角色");
 
-		var authorizedDeviceIds = await UpdateAuthorizedDeviceLinksAsync(user.Id, command.AuthorizedDeviceIds, false, cancellationToken);
+		var currentDeviceIds = await dbContext.DeviceUsers
+			.AsNoTracking()
+			.Where(link => link.AuthorizedUsersId == user.Id)
+			.Select(link => link.AuthorizedDevicesDeviceId)
+			.ToHashSetAsync(cancellationToken);
 
-		await (userRole switch {
-			// 只有 LimitedQuery 用户的 API 凭据授权设备范围需要受用户设备列表约束
-			PrincipalRole.LimitedQuery => ShrinkApiCredentialScopesAsync(user.Id, userRole, authorizedDeviceIds, cancellationToken),
+		var authorizedDeviceIds = command.AuthorizedDeviceIds.ToHashSet();
 
-			// 其他角色的用户无需裁剪 API 凭据授权设备范围
-			_ => dbContext.SaveChangesAsync(cancellationToken)
-		});
+		// 上次保存可能已成功但响应未送达，重试时无需再次写入或裁剪凭据范围
+		if (currentDeviceIds.SetEquals(authorizedDeviceIds)) {
+			await transaction.CommitAsync(cancellationToken);
+			return;
+		}
+
+		// 只有仍需修改时才校验原始范围，防止旧页面覆盖其他管理员已保存的授权
+		if (!currentDeviceIds.SetEquals(command.OriginalAuthorizedDeviceIds)) {
+			throw new AccessAdministrationException(StatusCodes.Status409Conflict, "该用户的设备授权已发生变化，请重新加载后再进行修改");
+		}
+
+		var hasRemovedDevices = await UpdateAuthorizedDeviceLinksAsync(user.Id, currentDeviceIds, authorizedDeviceIds, cancellationToken);
+
+		// 仅新增授权不会缩小用户的可见范围，高权限用户的预设授权在角色降级时再检查
+		if (hasRemovedDevices && userRole == PrincipalRole.LimitedQuery) {
+			await ShrinkApiCredentialScopesAsync(user.Id, userRole, authorizedDeviceIds, cancellationToken);
+		} else {
+			await dbContext.SaveChangesAsync(cancellationToken);
+		}
 
 		await transaction.CommitAsync(cancellationToken);
 	}

@@ -48,6 +48,54 @@ public sealed partial class AccessAdministrationQueryService {
 			.SingleOrDefaultAsync(cancellationToken);
 	}
 
+	/// <inheritdoc/>
+	public async Task<UserAuthorizedDevicesData?> GetUserAuthorizedDevicesAsync(string userName, CancellationToken cancellationToken = default) {
+		var user = await GetUserByNameAsync(userName, cancellationToken);
+		if (user is null) {
+			return null;
+		}
+
+		// 按已保存的授权关系查询，角色高于 LimitedQuery 时仍需展示预设的授权范围
+		var authorizedDevices = dbContext.DeviceUsers
+			.AsNoTracking()
+			.Where(link => link.AuthorizedUsersId == user.UserId)
+			.Select(link => link.AuthorizedDevice)
+			.OrderBy(device => device.NormalizedDeviceName);
+
+		var devices = await MapDevicesToAccessSummary(authorizedDevices).ToListAsync(cancellationToken);
+		return new(user, devices);
+	}
+
+	/// <inheritdoc/>
+	public async Task<AvailableDeviceListData?> GetAvailableDevicesAsync(Guid userId, string? searchTerm, int pageNumber, int pageSize, CancellationToken cancellationToken = default) {
+		if (!await dbContext.Users.AnyAsync(user => user.Id == userId, cancellationToken)) {
+			return null;
+		}
+
+		// 在分页前排除已授权的设备，避免候选列表被已授权的设备占满
+		var deviceSearchTerm = IdentitySearchTerm.Create(searchTerm, lookupNormalizer);
+		var devices = dbContext.Devices
+			.AsNoTracking()
+			.WhereMatches(deviceSearchTerm)
+			.Where(device => !device.AuthorizedUserLinks.Any(link => link.AuthorizedUsersId == userId));
+
+		var totalCount = await devices.CountAsync(cancellationToken);
+		var normalizedPageSize = NormalizePageSize(pageSize);
+		if (totalCount == 0) {
+			return new(new(0, 1, normalizedPageSize), []);
+		}
+
+		var normalizedPageNumber = NormalizePageNumberForTotalCount(NormalizePageNumber(pageNumber), normalizedPageSize, totalCount);
+		var page = devices
+			.OrderBy(device => device.NormalizedDeviceName)
+			.Skip(CalculateSkipCount(normalizedPageNumber, normalizedPageSize))
+			.Take(normalizedPageSize);
+
+		return new(
+			new(totalCount, normalizedPageNumber, normalizedPageSize),
+			await MapDevicesToAccessSummary(page).ToListAsync(cancellationToken));
+	}
+
 	/// <summary>
 	/// 构建访问管理用户查询。
 	/// </summary>
@@ -88,4 +136,12 @@ public sealed partial class AccessAdministrationQueryService {
 			user.UserRoles.Select(userRole => userRole.Role.Name).SingleOrDefault(),
 			user.AuthorizedDeviceLinks.Count,
 			user.ApiCredentials.Count));
+
+	/// <summary>
+	/// 将设备查询投影为授权管理所需的设备摘要查询
+	/// </summary>
+	/// <param name="devices">设备查询</param>
+	/// <returns>设备摘要查询</returns>
+	private static IQueryable<AccessDeviceSummary> MapDevicesToAccessSummary(IQueryable<Device> devices) =>
+		devices.Select(device => new AccessDeviceSummary(device.DeviceId, device.DeviceName, device.DisplayName));
 }

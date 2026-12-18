@@ -21,6 +21,38 @@ public sealed record ApiCredentialListData(
 );
 
 /// <summary>
+/// 用户及其完整的设备授权范围
+/// </summary>
+/// <param name="User">目标用户</param>
+/// <param name="AuthorizedDevices">用户已授权的全部设备，包括当前角色下暂不生效的授权</param>
+public sealed record UserAuthorizedDevicesData(
+	AccessUserSummary User,
+	IReadOnlyCollection<AccessDeviceSummary> AuthorizedDevices
+);
+
+/// <summary>
+/// 可添加到用户授权范围的设备列表页数据
+/// </summary>
+/// <param name="Pagination">分页数据</param>
+/// <param name="Devices">当前页尚未授权给该用户的设备</param>
+public sealed record AvailableDeviceListData(
+	PaginationData Pagination,
+	IReadOnlyCollection<AccessDeviceSummary> Devices
+);
+
+/// <summary>
+/// 访问管理设备摘要
+/// </summary>
+/// <param name="DeviceId">设备 ID</param>
+/// <param name="DeviceName">设备名称</param>
+/// <param name="DisplayName">设备显示名称</param>
+public sealed record AccessDeviceSummary(
+	Guid DeviceId,
+	string DeviceName,
+	string? DisplayName
+);
+
+/// <summary>
 /// 访问管理设备授权用户数据。
 /// </summary>
 /// <param name="DeviceId">设备 ID</param>

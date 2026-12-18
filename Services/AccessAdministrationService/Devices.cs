@@ -47,12 +47,9 @@ public sealed partial class AccessAdministrationService {
 			?? throw new AccessAdministrationException(StatusCodes.Status404NotFound, "未找到指定的设备");
 		var deviceId = device.DeviceId;
 
-		var requestedUserIds = command.AuthorizedUserIds
-			.Where(userId => userId != Guid.Empty)
-			.ToHashSet();
+		var requestedUserIds = command.AuthorizedUserIds.ToHashSet();
 
 		// 先校验全部目标用户存在，再写入中间表，避免失败后污染当前 DbContext 跟踪状态
-		// 空 Guid 视为无效输入项并忽略，保持与其他授权列表命令的规范化语义一致
 		if (requestedUserIds.Count > 0) {
 			var existingUserCount = await dbContext.Users
 				.AsNoTracking()
