@@ -24,6 +24,14 @@ internal static class ApiProblemResults {
 		CreateProblem(context, StatusCodes.Status404NotFound, "目标设备不存在", "未找到指定的设备。");
 
 	/// <summary>
+	/// 创建用户不存在的统一错误响应
+	/// </summary>
+	/// <param name="context">当前 HTTP 上下文</param>
+	/// <returns>ProblemDetails JSON 响应</returns>
+	public static IResult UserNotFound(HttpContext context) =>
+		CreateProblem(context, StatusCodes.Status404NotFound, "目标用户不存在", "未找到指定的用户。");
+
+	/// <summary>
 	/// 创建在线日志不存在的统一错误响应。
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>
