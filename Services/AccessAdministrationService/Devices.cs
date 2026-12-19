@@ -47,27 +47,38 @@ public sealed partial class AccessAdministrationService {
 			?? throw new AccessAdministrationException(StatusCodes.Status404NotFound, "未找到指定的设备");
 		var deviceId = device.DeviceId;
 
-		var requestedUserIds = command.AuthorizedUserIds.ToHashSet();
+		var currentUserIds = await dbContext.DeviceUsers
+			.AsNoTracking()
+			.Where(link => link.AuthorizedDevicesDeviceId == deviceId)
+			.Select(link => link.AuthorizedUsersId)
+			.ToHashSetAsync(cancellationToken);
 
-		// 先校验全部目标用户存在，再写入中间表，避免失败后污染当前 DbContext 跟踪状态
-		if (requestedUserIds.Count > 0) {
-			var existingUserCount = await dbContext.Users
+		var authorizedUserIds = command.AuthorizedUserIds.ToHashSet();
+
+		// 当前授权已符合目标时直接返回成功，避免响应丢失后重试导致重复写入
+		if (currentUserIds.SetEquals(authorizedUserIds)) {
+			await transaction.CommitAsync(cancellationToken);
+			return;
+		}
+
+		// 只有仍需修改时才校验原始范围，防止旧页面覆盖从设备侧或用户侧保存的授权变更
+		if (!currentUserIds.SetEquals(command.OriginalAuthorizedUserIds)) {
+			throw new AccessAdministrationException(StatusCodes.Status409Conflict, "该设备的用户授权已发生变化，请重新加载后再进行修改");
+		}
+
+		// 计算待移除和新增的用户 ID，两侧集合均已去重
+		var removedUserIds = currentUserIds.Where(id => !authorizedUserIds.Contains(id)).ToList();
+		var addedUserIds = authorizedUserIds.Where(id => !currentUserIds.Contains(id)).ToList();
+
+		// 先校验所有新增用户是否存在，避免校验失败时留下部分关系变更
+		if (addedUserIds.Count > 0) {
+			var existingAddedUserCount = await dbContext.Users
 				.AsNoTracking()
-				.CountAsync(user => requestedUserIds.Contains(user.Id), cancellationToken);
-			if (existingUserCount != requestedUserIds.Count) {
+				.CountAsync(user => addedUserIds.Contains(user.Id), cancellationToken);
+			if (existingAddedUserCount != addedUserIds.Count) {
 				throw new AccessAdministrationException(StatusCodes.Status422UnprocessableEntity, "授权用户范围包含不存在的用户");
 			}
 		}
-
-		// 显式读取当前 DeviceUser 关系，分别计算新增和移除，避免 Clear 后重建全部关系
-		var currentAuthorizedUserIds = await dbContext.DeviceUsers
-			.AsNoTracking()
-			.Where(authorization => authorization.AuthorizedDevicesDeviceId == deviceId)
-			.Select(authorization => authorization.AuthorizedUsersId)
-			.ToHashSetAsync(cancellationToken);
-
-		var removedUserIds = currentAuthorizedUserIds.Except(requestedUserIds).ToHashSet();
-		var addedUserIds = requestedUserIds.Except(currentAuthorizedUserIds).ToHashSet();
 
 		// 先删除被移除的授权关系
 		if (removedUserIds.Count > 0) {
@@ -78,7 +89,7 @@ public sealed partial class AccessAdministrationService {
 			dbContext.DeviceUsers.RemoveRange(removedAuthorizations);
 		}
 
-		// 为新增用户建立设备授权关系
+		// 为设备建立新增的用户授权关系
 		foreach (var addedUserId in addedUserIds) {
 			dbContext.DeviceUsers.Add(new DeviceUser {
 				AuthorizedDevicesDeviceId = deviceId,
@@ -87,9 +98,7 @@ public sealed partial class AccessAdministrationService {
 		}
 
 		// 先保存设备授权关系的变更，供后续裁剪查询撤权后的设备范围
-		if (removedUserIds.Count > 0 || addedUserIds.Count > 0) {
-			await dbContext.SaveChangesAsync(cancellationToken);
-		}
+		await dbContext.SaveChangesAsync(cancellationToken);
 
 		if (removedUserIds.Count > 0) {
 			// 仅检查被移除用户的凭据，新增授权不会缩小用户的可见范围

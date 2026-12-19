@@ -1,6 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.ChangeTracking;
-
-namespace DeviceStatusBeacon.Services;
+﻿namespace DeviceStatusBeacon.Services;
 
 public sealed partial class AccessAdministrationService {
 	/// <summary>
@@ -57,30 +55,12 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <summary>
-	/// 同步已跟踪的 API 凭据角色
-	/// </summary>
-	/// <param name="entry">当前上下文中的凭据条目，未跟踪时为 null</param>
-	/// <param name="role">数据库更新后的凭据角色</param>
-	private static void SynchronizeApiCredentialRole(EntityEntry<ApiCredential>? entry, PrincipalRole role) {
-		if (entry is null) {
-			return;
-		}
-
-		// 同步角色属性的当前值和原始值，并清除该属性的修改标记
-		// 仅处理角色属性可以避免后续保存时重复写入角色，同时保留其他属性的待保存修改
-		var property = entry.Property(credential => credential.Role);
-		property.CurrentValue = role;
-		property.OriginalValue = role;
-		property.IsModified = false;
-	}
-
-	/// <summary>
 	/// 批量收窄指定用户的 API 凭据权限范围
 	/// </summary>
 	/// <remarks>
 	/// 同一批用户共用一个角色上限，设备侧撤权只传入有限查询用户。
 	/// 调用方须在同一事务内完成用户权限变更和凭据裁剪。
-	/// 本方法按事务内读取的角色同步已跟踪的凭据，并保存待处理的关系变更，事务由调用方提交。
+	/// 本方法直接更新数据库中的凭据角色并保存授权关系变更，事务由调用方提交。
 	/// </remarks>
 	/// <param name="userIds">所属用户 ID 列表</param>
 	/// <param name="userNewRole">所属用户的新角色</param>
@@ -93,7 +73,7 @@ public sealed partial class AccessAdministrationService {
 		Dictionary<Guid, HashSet<Guid>> authorizedDeviceIdsByLimitedQueryUser,
 		CancellationToken cancellationToken) {
 		// 从数据库读取所有相关凭据的 ID、所属用户 ID 和角色，包括已禁用的凭据
-		// 直接投影这些字段可以避免已跟踪实体中的旧角色影响判断
+		// 只投影裁剪所需的字段，避免加载凭据密钥
 		// 禁用的凭据也要收缩权限，防止重新启用后越权
 		var query = dbContext.ApiCredentials.Where(credential => userIds.Contains(credential.UserId));
 		var credentials = await query
@@ -109,17 +89,6 @@ public sealed partial class AccessAdministrationService {
 				.ExecuteUpdateAsync(
 					setters => setters.SetProperty(credential => credential.Role, userNewRole),
 					cancellationToken);
-		}
-
-		// 将裁剪后的角色同步到已跟踪的凭据
-		// 取数据库中原有角色与用户新角色中的较低者，避免提升原本权限较低的凭据
-		// 只获取一次本地视图，避免逐个凭据触发变更检测
-		var local = dbContext.ApiCredentials.Local;
-		if (local.Count > 0) {
-			foreach (var credential in credentials) {
-				var role = credential.Role > userNewRole ? userNewRole : credential.Role;
-				SynchronizeApiCredentialRole(local.FindEntry(credential.ApiCredentialId), role);
-			}
 		}
 
 		// 按所属用户的授权设备列表收窄有限查询用户的凭据设备范围

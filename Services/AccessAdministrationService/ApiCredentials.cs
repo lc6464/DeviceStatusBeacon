@@ -83,10 +83,6 @@ public sealed partial class AccessAdministrationService {
 
 		EnsureEntityFound(updatedCount, "未找到指定的 API 凭据");
 		await transaction.CommitAsync(cancellationToken);
-
-		// 事务提交后，将新角色同步到当前上下文中已跟踪的凭据
-		// ExecuteUpdateAsync 只更新数据库，不会同步已跟踪的实体
-		SynchronizeApiCredentialRole(dbContext.ApiCredentials.Local.FindEntry(apiCredentialId), command.Role);
 	}
 
 	/// <inheritdoc/>

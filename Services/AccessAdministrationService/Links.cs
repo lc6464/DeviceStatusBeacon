@@ -26,14 +26,13 @@ public sealed partial class AccessAdministrationService {
 		if (addedDeviceIds.Count > 0) {
 			var existingAddedDeviceCount = await dbContext.Devices
 				.AsNoTracking()
-				.Where(device => addedDeviceIds.Contains(device.DeviceId))
-				.CountAsync(cancellationToken);
+				.CountAsync(device => addedDeviceIds.Contains(device.DeviceId), cancellationToken);
 			if (existingAddedDeviceCount != addedDeviceIds.Count) {
 				throw new AccessAdministrationException(StatusCodes.Status422UnprocessableEntity, "授权设备范围包含不存在的设备");
 			}
 		}
 
-		// 先移除被裁剪的授权设备
+		// 批量标记待移除的用户授权关系，交由调用方与新增关系一并保存
 		if (removedDeviceIds.Count > 0) {
 			// 查询待移除的授权关系并通过 RemoveRange 标记删除
 			// ExecuteDeleteAsync 不会同步已跟踪的关系，重新授权同一设备时可能发生复合主键跟踪冲突
@@ -44,7 +43,7 @@ public sealed partial class AccessAdministrationService {
 			dbContext.DeviceUsers.RemoveRange(removedAuthorizations);
 		}
 
-		// 为新增设备建立授权关系
+		// 为用户建立新增的设备授权关系
 		foreach (var deviceId in addedDeviceIds) {
 			dbContext.DeviceUsers.Add(new DeviceUser {
 				AuthorizedDevicesDeviceId = deviceId,
@@ -114,7 +113,7 @@ public sealed partial class AccessAdministrationService {
 			dbContext.ApiCredentialDevices.RemoveRange(removedAuthorizations);
 		}
 
-		// 为新增设备建立授权关系
+		// 为凭据建立新增的设备授权关系
 		foreach (var addedDeviceId in addedDeviceIds) {
 			dbContext.ApiCredentialDevices.Add(new ApiCredentialDevice {
 				AuthorizedApiCredentialsApiCredentialId = apiCredentialId,
