@@ -42,7 +42,7 @@ public static class CustomServiceCollectionExtensions {
 			string? dbConnectionString = null;
 
 			// 获取或构建数据库连接字符串
-			(dbConnectionString, dbDirectoryInfo) = DeviceStatusBeaconContext.GetOrBuildConnectionStringFromConfiguration(configuration);
+			(dbConnectionString, dbDirectoryInfo) = DatabaseConfiguration.GetOrBuildConnectionString(configuration);
 
 			// 确保数据库目录存在
 			dbDirectoryInfo?.Create();
