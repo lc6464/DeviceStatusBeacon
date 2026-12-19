@@ -4,7 +4,10 @@ public sealed partial class AccessAdministrationService {
 	/// <summary>
 	/// 按当前范围与目标范围的差异更新用户设备授权关系
 	/// </summary>
-	/// <remarks>调用方负责在同一事务内读取当前范围、检查并发修改及保存变更</remarks>
+	/// <remarks>
+	/// 调用方须在同一事务内读取当前授权、校验原始集合并保存关系变更。新建用户时无需校验原始集合。
+	/// 本方法只标记关系变更。撤销有限查询用户的授权时，调用方还须在提交前按目标集合裁剪凭据。
+	/// </remarks>
 	/// <param name="userId">用户 ID</param>
 	/// <param name="currentDeviceIds">数据库中已授权的设备 ID 集合，新建用户时为空集合</param>
 	/// <param name="requestedDeviceIds">需要保存的完整授权设备 ID 集合</param>
@@ -15,11 +18,11 @@ public sealed partial class AccessAdministrationService {
 		HashSet<Guid> currentDeviceIds,
 		HashSet<Guid> requestedDeviceIds,
 		CancellationToken cancellationToken) {
-		// 两侧均已去重，直接用对方的集合判断是否存在，差异列表无需再次去重
+		// 计算待移除和新增的设备 ID，两侧集合均已去重
 		var removedDeviceIds = currentDeviceIds.Where(id => !requestedDeviceIds.Contains(id)).ToList();
 		var addedDeviceIds = requestedDeviceIds.Where(id => !currentDeviceIds.Contains(id)).ToList();
 
-		// 先校验新增目标设备存在，再更新中间表；否则业务异常后会留下被局部修改的跟踪状态
+		// 先校验所有新增设备是否存在，避免校验失败时留下部分关系变更
 		if (addedDeviceIds.Count > 0) {
 			var existingAddedDeviceCount = await dbContext.Devices
 				.AsNoTracking()
@@ -32,8 +35,8 @@ public sealed partial class AccessAdministrationService {
 
 		// 先移除被裁剪的授权设备
 		if (removedDeviceIds.Count > 0) {
-			// 同一 DbContext 可能已跟踪授权关系，ExecuteDeleteAsync 不会同步跟踪状态和导航集合
-			// 通过 RemoveRange 统一保存，避免撤销后重新授权同一设备时发生复合主键跟踪冲突
+			// 查询待移除的授权关系并通过 RemoveRange 标记删除
+			// ExecuteDeleteAsync 不会同步已跟踪的关系，重新授权同一设备时可能发生复合主键跟踪冲突
 			var removedAuthorizations = await dbContext.DeviceUsers
 				.Where(authorization => authorization.AuthorizedUsersId == userId
 					&& removedDeviceIds.Contains(authorization.AuthorizedDevicesDeviceId))
@@ -41,7 +44,7 @@ public sealed partial class AccessAdministrationService {
 			dbContext.DeviceUsers.RemoveRange(removedAuthorizations);
 		}
 
-		// 再新增新的授权设备
+		// 为新增设备建立授权关系
 		foreach (var deviceId in addedDeviceIds) {
 			dbContext.DeviceUsers.Add(new DeviceUser {
 				AuthorizedDevicesDeviceId = deviceId,
@@ -53,11 +56,16 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <summary>
-	/// 更新 API 凭据授权设备列表。
+	/// 更新 API 凭据授权设备列表
 	/// </summary>
+	/// <remarks>
+	/// 调用方须在同一事务内读取所属用户角色、校验凭据角色并调用本方法。
+	/// 本方法校验新增设备并标记关系变更，由调用方保存变更并提交事务。
+	/// </remarks>
 	/// <param name="apiCredentialId">API 凭据 ID</param>
 	/// <param name="owner">API 凭据所属用户摘要</param>
-	/// <param name="authorizedDeviceIds">新的授权设备 ID 列表</param>
+	/// <param name="authorizedDeviceIds">目标授权设备 ID 集合，null 按空集合处理</param>
+	/// <param name="isNewApiCredential">是否为新建凭据，新建时跳过现有授权查询</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	private async Task UpdateApiCredentialDeviceLinksAsync(
@@ -87,7 +95,7 @@ public sealed partial class AccessAdministrationService {
 				.AsNoTracking()
 				.Where(device => addedDeviceIds.Contains(device.DeviceId));
 			if (owner.Role == PrincipalRole.LimitedQuery) {
-				// LimitedQuery 用户创建的凭据只能授权该用户自己已经可访问的设备
+				// 将候选设备限定在有限查询用户当前获授权的设备范围内
 				devicesQuery = devicesQuery.Where(device => device.AuthorizedUsers.Any(user => user.Id == owner.UserId));
 			}
 
@@ -106,7 +114,7 @@ public sealed partial class AccessAdministrationService {
 			dbContext.ApiCredentialDevices.RemoveRange(removedAuthorizations);
 		}
 
-		// 再新增新的授权设备
+		// 为新增设备建立授权关系
 		foreach (var addedDeviceId in addedDeviceIds) {
 			dbContext.ApiCredentialDevices.Add(new ApiCredentialDevice {
 				AuthorizedApiCredentialsApiCredentialId = apiCredentialId,

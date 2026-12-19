@@ -16,7 +16,7 @@ public sealed partial class AccessAdministrationService {
 			DisplayName = command.DisplayName
 		};
 
-		// 用户、角色和授权设备范围必须一起落库，否则会产生无角色用户或半写入的访问控制配置
+		// 在同一事务中创建用户、分配角色并保存设备授权，避免仅保存部分配置
 		await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
 		EnsureIdentitySucceeded(await userManager.CreateAsync(newUser, command.Password));
@@ -96,7 +96,7 @@ public sealed partial class AccessAdministrationService {
 
 		var user = await FindUserByIdAsync(userId);
 
-		// 管理员重置密码不要求知道旧密码，通过 Identity 的重置令牌走同一套密码校验规则
+		// 通过 Identity 重置令牌更新密码，沿用密码校验规则且无需提供旧密码
 		var resetToken = await userManager.GeneratePasswordResetTokenAsync(user);
 		EnsureIdentitySucceeded(await userManager.ResetPasswordAsync(user, resetToken, command.NewPassword));
 	}
@@ -110,31 +110,29 @@ public sealed partial class AccessAdministrationService {
 
 		var user = await FindUserByNameAsync(userName);
 
-		// 管理员重置密码不要求知道旧密码，通过 Identity 的重置令牌走同一套密码校验规则
+		// 通过 Identity 重置令牌更新密码，沿用密码校验规则且无需提供旧密码
 		var resetToken = await userManager.GeneratePasswordResetTokenAsync(user);
 		EnsureIdentitySucceeded(await userManager.ResetPasswordAsync(user, resetToken, command.NewPassword));
 	}
 
 	/// <inheritdoc/>
-	public async Task SetUserRoleAsync(Guid userId, SetUserRoleCommand command, Guid? executingUserId = null, CancellationToken cancellationToken = default) {
+	public Task SetUserRoleAsync(Guid userId, SetUserRoleCommand command, Guid? executingUserId = null, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 		CommandValidation.EnsureValid(
 			command,
 			message => new AccessAdministrationException(StatusCodes.Status422UnprocessableEntity, message));
 
-		var user = await FindUserByIdAsync(userId);
-		await SetUserRoleAsync(user, command, executingUserId, cancellationToken);
+		return SetUserRoleAsync(() => FindUserByIdAsync(userId), command, executingUserId, cancellationToken);
 	}
 
 	/// <inheritdoc/>
-	public async Task SetUserRoleAsync(string userName, SetUserRoleCommand command, Guid? executingUserId = null, CancellationToken cancellationToken = default) {
+	public Task SetUserRoleAsync(string userName, SetUserRoleCommand command, Guid? executingUserId = null, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 		CommandValidation.EnsureValid(
 			command,
 			message => new AccessAdministrationException(StatusCodes.Status422UnprocessableEntity, message));
 
-		var user = await FindUserByNameAsync(userName);
-		await SetUserRoleAsync(user, command, executingUserId, cancellationToken);
+		return SetUserRoleAsync(() => FindUserByNameAsync(userName), command, executingUserId, cancellationToken);
 	}
 
 	/// <inheritdoc/>
@@ -179,14 +177,14 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <summary>
-	/// 更新指定用户的显示名称。
+	/// 更新指定用户的显示名称
 	/// </summary>
 	/// <param name="users">已经限定目标用户范围的用户查询</param>
 	/// <param name="displayName">新的显示名称</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	private static async Task SetUserDisplayNameAsync(IQueryable<User> users, string? displayName, CancellationToken cancellationToken) {
-		// 显示名称更新不需要加载完整用户实体，直接批量更新可以避免污染当前 DbContext 跟踪状态
+		// 直接更新数据库中的显示名称，已跟踪用户的显示名称不会自动同步
 		var updatedCount = await users.ExecuteUpdateAsync(
 			user => user.SetProperty(entity => entity.DisplayName, displayName),
 			cancellationToken);
@@ -195,28 +193,31 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <summary>
-	/// 更新指定用户的角色，并在需要时收窄其 API 凭据权限范围。
+	/// 更新用户角色及关联的 API 凭据权限范围
 	/// </summary>
-	/// <param name="user">用户实体</param>
+	/// <param name="findUserAsync">按 ID 或用户名查找目标用户的异步方法</param>
 	/// <param name="command">用户角色更新请求</param>
 	/// <param name="executingUserId">执行者用户 ID</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
-	private async Task SetUserRoleAsync(User user, SetUserRoleCommand command, Guid? executingUserId, CancellationToken cancellationToken) {
+	private async Task SetUserRoleAsync(Func<Task<User>> findUserAsync, SetUserRoleCommand command, Guid? executingUserId, CancellationToken cancellationToken) {
 		EnsureDefinedRole(command.Role, "无效的用户角色");
+
+		// 在同一事务中查找用户、更新角色并按需收窄凭据权限
+		// 这样可以避免根据过期的用户角色判断是否需要收窄权限
+		await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+		var user = await findUserAsync();
 		EnsureNotExecutingUser(user.Id, executingUserId, "不允许修改当前登录用户的角色");
 
 		// 获取当前的用户角色
 		var currentRoles = await userManager.GetRolesAsync(user);
 
-		// 如果当前角色与目标角色相同，则无需进行任何操作
+		// 当前角色与目标角色相同时直接提交事务并返回
 		var targetRoleName = command.Role.ToString();
 		if (currentRoles.Count == 1 && currentRoles[0] == targetRoleName) {
+			await transaction.CommitAsync(cancellationToken);
 			return;
 		}
-
-		// 角色变更和 API 凭据收缩必须处在同一事务中，避免短暂出现凭据权限高于所属用户的状态
-		await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
 		if (currentRoles.Count > 0) {
 			// 移除当前角色
@@ -236,14 +237,14 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <summary>
-	/// 更新指定用户的授权设备范围，并在需要时收窄其 API 凭据权限范围。
+	/// 更新用户的授权设备及关联凭据的权限范围
 	/// </summary>
 	/// <param name="users">已经限定目标用户范围的用户查询</param>
 	/// <param name="command">用户授权设备更新请求</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	private async Task SetUserAuthorizedDevicesAsync(IQueryable<User> users, SetUserAuthorizedDevicesCommand command, CancellationToken cancellationToken) {
-		// 授权设备与派生的 API 凭据范围必须原子更新，避免 LimitedQuery 用户短暂看到超出范围的设备
+		// 在同一事务内校验原始授权、更新用户设备关系并按需裁剪凭据
 		await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
 		var user = await users
@@ -266,7 +267,7 @@ public sealed partial class AccessAdministrationService {
 
 		var authorizedDeviceIds = command.AuthorizedDeviceIds.ToHashSet();
 
-		// 上次保存可能已成功但响应未送达，重试时无需再次写入或裁剪凭据范围
+		// 当前授权已符合目标时直接返回成功，避免响应丢失后重试导致重复写入
 		if (currentDeviceIds.SetEquals(authorizedDeviceIds)) {
 			await transaction.CommitAsync(cancellationToken);
 			return;
@@ -279,6 +280,7 @@ public sealed partial class AccessAdministrationService {
 
 		var hasRemovedDevices = await UpdateAuthorizedDeviceLinksAsync(user.Id, currentDeviceIds, authorizedDeviceIds, cancellationToken);
 
+		// 撤销有限查询用户的授权时，按目标设备集合裁剪凭据并一并保存关系变更
 		// 仅新增授权不会缩小用户的可见范围，高权限用户的预设授权在角色降级时再检查
 		if (hasRemovedDevices && userRole == PrincipalRole.LimitedQuery) {
 			await ShrinkApiCredentialScopesAsync(user.Id, userRole, authorizedDeviceIds, cancellationToken);

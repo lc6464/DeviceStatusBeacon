@@ -29,15 +29,15 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <summary>
-	/// 更新指定设备的授权用户范围，并在需要时收窄被移除用户的 API 凭据权限范围。
+	/// 更新设备的授权用户及关联凭据的权限范围
 	/// </summary>
 	/// <param name="devices">已经限定目标设备范围的设备查询</param>
 	/// <param name="command">设备授权用户更新请求</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	private async Task SetDeviceAuthorizedUsersAsync(IQueryable<Device> devices, SetDeviceAuthorizedUsersCommand command, CancellationToken cancellationToken) {
-		// 设备视角的授权用户列表是访问控制配置，更新后需要同步收缩被移除 LimitedQuery 用户的凭据范围
-		// 关系替换和凭据收缩必须处于同一个事务，避免管理操作失败时只落下一半访问控制状态
+		// 在同一事务内更新设备的授权用户并收窄被移除用户的凭据权限
+		// 裁剪失败时一并回滚授权关系变更，避免凭据访问已撤权的设备
 		await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
 
 		// 只读取目标设备 ID，授权关系后续直接通过 DeviceUser 中间表处理
@@ -78,7 +78,7 @@ public sealed partial class AccessAdministrationService {
 			dbContext.DeviceUsers.RemoveRange(removedAuthorizations);
 		}
 
-		// 再新增新的授权关系
+		// 为新增用户建立设备授权关系
 		foreach (var addedUserId in addedUserIds) {
 			dbContext.DeviceUsers.Add(new DeviceUser {
 				AuthorizedDevicesDeviceId = deviceId,
@@ -86,13 +86,13 @@ public sealed partial class AccessAdministrationService {
 			});
 		}
 
-		// 如果有新增或移除的用户，保存变更后再收窄被移除用户的 API 凭据范围
+		// 先保存设备授权关系的变更，供后续裁剪查询撤权后的设备范围
 		if (removedUserIds.Count > 0 || addedUserIds.Count > 0) {
 			await dbContext.SaveChangesAsync(cancellationToken);
 		}
 
 		if (removedUserIds.Count > 0) {
-			// 新增用户的可见范围会由新的 DeviceUser 关系自然提供，只有被移除用户可能留下过宽的 API 凭据授权
+			// 仅检查被移除用户的凭据，新增授权不会缩小用户的可见范围
 			await ShrinkRemovedLimitedQueryUsersAsync(removedUserIds, cancellationToken);
 		}
 
@@ -100,8 +100,12 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <summary>
-	/// 收窄从设备授权列表中移除的有限查询用户的 API 凭据权限范围。
+	/// 收窄设备撤权后有限查询用户的 API 凭据权限范围
 	/// </summary>
+	/// <remarks>
+	/// 调用方须在同一事务内先保存 DeviceUser 变更，再调用本方法，待裁剪完成后提交事务。
+	/// 本方法从数据库读取撤权后的剩余授权，尚未保存的关系变更不会反映在查询结果中。
+	/// </remarks>
 	/// <param name="removedUserIds">被移除的用户 ID 列表</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
@@ -124,7 +128,7 @@ public sealed partial class AccessAdministrationService {
 			}
 
 			if (role != PrincipalRole.LimitedQuery) {
-				// 非 LimitedQuery 用户当前不受授权设备列表限制，后续降级时会由降级流程重新收缩
+				// 跳过当前不受设备列表限制的用户，待其降级时再裁剪凭据
 				continue;
 			}
 
@@ -132,15 +136,15 @@ public sealed partial class AccessAdministrationService {
 		}
 
 		if (limitedQueryUserIds.Count == 0) {
-			// 没有受设备列表限制的用户，后续凭据范围不会因为这次关系变更而变窄
+			// 没有有限查询用户时直接返回，跳过剩余授权和凭据查询
 			return;
 		}
 
-		// 上游已经保存 DeviceUser 变更，这里读取到的是移除后的剩余授权设备
+		// 批量读取各有限查询用户撤权后剩余的授权设备 ID
+		// 调用方已保存 DeviceUser 变更，查询结果不再包含当前设备
 		var authorizedDeviceIdsByUser = await GetAuthorizedDeviceIdsByUserAsync(limitedQueryUserIds, cancellationToken);
-		var newRolesByUser = limitedQueryUserIds.ToDictionary(userId => userId, _ => PrincipalRole.LimitedQuery);
 
-		// 多个被移除用户共享同一个外层事务，凭据裁剪统一保存，避免每个用户各写一次数据库
-		await ShrinkApiCredentialScopesAsync(newRolesByUser, authorizedDeviceIdsByUser, cancellationToken);
+		// 在设备撤权事务中批量收窄这些用户的凭据权限，避免逐个用户查询和保存
+		await ShrinkApiCredentialScopesAsync(limitedQueryUserIds, PrincipalRole.LimitedQuery, authorizedDeviceIdsByUser, cancellationToken);
 	}
 }
