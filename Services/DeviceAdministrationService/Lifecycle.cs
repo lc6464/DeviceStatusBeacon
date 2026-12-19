@@ -3,6 +3,16 @@
 namespace DeviceStatusBeacon.Services;
 
 public sealed partial class DeviceAdministrationService {
+	/// <summary>
+	/// 设备管理目标
+	/// </summary>
+	/// <param name="DeviceId">设备 ID</param>
+	/// <param name="Enabled">是否启用</param>
+	private sealed record DeviceAdministrationTarget(
+		Guid DeviceId,
+		bool Enabled
+	);
+
 	/// <inheritdoc/>
 	public async Task<CreateDeviceCommandResult> CreateAsync(CreateDeviceCommand command, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
@@ -82,7 +92,7 @@ public sealed partial class DeviceAdministrationService {
 	}
 
 	/// <summary>
-	/// 重命名指定设备。
+	/// 重命名指定设备
 	/// </summary>
 	/// <param name="devices">已经限定目标设备范围的设备查询</param>
 	/// <param name="newDeviceName">新设备名称</param>
@@ -105,7 +115,7 @@ public sealed partial class DeviceAdministrationService {
 	}
 
 	/// <summary>
-	/// 删除指定设备。
+	/// 删除指定设备
 	/// </summary>
 	/// <param name="devices">已经限定目标设备范围的设备查询</param>
 	/// <param name="cancellationToken">取消令牌</param>
@@ -155,5 +165,16 @@ public sealed partial class DeviceAdministrationService {
 
 		// 如果仍然没有设备被删除，则说明存在并发问题，此时抛出异常提示用户重试
 		throw new DeviceAdministrationException(StatusCodes.Status409Conflict, "设备删除失败，请重试");
+	}
+
+	/// <summary>
+	/// 确保设备名称符合身份标识格式
+	/// </summary>
+	/// <param name="deviceName">设备名称</param>
+	/// <param name="message">格式错误时使用的错误消息</param>
+	private static void EnsureValidDeviceName(string deviceName, string message) {
+		if (!IdentityNameRules.IsValid(deviceName)) {
+			throw new DeviceAdministrationException(StatusCodes.Status422UnprocessableEntity, message);
+		}
 	}
 }

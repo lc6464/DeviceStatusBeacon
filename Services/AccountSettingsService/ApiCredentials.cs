@@ -135,4 +135,12 @@ public sealed partial class AccountSettingsService {
 			throw ToAccountSettingsException(e);
 		}
 	}
+
+	/// <summary>
+	/// 将访问管理服务异常转换为账号设置服务异常
+	/// </summary>
+	/// <param name="exception">访问管理服务异常</param>
+	/// <returns>账号设置服务异常</returns>
+	private static AccountSettingsException ToAccountSettingsException(AccessAdministrationException exception) =>
+		new(exception.StatusCode, exception.Message);
 }

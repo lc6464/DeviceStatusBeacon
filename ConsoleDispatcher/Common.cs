@@ -14,7 +14,7 @@ public static partial class ConsoleDispatcher {
 	private sealed record ConsoleCommandMatch(string Verb);
 
 	/// <summary>
-	/// 在应用启动早期识别控制台命令，并在控制台命令模式下禁用日志提供程序。
+	/// 在应用启动早期识别控制台命令，并在控制台命令模式下禁用日志提供程序
 	/// </summary>
 	/// <param name="builder">应用构建器</param>
 	extension(WebApplicationBuilder builder) {
@@ -116,6 +116,22 @@ public static partial class ConsoleDispatcher {
 		Console.WriteLine($"无效的 {commandCategory} 命令参数。");
 		Console.WriteLine("使用 'help' 命令查看支持的命令列表。");
 		return 3;
+	}
+
+	/// <summary>
+	/// 打印访问管理服务业务错误，并转换为 CLI 退出代码
+	/// </summary>
+	/// <param name="exception">访问管理业务异常</param>
+	/// <returns>CLI 退出代码</returns>
+	private static int ExitWithAccessAdministrationError(AccessAdministrationException exception) {
+		Console.WriteLine(exception.Message);
+
+		return exception.StatusCode switch {
+			StatusCodes.Status409Conflict => 1,
+			StatusCodes.Status404NotFound => 2,
+			StatusCodes.Status400BadRequest or StatusCodes.Status422UnprocessableEntity => 3,
+			_ => 6
+		};
 	}
 
 	/// <summary>

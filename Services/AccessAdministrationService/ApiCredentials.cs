@@ -64,46 +64,6 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <inheritdoc/>
-	public async Task SetApiCredentialRoleAsync(Guid apiCredentialId, SetApiCredentialRoleCommand command, CancellationToken cancellationToken = default) {
-		ArgumentNullException.ThrowIfNull(command);
-		CommandValidation.EnsureValid(
-			command,
-			message => new AccessAdministrationException(StatusCodes.Status422UnprocessableEntity, message));
-
-		// 在同一事务中校验并更新凭据角色，避免所属用户在校验后被降级
-		await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-		var target = await GetApiCredentialTargetAsync(apiCredentialId, cancellationToken);
-		EnsureApiCredentialRoleWithinOwnerRole(command.Role, target.Owner.Role);
-
-		var updatedCount = await dbContext.ApiCredentials
-			.WhereApiCredentialId(apiCredentialId)
-			.ExecuteUpdateAsync(
-				credential => credential.SetProperty(entity => entity.Role, command.Role),
-				cancellationToken);
-
-		EnsureEntityFound(updatedCount, "未找到指定的 API 凭据");
-		await transaction.CommitAsync(cancellationToken);
-	}
-
-	/// <inheritdoc/>
-	public async Task SetApiCredentialAuthorizedDevicesAsync(Guid apiCredentialId, SetApiCredentialAuthorizedDevicesCommand command, CancellationToken cancellationToken = default) {
-		ArgumentNullException.ThrowIfNull(command);
-		CommandValidation.EnsureValid(
-			command,
-			message => new AccessAdministrationException(StatusCodes.Status422UnprocessableEntity, message));
-
-		// 在同一事务中校验凭据角色和设备范围并保存授权变更
-		// 这样可以避免所属用户在校验与保存之间被降级或撤销设备授权
-		await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
-		var target = await GetApiCredentialTargetAsync(apiCredentialId, cancellationToken);
-		EnsureApiCredentialRoleWithinOwnerRole(target.Role, target.Owner.Role);
-
-		await UpdateApiCredentialDeviceLinksAsync(target.ApiCredentialId, target.Owner, command.AuthorizedDeviceIds, false, cancellationToken);
-		await dbContext.SaveChangesAsync(cancellationToken);
-		await transaction.CommitAsync(cancellationToken);
-	}
-
-	/// <inheritdoc/>
 	public async Task<ResetApiCredentialSecretKeyCommandResult> ResetApiCredentialSecretKeyAsync(Guid apiCredentialId, CancellationToken cancellationToken = default) {
 		// 生成新密钥并保存受保护的密钥，明文仅在本次重置成功时返回
 		var unprotectedSecretKey = SecurityServiceV1.GenerateRandomBytes();

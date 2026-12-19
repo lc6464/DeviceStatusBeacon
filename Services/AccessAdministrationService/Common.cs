@@ -11,28 +11,6 @@ public sealed partial class AccessAdministrationService(
 	ILookupNormalizer lookupNormalizer,
 	DataProtectorV1 dataProtector) : IAccessAdministrationService {
 	/// <summary>
-	/// API 凭据所属用户摘要
-	/// </summary>
-	/// <param name="UserId">用户 ID</param>
-	/// <param name="Role">用户角色</param>
-	private sealed record ApiCredentialOwner(
-		Guid UserId,
-		PrincipalRole Role
-	);
-
-	/// <summary>
-	/// API 凭据管理目标摘要
-	/// </summary>
-	/// <param name="ApiCredentialId">API 凭据 ID</param>
-	/// <param name="Owner">API 凭据所属用户摘要</param>
-	/// <param name="Role">API 凭据角色</param>
-	private sealed record ApiCredentialTarget(
-		Guid ApiCredentialId,
-		ApiCredentialOwner Owner,
-		PrincipalRole Role
-	);
-
-	/// <summary>
 	/// 创建用户名查找条件
 	/// </summary>
 	/// <param name="value">原始用户名</param>
@@ -40,26 +18,6 @@ public sealed partial class AccessAdministrationService(
 	private IdentityNameLookup CreateUserNameLookup(string value) =>
 		IdentityNameLookup.TryCreate(value, lookupNormalizer)
 			?? throw new AccessAdministrationException(StatusCodes.Status404NotFound, "未找到指定的用户");
-
-	/// <summary>
-	/// 创建设备名称查找条件
-	/// </summary>
-	/// <param name="value">原始设备名称</param>
-	/// <returns>设备名称查找条件</returns>
-	private IdentityNameLookup CreateDeviceNameLookup(string value) =>
-		IdentityNameLookup.TryCreate(value, lookupNormalizer)
-			?? throw new AccessAdministrationException(StatusCodes.Status404NotFound, "未找到指定的设备");
-
-	/// <summary>
-	/// 确保用户名符合身份标识格式
-	/// </summary>
-	/// <param name="userName">用户名</param>
-	/// <param name="message">格式错误时使用的错误消息</param>
-	private static void EnsureValidUserName(string userName, string message) {
-		if (!IdentityNameRules.IsValid(userName)) {
-			throw new AccessAdministrationException(StatusCodes.Status422UnprocessableEntity, message);
-		}
-	}
 
 	/// <summary>
 	/// 确保写入语句命中了目标用户或 API 凭据
@@ -112,63 +70,6 @@ public sealed partial class AccessAdministrationService(
 			?? throw new AccessAdministrationException(StatusCodes.Status404NotFound, "未找到指定的用户");
 
 	/// <summary>
-	/// 查询 API 凭据及其所属用户的角色
-	/// </summary>
-	/// <remarks>
-	/// 修改凭据角色或授权设备时，调用方须在同一事务内查询目标、校验所属用户的权限并保存变更。
-	/// </remarks>
-	/// <param name="apiCredentialId">API 凭据 ID</param>
-	/// <param name="cancellationToken">取消令牌</param>
-	/// <returns>API 凭据管理目标摘要</returns>
-	private async Task<ApiCredentialTarget> GetApiCredentialTargetAsync(Guid apiCredentialId, CancellationToken cancellationToken) {
-		var target = await dbContext.ApiCredentials
-			.AsNoTracking()
-			.WhereApiCredentialId(apiCredentialId)
-			.Select(credential => new {
-				credential.ApiCredentialId,
-				credential.UserId,
-				credential.Role,
-				RoleName = credential.User.UserRoles.Select(userRole => userRole.Role.Name).SingleOrDefault()
-			})
-			.SingleOrDefaultAsync(cancellationToken)
-			?? throw new AccessAdministrationException(StatusCodes.Status404NotFound, "未找到指定的 API 凭据");
-
-		return PrincipalRole.TryParse(target.RoleName, out var ownerRole)
-			? new(target.ApiCredentialId, new(target.UserId, ownerRole), target.Role)
-			: throw new AccessAdministrationException(StatusCodes.Status409Conflict, "API 凭据所属用户未正确设置角色");
-	}
-
-	/// <summary>
-	/// 查询 API 凭据所属用户与角色
-	/// </summary>
-	/// <remarks>
-	/// 创建凭据时，调用方须在同一事务内读取所属用户角色、校验授权范围并保存凭据。
-	/// </remarks>
-	/// <param name="users">已经限定所属用户范围的用户查询</param>
-	/// <param name="notFoundMessage">未找到所属用户时使用的错误消息</param>
-	/// <param name="invalidRoleMessage">所属用户角色无效时使用的错误消息</param>
-	/// <param name="cancellationToken">取消令牌</param>
-	/// <returns>API 凭据所属用户摘要</returns>
-	private static async Task<ApiCredentialOwner> GetApiCredentialOwnerAsync(
-		IQueryable<User> users,
-		string notFoundMessage,
-		string invalidRoleMessage,
-		CancellationToken cancellationToken) {
-		var owner = await users
-			.AsNoTracking()
-			.Select(user => new {
-				user.Id,
-				RoleName = user.UserRoles.Select(userRole => userRole.Role.Name).SingleOrDefault()
-			})
-			.SingleOrDefaultAsync(cancellationToken)
-			?? throw new AccessAdministrationException(StatusCodes.Status404NotFound, notFoundMessage);
-
-		return PrincipalRole.TryParse(owner.RoleName, out var ownerRole)
-			? new(owner.Id, ownerRole)
-			: throw new AccessAdministrationException(StatusCodes.Status409Conflict, invalidRoleMessage);
-	}
-
-	/// <summary>
 	/// 确保目标用户不是执行者自身
 	/// </summary>
 	/// <param name="targetUserId">目标用户 ID</param>
@@ -188,19 +89,6 @@ public sealed partial class AccessAdministrationService(
 	private static void EnsureDefinedRole(PrincipalRole role, string message) {
 		if (!role.IsDefined()) {
 			throw new AccessAdministrationException(StatusCodes.Status422UnprocessableEntity, message);
-		}
-	}
-
-	/// <summary>
-	/// 确保 API 凭据角色不高于所属用户角色
-	/// </summary>
-	/// <param name="role">API 凭据角色</param>
-	/// <param name="ownerRole">所属用户角色</param>
-	private static void EnsureApiCredentialRoleWithinOwnerRole(PrincipalRole role, PrincipalRole ownerRole) {
-		EnsureDefinedRole(role, "无效的 API 凭据角色");
-
-		if (role > ownerRole) {
-			throw new AccessAdministrationException(StatusCodes.Status422UnprocessableEntity, "API 凭据角色不得高于所属用户角色");
 		}
 	}
 }

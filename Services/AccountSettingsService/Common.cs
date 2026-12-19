@@ -11,7 +11,7 @@ public sealed partial class AccountSettingsService(
 	UserManager<User> userManager,
 	IAccessAdministrationService accessAdministrationService) {
 	/// <summary>
-	/// 当前用户摘要。
+	/// 当前用户摘要
 	/// </summary>
 	/// <param name="UserId">用户 ID</param>
 	/// <param name="Role">用户角色</param>
@@ -21,7 +21,7 @@ public sealed partial class AccountSettingsService(
 	);
 
 	/// <summary>
-	/// 从当前登录主体中读取用户 ID，并查询当前用户角色。
+	/// 从当前登录主体中读取用户 ID，并查询当前用户角色
 	/// </summary>
 	/// <remarks>
 	/// 此方法不信任 Cookie 中的角色声明作为最终依据，每次写入前从数据库读取当前角色。
@@ -60,12 +60,4 @@ public sealed partial class AccountSettingsService(
 			? new(target.Id, role)
 			: throw new AccountSettingsException(StatusCodes.Status409Conflict, "当前用户未正确设置角色");
 	}
-
-	/// <summary>
-	/// 将访问管理服务异常转换为账号设置服务异常。
-	/// </summary>
-	/// <param name="exception">访问管理服务异常</param>
-	/// <returns>账号设置服务异常</returns>
-	private static AccountSettingsException ToAccountSettingsException(AccessAdministrationException exception) =>
-		new(exception.StatusCode, exception.Message);
 }

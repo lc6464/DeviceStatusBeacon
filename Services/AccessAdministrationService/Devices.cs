@@ -156,4 +156,13 @@ public sealed partial class AccessAdministrationService {
 		// 在设备撤权事务中批量收窄这些用户的凭据权限，避免逐个用户查询和保存
 		await ShrinkApiCredentialScopesAsync(limitedQueryUserIds, PrincipalRole.LimitedQuery, authorizedDeviceIdsByUser, cancellationToken);
 	}
+
+	/// <summary>
+	/// 创建设备名称查找条件
+	/// </summary>
+	/// <param name="value">原始设备名称</param>
+	/// <returns>设备名称查找条件</returns>
+	private IdentityNameLookup CreateDeviceNameLookup(string value) =>
+		IdentityNameLookup.TryCreate(value, lookupNormalizer)
+			?? throw new AccessAdministrationException(StatusCodes.Status404NotFound, "未找到指定的设备");
 }

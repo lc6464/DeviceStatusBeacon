@@ -193,20 +193,4 @@ public static partial class ConsoleDispatcher {
 			return ExitWithAccessAdministrationError(e);
 		}
 	}
-
-	/// <summary>
-	/// 打印访问管理服务业务错误，并转换为 CLI 退出代码。
-	/// </summary>
-	/// <param name="exception">访问管理业务异常</param>
-	/// <returns>CLI 退出代码</returns>
-	private static int ExitWithAccessAdministrationError(AccessAdministrationException exception) {
-		Console.WriteLine(exception.Message);
-
-		return exception.StatusCode switch {
-			StatusCodes.Status409Conflict => 1,
-			StatusCodes.Status404NotFound => 2,
-			StatusCodes.Status400BadRequest or StatusCodes.Status422UnprocessableEntity => 3,
-			_ => 6
-		};
-	}
 }
