@@ -73,7 +73,7 @@ public sealed partial class DeviceStatusQueryService {
 		var deviceNameLookup = CreateDeviceNameLookup(deviceName);
 
 		// 标准化查询数量
-		var normalizedTake = NormalizePageSize(take, 1, MaxLogQueryCount);
+		var normalizedTake = PaginationData.NormalizePageSize(take, MaxLogQueryCount);
 
 		// 构建当前可读取的日志范围，并应用设备名称筛选
 		var filteredLogs = BuildAccessibleLogQuery(session)
@@ -85,7 +85,7 @@ public sealed partial class DeviceStatusQueryService {
 	/// <inheritdoc/>
 	public Task<IReadOnlyCollection<OnlineLogSummary>> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int take, CancellationToken cancellationToken = default) {
 		// 标准化查询数量
-		var normalizedTake = NormalizePageSize(take, 1, MaxLogQueryCount);
+		var normalizedTake = PaginationData.NormalizePageSize(take, MaxLogQueryCount);
 
 		// 构建当前可读取的日志范围，并应用设备 ID 筛选
 		var filteredLogs = BuildAccessibleLogQuery(session)
@@ -110,10 +110,6 @@ public sealed partial class DeviceStatusQueryService {
 			throw new DeviceStatusQueryException(StatusCodes.Status422UnprocessableEntity, "开始时间必须早于结束时间");
 		}
 
-		// 标准化分页选项
-		var normalizedPageNumber = NormalizePageNumber(pageNumber);
-		var normalizedPageSize = NormalizePageSize(pageSize, 1, MaxLogQueryCount);
-
 		if (startTime.HasValue) {
 			var startTimeUtc = startTime.Value.UtcDateTime;
 			filteredLogs = filteredLogs.Where(log => log.LogTime >= startTimeUtc);
@@ -125,18 +121,18 @@ public sealed partial class DeviceStatusQueryService {
 
 		// 统计查询范围内的日志总量，并按实际总页数纠正页码
 		var totalCount = await filteredLogs.CountAsync(cancellationToken);
-		normalizedPageNumber = NormalizePageNumberForTotalCount(normalizedPageNumber, normalizedPageSize, totalCount);
+		var pagination = PaginationData.Create(totalCount, pageNumber, pageSize, MaxLogQueryCount);
 
 		// 查询当前页的日志列表
 		var logs = await QueryLogsPageAsync(
 			filteredLogs,
-			CalculateSkipCount(normalizedPageNumber, normalizedPageSize),
-			normalizedPageSize,
+			pagination.SkipCount,
+			pagination.PageSize,
 			cancellationToken);
 
 		return new(
 			session.ToData(),
-			new(totalCount, normalizedPageNumber, normalizedPageSize),
+			pagination,
 			logs);
 	}
 

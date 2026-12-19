@@ -42,10 +42,7 @@ public sealed partial class AccessAdministrationQueryService {
 			return null;
 		}
 
-		var normalizedPageNumber = NormalizePageNumber(pageNumber);
-		var normalizedPageSize = NormalizePageSize(pageSize);
-
-		normalizedPageNumber = NormalizePageNumberForTotalCount(normalizedPageNumber, normalizedPageSize, device.AuthorizedUserCount);
+		var pagination = PaginationData.Create(device.AuthorizedUserCount, pageNumber, pageSize, MaxAccessQueryCount);
 
 		var authorizedUsersQuery = dbContext.DeviceUsers
 			.AsNoTracking()
@@ -54,15 +51,15 @@ public sealed partial class AccessAdministrationQueryService {
 
 		var authorizedUsers = await QueryUsersPageAsync(
 			authorizedUsersQuery,
-			CalculateSkipCount(normalizedPageNumber, normalizedPageSize),
-			normalizedPageSize,
+			pagination.SkipCount,
+			pagination.PageSize,
 			cancellationToken);
 
 		return new(
 			device.DeviceId,
 			device.DeviceName,
 			device.DisplayName,
-			new(device.AuthorizedUserCount, normalizedPageNumber, normalizedPageSize),
+			pagination,
 			authorizedUsers);
 	}
 }

@@ -11,26 +11,22 @@ public sealed partial class AccessAdministrationQueryService {
 
 	/// <inheritdoc/>
 	public async Task<UserListData> GetUsersAsync(string? searchTerm, int pageNumber, int pageSize, CancellationToken cancellationToken = default) {
-		// 标准化分页选项
-		var normalizedPageNumber = NormalizePageNumber(pageNumber);
-		var normalizedPageSize = NormalizePageSize(pageSize);
-
 		// 构建用户查询，并应用关键字筛选
 		var userSearchTerm = IdentitySearchTerm.Create(searchTerm, lookupNormalizer);
 		var usersQuery = BuildUsersQuery(userSearchTerm);
 
 		// 先统计总数，再根据总页数修正页码，保持分页行为与设备列表一致
 		var totalCount = await usersQuery.CountAsync(cancellationToken);
-		normalizedPageNumber = NormalizePageNumberForTotalCount(normalizedPageNumber, normalizedPageSize, totalCount);
+		var pagination = PaginationData.Create(totalCount, pageNumber, pageSize, MaxAccessQueryCount);
 
 		var users = await QueryUsersPageAsync(
 			usersQuery,
-			CalculateSkipCount(normalizedPageNumber, normalizedPageSize),
-			normalizedPageSize,
+			pagination.SkipCount,
+			pagination.PageSize,
 			cancellationToken);
 
 		return new(
-			new(totalCount, normalizedPageNumber, normalizedPageSize),
+			pagination,
 			users);
 	}
 
@@ -80,19 +76,18 @@ public sealed partial class AccessAdministrationQueryService {
 			.Where(device => !device.AuthorizedUserLinks.Any(link => link.AuthorizedUsersId == userId));
 
 		var totalCount = await devices.CountAsync(cancellationToken);
-		var normalizedPageSize = NormalizePageSize(pageSize);
+		var pagination = PaginationData.Create(totalCount, pageNumber, pageSize, MaxAccessQueryCount);
 		if (totalCount == 0) {
-			return new(new(0, 1, normalizedPageSize), []);
+			return new(pagination, []);
 		}
 
-		var normalizedPageNumber = NormalizePageNumberForTotalCount(NormalizePageNumber(pageNumber), normalizedPageSize, totalCount);
 		var page = devices
 			.OrderBy(device => device.NormalizedDeviceName)
-			.Skip(CalculateSkipCount(normalizedPageNumber, normalizedPageSize))
-			.Take(normalizedPageSize);
+			.Skip(pagination.SkipCount)
+			.Take(pagination.PageSize);
 
 		return new(
-			new(totalCount, normalizedPageNumber, normalizedPageSize),
+			pagination,
 			await MapDevicesToAccessSummary(page).ToListAsync(cancellationToken));
 	}
 

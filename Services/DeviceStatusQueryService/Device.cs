@@ -9,10 +9,6 @@ public sealed partial class DeviceStatusQueryService {
 
 	/// <inheritdoc/>
 	public async Task<DeviceListData> GetDevicesAsync(DeviceStatusQuerySession session, string? searchTerm, int pageNumber, int pageSize, CancellationToken cancellationToken = default) {
-		// 标准化分页选项
-		var normalizedPageNumber = NormalizePageNumber(pageNumber);
-		var normalizedPageSize = NormalizePageSize(pageSize, 1, MaxDeviceQueryCount);
-
 		// 构建当前可读取的设备范围，并应用关键字筛选
 		var deviceSearchTerm = IdentitySearchTerm.Create(searchTerm, lookupNormalizer);
 		var filteredDevices = BuildAccessibleDeviceQuery(session)
@@ -20,26 +16,26 @@ public sealed partial class DeviceStatusQueryService {
 
 		// 统计查询范围内的设备总量，并按实际总页数纠正页码
 		var totalCount = await filteredDevices.CountAsync(cancellationToken);
-		normalizedPageNumber = NormalizePageNumberForTotalCount(normalizedPageNumber, normalizedPageSize, totalCount);
+		var pagination = PaginationData.Create(totalCount, pageNumber, pageSize, MaxDeviceQueryCount);
 
 		// 查询当前页的设备列表
 		var devices = await QueryDevicesPageAsync(
 			filteredDevices,
-			CalculateSkipCount(normalizedPageNumber, normalizedPageSize),
-			normalizedPageSize,
+			pagination.SkipCount,
+			pagination.PageSize,
 			sortByNormalizedDeviceName: false,
 			cancellationToken);
 
 		return new(
 			session.ToData(),
-			new(totalCount, normalizedPageNumber, normalizedPageSize),
+			pagination,
 			devices);
 	}
 
 	/// <inheritdoc/>
 	public async Task<IReadOnlyCollection<DeviceSummary>> GetDeviceSliceAsync(DeviceStatusQuerySession session, string? searchTerm, int take, bool sortByNormalizedDeviceName = false, CancellationToken cancellationToken = default) {
 		// 标准化查询数量
-		var normalizedTake = NormalizePageSize(take, 1, MaxDeviceQueryCount);
+		var normalizedTake = PaginationData.NormalizePageSize(take, MaxDeviceQueryCount);
 
 		// 构建当前可读取的设备范围，并应用关键字筛选
 		var deviceSearchTerm = IdentitySearchTerm.Create(searchTerm, lookupNormalizer);

@@ -20,9 +20,6 @@ public sealed partial class AccessAdministrationQueryService {
 
 	/// <inheritdoc/>
 	public async Task<ApiCredentialListData> GetApiCredentialsByOwnerUserIdAsync(Guid ownerUserId, int pageNumber, int pageSize, CancellationToken cancellationToken = default) {
-		var normalizedPageNumber = NormalizePageNumber(pageNumber);
-		var normalizedPageSize = NormalizePageSize(pageSize);
-
 		// 单用户维护入口已经由用户名路由锁定用户，凭据读取只按所属用户 ID 限定范围
 		var credentialsQuery = dbContext.ApiCredentials
 			.AsNoTracking()
@@ -30,16 +27,16 @@ public sealed partial class AccessAdministrationQueryService {
 
 		// 先统计当前用户关联的凭据总数，再查询当前页
 		var totalCount = await credentialsQuery.CountAsync(cancellationToken);
-		normalizedPageNumber = NormalizePageNumberForTotalCount(normalizedPageNumber, normalizedPageSize, totalCount);
+		var pagination = PaginationData.Create(totalCount, pageNumber, pageSize, MaxAccessQueryCount);
 
 		var apiCredentials = await QueryApiCredentialsPageAsync(
 			credentialsQuery,
-			CalculateSkipCount(normalizedPageNumber, normalizedPageSize),
-			normalizedPageSize,
+			pagination.SkipCount,
+			pagination.PageSize,
 			cancellationToken);
 
 		return new(
-			new(totalCount, normalizedPageNumber, normalizedPageSize),
+			pagination,
 			apiCredentials);
 	}
 

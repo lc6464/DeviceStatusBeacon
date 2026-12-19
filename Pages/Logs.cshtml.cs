@@ -96,7 +96,7 @@ public class LogsModel(IDeviceStatusQueryService deviceStatusQueryService) : Pag
 			ErrorMessage = e.Message;
 			PageData = new(
 				session.ToData(),
-				new(0, 1, Math.Clamp(PageSize, 1, DeviceStatusQueryService.MaxLogQueryCount)),
+				PaginationData.Create(0, 1, PageSize, DeviceStatusQueryService.MaxLogQueryCount),
 				[]);
 			Response.StatusCode = e.StatusCode;
 			return Page();
