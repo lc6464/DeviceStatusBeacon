@@ -137,9 +137,14 @@ public sealed partial class AccessAdministrationService {
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	private static async Task SetUserDisplayNameAsync(IQueryable<User> users, string? displayName, CancellationToken cancellationToken) {
-		// 直接更新数据库中的显示名称，已跟踪用户的显示名称不会自动同步
+		// 在同一条更新语句中写入显示名称并更换 Identity 并发戳
+		// 这样可阻止先前读取用户的 Identity 操作在保存时覆盖新的显示名称
+		// 为节约一次数据库往返，设计上允许两个管理员同时修改用户显示名称，后者覆盖前者的修改
+		var concurrencyStamp = Guid.NewGuid().ToString();
 		var updatedCount = await users.ExecuteUpdateAsync(
-			user => user.SetProperty(entity => entity.DisplayName, displayName),
+			user => user
+				.SetProperty(entity => entity.DisplayName, displayName)
+				.SetProperty(entity => entity.ConcurrencyStamp, concurrencyStamp),
 			cancellationToken);
 
 		EnsureEntityFound(updatedCount, "未找到指定的用户");

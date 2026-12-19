@@ -21,10 +21,21 @@ public sealed partial class AccountSettingsService(
 	);
 
 	/// <summary>
-	/// 从当前登录主体中读取用户 ID，并查询当前用户角色
+	/// 获取当前登录用户的 ID
+	/// </summary>
+	/// <param name="principal">当前登录主体</param>
+	/// <returns>当前用户 ID</returns>
+	private static Guid GetCurrentUserId(ClaimsPrincipal principal) =>
+		principal.GetAuthenticatedPrincipalInfo() switch {
+			(PrincipalKind.User, Guid userId, _) => userId,
+			_ => throw new AccountSettingsException(StatusCodes.Status401Unauthorized, "当前用户未登录")
+		};
+
+	/// <summary>
+	/// 查询管理 API 凭据所需的当前用户摘要
 	/// </summary>
 	/// <remarks>
-	/// 此方法不信任 Cookie 中的角色声明作为最终依据，每次写入前从数据库读取当前角色。
+	/// 从数据库读取当前角色，避免使用 Cookie 中可能没有刷新的角色声明。
 	/// 当 <paramref name="ownedApiCredentialId"/> 不为 null 时，还会确认该 API 凭据归属于当前用户。
 	/// </remarks>
 	/// <param name="principal">当前登录主体</param>
@@ -32,13 +43,9 @@ public sealed partial class AccountSettingsService(
 	/// <param name="ownedApiCredentialId">需要同时确认归属的 API 凭据 ID；为 null 时仅查询当前用户摘要</param>
 	/// <returns>当前用户摘要</returns>
 	private async Task<CurrentUserTarget> GetCurrentUserTargetAsync(ClaimsPrincipal principal, CancellationToken cancellationToken, Guid? ownedApiCredentialId = null) {
-		var (principalKind, principalId, _) = principal.GetAuthenticatedPrincipalInfo();
-		if (principalKind != PrincipalKind.User || principalId is not Guid userId) {
-			throw new AccountSettingsException(StatusCodes.Status401Unauthorized, "当前用户未登录");
-		}
+		var userId = GetCurrentUserId(principal);
 
-		// 不信任 Cookie 中的角色声明作为最终依据，每次写入前从数据库读取当前角色
-		// 避免 Cookie 角色五分钟的有效期内，用户角色被管理员修改后仍然可以越权操作
+		// 查询当前用户角色，并在操作已有 API 凭据时一并校验归属
 		var target = await dbContext.Users
 			.AsNoTracking()
 			.WhereUserId(userId)

@@ -39,10 +39,11 @@ public sealed partial class AccessAdministrationService(
 			return;
 		}
 
-		// 按 Identity 错误码将用户名或邮箱重复映射为 409，其余失败映射为 422
-		var statusCode = result.Errors.Any(error =>
-			string.Equals(error.Code, nameof(IdentityErrorDescriber.DuplicateUserName), StringComparison.Ordinal)
-			|| string.Equals(error.Code, nameof(IdentityErrorDescriber.DuplicateEmail), StringComparison.Ordinal))
+		// 将并发冲突和用户名或邮箱重复映射为 409，其余失败映射为 422
+		var statusCode = result.Errors.Any(error => error.Code is
+			nameof(IdentityErrorDescriber.ConcurrencyFailure)
+			or nameof(IdentityErrorDescriber.DuplicateUserName)
+			or nameof(IdentityErrorDescriber.DuplicateEmail))
 			? StatusCodes.Status409Conflict
 			: StatusCodes.Status422UnprocessableEntity;
 
