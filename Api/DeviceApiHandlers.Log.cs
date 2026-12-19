@@ -1,4 +1,6 @@
-﻿namespace DeviceStatusBeacon.Api;
+﻿using Microsoft.AspNetCore.Mvc;
+
+namespace DeviceStatusBeacon.Api;
 
 /// <summary>
 /// Device 相关 Minimal API 处理逻辑。
@@ -15,7 +17,7 @@ internal static partial class DeviceApiHandlers {
 	/// <returns>创建成功结果或统一错误响应</returns>
 	public static async Task<IResult> CreateOnlineLogAsync(
 		HttpContext context,
-		Guid deviceId,
+		[FromRoute] Guid deviceId,
 		CreateOnlineLogCommand request,
 		OnlineLogManagementService onlineLogManagementService,
 		CancellationToken cancellationToken) {

@@ -63,7 +63,7 @@ internal static partial class LogApiHandlers {
 	/// <returns>更新成功结果或统一错误响应</returns>
 	public static async Task<IResult> UpdateOnlineLogMessageAsync(
 		HttpContext context,
-		long onlineLogId,
+		[FromRoute] long onlineLogId,
 		UpdateOnlineLogMessageCommand request,
 		OnlineLogManagementService onlineLogManagementService,
 		IAntiforgery antiforgery,
@@ -90,7 +90,7 @@ internal static partial class LogApiHandlers {
 	/// <returns>删除成功结果或统一错误响应</returns>
 	public static async Task<IResult> DeleteOnlineLogAsync(
 		HttpContext context,
-		long onlineLogId,
+		[FromRoute] long onlineLogId,
 		OnlineLogManagementService onlineLogManagementService,
 		IAntiforgery antiforgery,
 		CancellationToken cancellationToken) {

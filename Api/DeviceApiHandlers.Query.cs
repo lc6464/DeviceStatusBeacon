@@ -40,7 +40,7 @@ internal static partial class DeviceApiHandlers {
 	/// <returns>设备详情 API 响应或统一错误响应</returns>
 	public static async Task<IResult> GetDeviceByIdAsync(
 		HttpContext context,
-		Guid deviceId,
+		[FromRoute] Guid deviceId,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken) {
 		var session = deviceStatusQueryService.CreateQuerySessionAsync(context.User);
@@ -88,7 +88,7 @@ internal static partial class DeviceApiHandlers {
 	/// <returns>日志列表 API 响应或统一错误响应</returns>
 	public static async Task<IResult> GetDeviceLogsByIdAsync(
 		HttpContext context,
-		Guid deviceId,
+		[FromRoute] Guid deviceId,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken,
 		DateTimeOffset? from = null,

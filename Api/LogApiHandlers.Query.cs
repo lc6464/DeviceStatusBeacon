@@ -1,4 +1,6 @@
-﻿namespace DeviceStatusBeacon.Api;
+﻿using Microsoft.AspNetCore.Mvc;
+
+namespace DeviceStatusBeacon.Api;
 
 internal static partial class LogApiHandlers {
 	/// <summary>
@@ -51,7 +53,7 @@ internal static partial class LogApiHandlers {
 	/// <returns>在线日志详细信息或统一错误响应</returns>
 	public static async Task<IResult> GetOnlineLogAsync(
 		HttpContext context,
-		long onlineLogId,
+		[FromRoute] long onlineLogId,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken) {
 		var onlineLog = await deviceStatusQueryService.GetOnlineLogDetailsAsync(context.User, onlineLogId, cancellationToken);

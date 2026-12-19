@@ -1,4 +1,6 @@
-﻿namespace DeviceStatusBeacon.Api;
+﻿using Microsoft.AspNetCore.Mvc;
+
+namespace DeviceStatusBeacon.Api;
 
 internal static partial class DeviceApiHandlers {
 	/// <summary>
@@ -34,7 +36,7 @@ internal static partial class DeviceApiHandlers {
 	/// <returns>重置成功结果或统一错误响应</returns>
 	public static async Task<IResult> ResetDeviceSecretKeyAsync(
 		HttpContext context,
-		Guid deviceId,
+		[FromRoute] Guid deviceId,
 		IDeviceAdministrationService deviceAdministrationService,
 		CancellationToken cancellationToken) {
 		try {
@@ -56,7 +58,7 @@ internal static partial class DeviceApiHandlers {
 	/// <returns>重命名成功结果或统一错误响应</returns>
 	public static async Task<IResult> RenameDeviceAsync(
 		HttpContext context,
-		Guid deviceId,
+		[FromRoute] Guid deviceId,
 		RenameDeviceCommand request,
 		IDeviceAdministrationService deviceAdministrationService,
 		CancellationToken cancellationToken) {
@@ -79,7 +81,7 @@ internal static partial class DeviceApiHandlers {
 	/// <returns>更新成功结果或统一错误响应</returns>
 	public static async Task<IResult> SetDeviceDisplayNameAsync(
 		HttpContext context,
-		Guid deviceId,
+		[FromRoute] Guid deviceId,
 		SetDeviceDisplayNameCommand request,
 		IDeviceAdministrationService deviceAdministrationService,
 		CancellationToken cancellationToken) {
@@ -102,7 +104,7 @@ internal static partial class DeviceApiHandlers {
 	/// <returns>更新成功结果或统一错误响应</returns>
 	public static async Task<IResult> SetDeviceEnabledAsync(
 		HttpContext context,
-		Guid deviceId,
+		[FromRoute] Guid deviceId,
 		SetDeviceEnabledCommand request,
 		IDeviceAdministrationService deviceAdministrationService,
 		CancellationToken cancellationToken) {
@@ -124,7 +126,7 @@ internal static partial class DeviceApiHandlers {
 	/// <returns>删除成功结果或统一错误响应</returns>
 	public static async Task<IResult> DeleteDeviceAsync(
 		HttpContext context,
-		Guid deviceId,
+		[FromRoute] Guid deviceId,
 		IDeviceAdministrationService deviceAdministrationService,
 		CancellationToken cancellationToken) {
 		try {

@@ -43,37 +43,37 @@ public class StatusCodeModel : PageModel {
 	/// <summary>
 	/// 处理 GET 状态码页请求
 	/// </summary>
-	public IActionResult OnGet(int statusCode) => ProcessStatusCode(statusCode);
+	public IActionResult OnGet([FromRoute] int statusCode) => ProcessStatusCode(statusCode);
 
 	/// <summary>
 	/// 处理 POST 状态码页请求
 	/// </summary>
-	public IActionResult OnPost(int statusCode) => ProcessStatusCode(statusCode);
+	public IActionResult OnPost([FromRoute] int statusCode) => ProcessStatusCode(statusCode);
 
 	/// <summary>
 	/// 处理 PUT 状态码页请求
 	/// </summary>
-	public IActionResult OnPut(int statusCode) => ProcessStatusCode(statusCode);
+	public IActionResult OnPut([FromRoute] int statusCode) => ProcessStatusCode(statusCode);
 
 	/// <summary>
 	/// 处理 DELETE 状态码页请求
 	/// </summary>
-	public IActionResult OnDelete(int statusCode) => ProcessStatusCode(statusCode);
+	public IActionResult OnDelete([FromRoute] int statusCode) => ProcessStatusCode(statusCode);
 
 	/// <summary>
 	/// 处理 PATCH 状态码页请求
 	/// </summary>
-	public IActionResult OnPatch(int statusCode) => ProcessStatusCode(statusCode);
+	public IActionResult OnPatch([FromRoute] int statusCode) => ProcessStatusCode(statusCode);
 
 	/// <summary>
 	/// 处理 HEAD 状态码页请求
 	/// </summary>
-	public IActionResult OnHead(int statusCode) => ProcessStatusCode(statusCode);
+	public IActionResult OnHead([FromRoute] int statusCode) => ProcessStatusCode(statusCode);
 
 	/// <summary>
 	/// 处理 OPTIONS 状态码页请求
 	/// </summary>
-	public IActionResult OnOptions(int statusCode) => ProcessStatusCode(statusCode);
+	public IActionResult OnOptions([FromRoute] int statusCode) => ProcessStatusCode(statusCode);
 
 	/// <summary>
 	/// 处理状态码页请求并按协商结果输出 HTML、JSON 或空响应
