@@ -10,6 +10,10 @@
 	<link rel="stylesheet" href="~/css/pages/agent.css" asp-append-version="true" />
 }
 
+@section HeadModulePreloads {
+	<link rel="modulepreload" href="~/js/components/problem-details.js" />
+}
+
 @section HeadModules {
 	<script type="module" src="~/js/pages/agent.js" asp-append-version="true"></script>
 }

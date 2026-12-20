@@ -79,7 +79,17 @@ app.UseExceptionHandler(new ExceptionHandlerOptions {
 });
 app.UseStatusCodePagesWithReExecute("/status-code/{0}");
 
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions {
+	OnPrepareResponse = context => {
+		// 复用公共模块的缓存前先向服务器验证版本
+		// 预加载和静态导入使用相同的模块地址，均不包含版本参数
+		if (context.Context.Request.Path.StartsWithSegments("/js/components")) {
+			// 使用 no-cache 允许浏览器缓存，但在每次请求时都向服务器验证版本
+			context.Context.Response.Headers.CacheControl = "no-cache";
+		}
+	}
+});
+
 app.UseAuthentication();
 app.UseAuthorization();
 // 将请求限速中间件后置以复用端点策略选定的主体

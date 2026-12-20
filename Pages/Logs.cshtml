@@ -23,6 +23,12 @@
 	<link rel="stylesheet" href="~/css/pages/logs.css" asp-append-version="true" />
 }
 
+@section HeadModulePreloads {
+	<link rel="modulepreload" href="~/js/components/confirm-dialog.js" />
+	<link rel="modulepreload" href="~/js/components/modal-dialog.js" />
+	<link rel="modulepreload" href="~/js/components/problem-details.js" />
+}
+
 @section HeadModules {
 	<script type="module" src="~/js/pages/logs.js" asp-append-version="true"></script>
 }
