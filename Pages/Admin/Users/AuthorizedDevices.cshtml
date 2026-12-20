@@ -1,0 +1,115 @@
+﻿@page "/admin/users/by-name/{userName:identityName}/authorized-devices"
+@model DeviceStatusBeacon.Pages.Admin.Users.AuthorizedDevicesModel
+@inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
+@{
+	ViewData["Title"] = "设备授权";
+	var user = Model.PageData.User;
+	var routeValues = new { userId = user.UserId };
+	var isLimited = user.Role == PrincipalRole.LimitedQuery;
+}
+
+@section HeadStyles {
+	<link rel="stylesheet" href="~/css/components/dialog.css" asp-append-version="true" />
+	<link rel="stylesheet" href="~/css/pages/admin.css" asp-append-version="true" />
+	<link rel="stylesheet" href="~/css/pages/authorized-devices.css" asp-append-version="true" />
+}
+
+@section HeadModulePreloads {
+	<link rel="modulepreload" href="~/js/components/confirm-dialog.js" />
+	<link rel="modulepreload" href="~/js/components/modal-dialog.js" />
+	<link rel="modulepreload" href="~/js/components/problem-details.js" />
+}
+
+@section HeadModules {
+	<script type="module" src="~/js/pages/authorized-devices.js" asp-append-version="true"></script>
+}
+
+<div class="page"
+	 data-device-authorization-root
+	 data-search-url="@Url.RouteUrl("GetUserAvailableDevices", routeValues)"
+	 data-save-url="@Url.RouteUrl("SetUserAuthorizedDevices", routeValues)"
+	 data-request-verification-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken"
+	 data-limited="@isLimited.ToString().ToLowerInvariant()">
+	<header class="page-header">
+		<div>
+			<h1 class="page-header__title">设备授权</h1>
+			<p class="page-header__subtitle">设置用户可以查询的设备及其在线日志。</p>
+		</div>
+		<div class="button-row">
+			<a asp-page="/Admin/Users/Settings"
+			   asp-route-userName="@user.UserName"
+			   class="button button--secondary">返回用户设置</a>
+		</div>
+	</header>
+
+	<section class="panel">
+		<div class="admin-detail">
+			<div class="admin-detail__summary">
+				<div class="entity-identity entity-identity--detail">
+					<span class="entity-identity__id">@user.UserId</span>
+					@if (!string.IsNullOrWhiteSpace(user.DisplayName)) {
+						<span class="entity-identity__display">@user.DisplayName</span>
+					}
+					<span class="entity-identity__name">@user.UserName</span>
+				</div>
+			</div>
+			<dl class="info-list admin-detail__info">
+				<div class="info-list__row">
+					<dt>角色</dt>
+					<dd>@(user.Role?.ToString() ?? "未设置")</dd>
+				</div>
+				<div class="info-list__row">
+					<dt>授权说明</dt>
+					<dd>
+						@if (isLimited) {
+							<text>撤销设备授权时，用户的 API 凭据也会失去对该设备的访问权限。<br/>如需恢复，请单独为凭据授权。</text>
+						} else if (user.Role is not null) {
+							<text>此页面的修改会被如实保存，但该用户目前可查询所有设备。<br/>仅当角色改为 LimitedQuery 时，查询范围才会受此处的授权限制。</text>
+						} else {
+							<text>请先在用户设置中指定角色。</text>
+						}
+					</dd>
+				</div>
+			</dl>
+		</div>
+	</section>
+
+	@if (user.Role is not null) {
+		<script type="application/json" data-authorized-devices>@Json.Serialize(Model.PageData.AuthorizedDevices)</script>
+
+		<section class="panel authorization-summary">
+			<div class="button-row">
+				<strong data-change-summary aria-live="polite"></strong>
+				<button type="button" class="button button--primary" data-save disabled>保存授权</button>
+				<button type="button" class="button button--secondary" data-discard disabled>放弃修改</button>
+				<button type="button" class="button button--danger" data-clear disabled>清空授权</button>
+			</div>
+			<div data-save-status role="status"></div>
+		</section>
+
+		<div class="authorization-grid" data-editor>
+			<section class="panel">
+				<div class="panel__header">
+					<h2 class="panel__title">授权范围</h2>
+				</div>
+				<div data-scope></div>
+			</section>
+
+			<section class="panel">
+				<div class="panel__header">
+					<h2 class="panel__title">添加设备</h2>
+				</div>
+				<form class="device-search" data-search>
+					<input type="search"
+						   name="q"
+						   class="field__input"
+						   aria-label="设备名称或显示名称"
+						   placeholder="设备名称或显示名称"
+						   data-select-on-focus />
+					<button type="submit" class="button button--secondary">搜索</button>
+				</form>
+				<div data-results aria-live="polite"></div>
+			</section>
+		</div>
+	}
+</div>

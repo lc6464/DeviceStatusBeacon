@@ -32,6 +32,7 @@
 			<p class="page-header__subtitle">更新用户名称、显示名称、角色和密码，查看关联数据摘要。</p>
 		</div>
 		<div class="button-row">
+			<a asp-page="/Admin/Users/AuthorizedDevices" asp-route-userName="@user.UserName" class="button button--primary">管理设备授权</a>
 			<a asp-page="/Admin/Users/Index" class="button button--secondary">返回用户列表</a>
 		</div>
 	</header>
