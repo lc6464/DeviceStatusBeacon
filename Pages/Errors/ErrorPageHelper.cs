@@ -51,7 +51,7 @@ internal static class ErrorPageHelper {
 		StatusCodes.Status401Unauthorized => ("需要登录", "访问当前页面或资源前需要先完成登录。"),
 		StatusCodes.Status403Forbidden => ("拒绝访问", "当前账户没有权限访问该功能或资源。"),
 		StatusCodes.Status404NotFound => ("页面不存在", "未找到对应页面或资源，地址可能已失效或尚未发布。"),
-		StatusCodes.Status405MethodNotAllowed => ("请求方式不支持", "当前入口不支持这类 HTTP 请求方式。"),
+		StatusCodes.Status405MethodNotAllowed => ("请求方式不受支持", "当前入口不支持这类 HTTP 请求方式。"),
 		StatusCodes.Status409Conflict => ("操作状态冲突", "当前资源状态与请求操作不匹配，请刷新后重试。"),
 		StatusCodes.Status422UnprocessableEntity => ("请求语义无效", "请求内容可以解析，但不符合当前业务规则。"),
 		StatusCodes.Status429TooManyRequests => ("请求过于频繁", "当前请求次数或并发数已达到限制，请稍后再试。"),
