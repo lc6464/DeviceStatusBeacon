@@ -9,8 +9,7 @@ namespace DeviceStatusBeacon.Services;
 /// </summary>
 /// <param name="httpClient">模型服务 HTTP 客户端</param>
 /// <param name="queryService">设备状态查询服务</param>
-/// <param name="logger">日志记录器</param>
-public sealed partial class AgentChatService(HttpClient httpClient, IDeviceStatusQueryService queryService, ILogger<AgentChatService> logger) {
+public sealed partial class AgentChatService(HttpClient httpClient, IDeviceStatusQueryService queryService) {
 	/// <summary>
 	/// 每轮对话允许的工具调用批次数上限
 	/// </summary>

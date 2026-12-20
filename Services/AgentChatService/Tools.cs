@@ -59,9 +59,6 @@ public sealed partial class AgentChatService {
 			return await query;
 		} catch (DeviceStatusQueryException e) {
 			return ToolError(e.Message);
-		} catch (Exception e) {
-			logger.LogError(e, "执行工具 {ToolName} 时发生异常", call.Name);
-			return ToolError("执行查询时发生内部错误，请稍后重试。");
 		}
 	}
 
