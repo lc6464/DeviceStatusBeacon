@@ -10,7 +10,6 @@ namespace DeviceStatusBeacon.Pages.Account;
 /// 浏览器侧登录页模型
 /// </summary>
 [AllowAnonymous]
-[ResponseCache(NoStore = true)]
 public class LoginModel(SignInManager<User> signInManager, AuthenticationFailureBlockService failureBlock) : PageModel {
 	/// <summary>
 	/// 登录表单输入

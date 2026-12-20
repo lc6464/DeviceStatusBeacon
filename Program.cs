@@ -1,6 +1,7 @@
 ﻿using DeviceStatusBeacon.Api;
 using DeviceStatusBeacon.Json;
 using DeviceStatusBeacon.Routing;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.ConfigureConsoleCommandStartup(args);
@@ -79,15 +80,32 @@ app.UseExceptionHandler(new ExceptionHandlerOptions {
 });
 app.UseStatusCodePagesWithReExecute("/status-code/{0}");
 
+// 复用 Razor 生成静态资源地址时使用的文件版本，只有版本匹配的资源才允许长期缓存
+var fileVersionProvider = app.Services.GetRequiredService<IFileVersionProvider>();
 app.UseStaticFiles(new StaticFileOptions {
 	OnPrepareResponse = context => {
-		// 复用公共模块的缓存前先向服务器验证版本
-		// 预加载和静态导入使用相同的模块地址，均不包含版本参数
-		if (context.Context.Request.Path.StartsWithSegments("/js/components")) {
-			// 使用 no-cache 允许浏览器缓存，但在每次请求时都向服务器验证版本
-			context.Context.Response.Headers.CacheControl = "no-cache";
-		}
+		var request = context.Context.Request;
+
+		// 使用包含 PathBase 的完整路径，与 Razor 生成资源地址时使用相同的缓存键
+		var path = request.PathBase.Add(request.Path).Value!;
+		var queryString = request.QueryString.Value;
+
+		// 跳过原始路径，直接比较版本化地址中的查询字符串
+		var versioned = queryString?.StartsWith("?v=", StringComparison.Ordinal) == true
+			&& fileVersionProvider.AddFileVersionToPath(request.PathBase, path)
+				.AsSpan(path.Length).SequenceEqual(queryString);
+
+		// 未版本化的资源仅允许浏览器短期缓存，过期后可通过 ETag 协商复用
+		context.Context.Response.Headers.CacheControl = versioned
+			? "public, max-age=31536000, immutable"
+			: "private, max-age=600";
 	}
+});
+
+// 禁止缓存 Razor 页面和所有 API 响应，包含认证、授权及限流失败时的响应
+app.Use((context, next) => {
+	context.Response.Headers.CacheControl = "no-store";
+	return next(context);
 });
 
 app.UseAuthentication();

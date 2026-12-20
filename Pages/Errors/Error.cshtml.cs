@@ -12,7 +12,6 @@ namespace DeviceStatusBeacon.Pages.Errors;
 /// </summary>
 [AllowAnonymous]
 [DisableRateLimiting]
-[ResponseCache(NoStore = true)]
 [IgnoreAntiforgeryToken]
 public class ErrorModel : PageModel {
 	/// <summary>

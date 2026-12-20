@@ -58,7 +58,6 @@ internal static class AgentApiHandlers {
 
 		// 这里使用 NDJSON 而不是普通 JSON，方便前端在模型调用和工具执行期间持续刷新状态
 		context.Response.ContentType = "application/x-ndjson; charset=utf-8";
-		context.Response.Headers.CacheControl = "no-store";
 
 		try {
 			// 后端不保存任何会话历史，只在本次请求内注入系统提示词、工具定义并执行工具调用

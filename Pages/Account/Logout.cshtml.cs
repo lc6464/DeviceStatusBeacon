@@ -9,7 +9,6 @@ namespace DeviceStatusBeacon.Pages.Account;
 /// 浏览器侧登出页模型
 /// </summary>
 [AllowAnonymous]
-[ResponseCache(NoStore = true)]
 public class LogoutModel(SignInManager<User> signInManager) : PageModel {
 	/// <summary>
 	/// 处理登出页直接访问
