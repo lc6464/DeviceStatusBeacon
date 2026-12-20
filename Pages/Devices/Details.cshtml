@@ -1,10 +1,9 @@
 ﻿@page "/devices/by-name/{deviceName:identityName}"
 @model DeviceStatusBeacon.Pages.Devices.DetailsModel
 @{
-	var deviceNameToDisplay = string.IsNullOrWhiteSpace(Model.Device.DisplayName) ? Model.Device.DeviceName : Model.Device.DisplayName;
-	ViewData["Title"] = $"{deviceNameToDisplay} - 设备详情";
 	var device = Model.Device;
-	var session = Model.Session;
+	var deviceNameToDisplay = string.IsNullOrWhiteSpace(device.DisplayName) ? device.DeviceName : device.DisplayName;
+	ViewData["Title"] = $"{deviceNameToDisplay} - 设备详情";
 }
 
 @section HeadStyles {
@@ -19,7 +18,7 @@
 		</div>
 		<div class="button-row">
 			<a asp-page="/Devices/Index" class="button button--secondary">返回设备查询</a>
-			@if (session.Role.CanManageDevices()) {
+			@if (Model.Session.Role.CanManageDevices()) {
 				<a asp-page="/Devices/Settings"
 				   asp-route-deviceName="@device.DeviceName"
 				   class="button button--primary">管理设备</a>
@@ -96,8 +95,6 @@
 		} else {
 			<div class="device-log-list">
 				@foreach (var log in Model.RecentLogs) {
-					var message = string.IsNullOrWhiteSpace(log.Message) ? "暂无消息" : log.Message;
-
 					<article class="device-log-item">
 						<div class="device-log-item__header">
 							<time datetime="@log.LogTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
@@ -126,7 +123,7 @@
 								<span class="detail-label">消息</span>
 							</dt>
 							<dd class="device-log-item__message">
-								<span>@message</span>
+								<span>@(string.IsNullOrWhiteSpace(log.Message) ? "暂无消息" : log.Message)</span>
 							</dd>
 						</dl>
 					</article>

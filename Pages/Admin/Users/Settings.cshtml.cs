@@ -83,8 +83,8 @@ public class SettingsModel(
 			return NotFound();
 		}
 
-		if (!string.Equals(UserName, user.UserName, StringComparison.Ordinal)) {
-			// 用户名大小写不匹配，重定向到当前存储的用户名，保持地址栏与规范名称一致
+		if (UserName != user.UserName) {
+			// 将用户名大小写不匹配的请求重定向到规范地址
 			return RedirectToSettingsPage(user.UserName);
 		}
 
@@ -189,7 +189,7 @@ public class SettingsModel(
 			return NotFound();
 		}
 
-		if (!string.Equals(DeleteConfirmationUserName?.Trim(), target.UserName, StringComparison.Ordinal)) {
+		if (DeleteConfirmationUserName?.Trim() != target.UserName) {
 			ErrorMessage = "删除确认用户名不匹配。";
 			return RedirectToSettingsPage(target.UserName);
 		}

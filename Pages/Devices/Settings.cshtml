@@ -3,9 +3,9 @@
 @{
 	ViewData["Title"] = $"设置 {Model.Device.DeviceName}";
 	var device = Model.Device;
-	var canBeDelete = Model.CanBeDelete;
-	var deleteBlockingMessage = Model.CanBeDelete ? string.Empty :
-		$"设备仅在停用且近{IDeviceAdministrationService.DeleteRecentLogBlockWindow.TotalDays}天内无新日志时可被删除。";
+	var canDelete = Model.CanDelete;
+	var deleteBlockingMessage = canDelete ? string.Empty :
+		$"设备仅在停用且近 {IDeviceAdministrationService.DeleteRecentLogBlockWindow.TotalDays} 天内无新日志时可被删除。";
 }
 
 @section HeadStyles {
@@ -141,7 +141,7 @@
 					<div class="settings-action-row__title">启用状态</div>
 					<div class="settings-action-row__text">当前状态为 @(device.Enabled ? "启用" : "停用")。</div>
 				</div>
-				<input type="hidden" name="Enabled" value="@((!device.Enabled).ToString(System.Globalization.CultureInfo.InvariantCulture).ToLowerInvariant())" />
+				<input type="hidden" name="Enabled" value="@((!device.Enabled).ToLowerString())" />
 				<button type="submit" class="button button--secondary">@(device.Enabled ? "停用设备" : "启用设备")</button>
 			</form>
 		</div>
@@ -182,7 +182,7 @@
 				  data-confirm-form
 				  data-delete-device-form
 				  data-device-name="@device.DeviceName"
-				  data-can-be-delete="@canBeDelete.ToString(System.Globalization.CultureInfo.InvariantCulture).ToLowerInvariant()"
+				  data-can-delete="@canDelete.ToLowerString()"
 				  data-delete-blocking-message="@deleteBlockingMessage"
 				  data-confirm-title="确认删除设备"
 				  data-confirm-message="删除设备会移除该设备、关联日志及所有相关数据，该操作无法撤销。"
@@ -191,7 +191,7 @@
 				<div>
 					<div class="settings-action-row__title">删除设备</div>
 					<div class="settings-action-row__text">
-						@if (canBeDelete) {
+						@if (canDelete) {
 							<span>删除设备会移除该设备、关联日志及所有相关数据，该操作无法撤销。</span>
 						} else {
 							<span>@deleteBlockingMessage</span>
@@ -201,8 +201,8 @@
 				<input type="hidden" name="DeleteConfirmationDeviceName" data-delete-confirmation-input />
 				<button type="submit"
 						class="button button--danger"
-						disabled="@(!canBeDelete)"
-						aria-disabled="@((!canBeDelete).ToString(System.Globalization.CultureInfo.InvariantCulture).ToLowerInvariant())">删除设备</button>
+						disabled="@(!canDelete)"
+						aria-disabled="@((!canDelete).ToLowerString())">删除设备</button>
 			</form>
 		</div>
 	</section>

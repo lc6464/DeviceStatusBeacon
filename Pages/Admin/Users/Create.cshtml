@@ -2,12 +2,6 @@
 @model DeviceStatusBeacon.Pages.Admin.Users.CreateModel
 @{
 	ViewData["Title"] = "创建用户";
-	var roleOptions = new[] {
-		PrincipalRole.LimitedQuery,
-		PrincipalRole.FullQuery,
-		PrincipalRole.DeviceManager,
-		PrincipalRole.Administrator
-	};
 }
 
 @section HeadStyles {
@@ -66,7 +60,7 @@
 			<div class="field">
 				<label asp-for="Role" class="field__label">角色</label>
 				<select asp-for="Role" class="field__input">
-					@foreach (var role in roleOptions) {
+					@foreach (var role in Enum.GetValues<PrincipalRole>()) {
 						<option value="@role">@role</option>
 					}
 				</select>

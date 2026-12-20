@@ -100,7 +100,7 @@ public class SettingsModel(
 			return RedirectToPage("/Account/Settings");
 		}
 
-		if (!string.Equals(NewPassword, ConfirmPassword, StringComparison.Ordinal)) {
+		if (NewPassword != ConfirmPassword) {
 			ErrorMessage = "两次输入的新密码不一致。";
 			return RedirectToPage("/Account/Settings");
 		}

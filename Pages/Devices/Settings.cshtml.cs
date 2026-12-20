@@ -70,7 +70,7 @@ public class SettingsModel(
 	/// 当前设备是否通过页面删除预检
 	/// </summary>
 	/// <remarks>此处是非严格的预检，不进行任何高成本查询，实际删除操作会在服务层和 SQL 语句中进行严格检查</remarks>
-	public bool CanBeDelete => Device is {
+	public bool CanDelete => Device is {
 		Enabled: false
 	} && (Device.LatestLogTime is null
 		|| Device.LatestLogTime < DateTime.UtcNow.Subtract(IDeviceAdministrationService.DeleteRecentLogBlockWindow));
@@ -89,8 +89,8 @@ public class SettingsModel(
 			return NotFound();
 		}
 
-		if (!string.Equals(DeviceName, device.DeviceName, StringComparison.Ordinal)) {
-			// 设备名称大小写不匹配，重定向到正确的设备名称
+		if (DeviceName != device.DeviceName) {
+			// 将设备名称大小写不匹配的请求重定向到规范地址
 			return RedirectToSettingsPage(device.DeviceName);
 		}
 
@@ -198,7 +198,7 @@ public class SettingsModel(
 			return NotFound();
 		}
 
-		if (!string.Equals(DeleteConfirmationDeviceName?.Trim(), device.DeviceName, StringComparison.Ordinal)) {
+		if (DeleteConfirmationDeviceName?.Trim() != device.DeviceName) {
 			ErrorMessage = "删除确认设备名称不匹配。";
 			return RedirectToSettingsPage(device.DeviceName);
 		}

@@ -3,7 +3,6 @@
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
 	ViewData["Title"] = "智能分析";
-	var antiforgeryToken = Antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
 }
 
 @section HeadStyles {
@@ -21,7 +20,7 @@
 <div class="page agent-page"
 	 data-agent-root
 	 data-agent-api-url="@Url.RouteUrl("AgentChat")"
-	 data-request-verification-token="@antiforgeryToken">
+	 data-request-verification-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken">
 	<header class="page-header">
 		<div>
 			<h1 class="page-header__title">智能分析</h1>

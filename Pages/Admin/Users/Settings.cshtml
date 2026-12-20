@@ -4,12 +4,6 @@
 	ViewData["Title"] = "用户管理";
 	var user = Model.UserSummary;
 	var isCurrentUser = user.UserId == Model.CurrentUserId;
-	var userRoleOptions = new[] {
-		PrincipalRole.LimitedQuery,
-		PrincipalRole.FullQuery,
-		PrincipalRole.DeviceManager,
-		PrincipalRole.Administrator
-	};
 }
 
 @section HeadStyles {
@@ -133,8 +127,8 @@
 					<div class="field field--grow">
 						<label for="user-role" class="field__label">角色</label>
 						<select id="user-role" name="Role" class="field__input">
-							@foreach (var role in userRoleOptions) {
-								<option value="@role" selected="@(user.Role == role ? "selected" : null)">@role</option>
+							@foreach (var role in Enum.GetValues<PrincipalRole>()) {
+								<option value="@role" selected="@(user.Role == role)">@role</option>
 							}
 						</select>
 					</div>
@@ -162,15 +156,6 @@
 			</form>
 		</div>
 	</section>
-
-	@* <section class="panel">
-		<div class="panel__header">
-			<h2 class="panel__title">授权设备</h2>
-		</div>
-		<div class="empty-state empty-state--left">
-			用户授权设备范围的写入服务已经存在，但当前缺少专门的用户授权设备读取与选择接口。这里暂时只展示授权数量，不提供编辑器；后续应补齐按用户读取授权设备、候选设备筛选和 LimitedQuery 范围编辑能力。
-		</div>
-	</section> *@
 
 	<section class="panel panel--danger">
 		<div class="panel__header">
@@ -200,7 +185,7 @@
 			<button type="submit"
 					class="button button--danger"
 					disabled="@isCurrentUser"
-					aria-disabled="@isCurrentUser.ToString(System.Globalization.CultureInfo.InvariantCulture).ToLowerInvariant()">删除用户</button>
+					aria-disabled="@isCurrentUser.ToLowerString()">删除用户</button>
 		</form>
 	</section>
 </div>

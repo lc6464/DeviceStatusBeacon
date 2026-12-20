@@ -29,7 +29,7 @@
 	 data-search-url="@Url.RouteUrl("GetUserAvailableDevices", routeValues)"
 	 data-save-url="@Url.RouteUrl("SetUserAuthorizedDevices", routeValues)"
 	 data-request-verification-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken"
-	 data-limited="@isLimited.ToString().ToLowerInvariant()">
+	 data-limited="@isLimited.ToLowerString()">
 	<header class="page-header">
 		<div>
 			<h1 class="page-header__title">设备授权</h1>

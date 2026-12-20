@@ -3,7 +3,6 @@
 @{
 	ViewData["Title"] = "仪表板";
 	var session = Model.Overview.Session;
-	var queryScope = session.Role.GetDeviceQueryScopeText();
 }
 
 @section HeadStyles {
@@ -43,7 +42,7 @@
 				</div>
 				<div class="info-list__row">
 					<dt>查询范围</dt>
-					<dd>@queryScope</dd>
+					<dd>@session.Role.GetDeviceQueryScopeText()</dd>
 				</div>
 			</dl>
 		</article>

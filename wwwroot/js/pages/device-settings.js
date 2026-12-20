@@ -34,7 +34,7 @@ for (const form of document.querySelectorAll("form[data-confirm-form]")) {
 // 删除设备先检查页面给出的可删除状态，再完成操作确认和名称确认
 async function confirmAndSubmit(form) {
     const isDeleteDevice = form.matches("[data-delete-device-form]");
-    if (isDeleteDevice && form.dataset.canBeDelete !== "true") {
+    if (isDeleteDevice && form.dataset.canDelete !== "true") {
         await showConfirmDialog({
             title: "暂不能删除设备",
             message: form.dataset.deleteBlockingMessage || "当前设备不符合删除条件。",

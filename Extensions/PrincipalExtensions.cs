@@ -4,7 +4,7 @@ using System.Security.Claims;
 namespace DeviceStatusBeacon.Extensions;
 
 /// <summary>
-/// 为角色值和当前登录主体提供权限相关的扩展方法。
+/// 为角色值和当前登录主体提供权限相关的扩展方法
 /// </summary>
 public static class PrincipalExtensions {
 	/// <summary>
@@ -13,27 +13,26 @@ public static class PrincipalExtensions {
 	/// <param name="role">当前要判定能力边界的角色值</param>
 	extension(PrincipalRole? role) {
 		/// <summary>
-		/// 判断当前角色是否具备所有设备数据读取能力。
+		/// 判断当前角色是否具备所有设备数据读取能力
 		/// </summary>
 		/// <returns>如果具备所有设备数据读取能力，则返回 true；否则返回 false</returns>
-		public bool CanQueryAllDevices() =>
-			role is PrincipalRole.FullQuery or PrincipalRole.DeviceManager or PrincipalRole.Administrator;
+		public bool CanQueryAllDevices() => role.GetDeviceQueryScope() == PrincipalQueryScope.Full;
 
 		/// <summary>
-		/// 判断当前角色是否具备设备管理能力。
+		/// 判断当前角色是否具备设备管理能力
 		/// </summary>
 		/// <returns>如果具备设备管理能力，则返回 true；否则返回 false</returns>
 		public bool CanManageDevices() =>
 			role is PrincipalRole.DeviceManager or PrincipalRole.Administrator;
 
 		/// <summary>
-		/// 判断当前角色是否为管理员。
+		/// 判断当前角色是否为管理员
 		/// </summary>
 		/// <returns>如果角色为管理员，则返回 true；否则返回 false</returns>
 		public bool IsAdministrator() => role == PrincipalRole.Administrator;
 
 		/// <summary>
-		/// 获取当前角色对应的设备查询范围枚举值。
+		/// 获取当前角色对应的设备查询范围枚举值
 		/// </summary>
 		/// <returns>当前角色对应的设备查询范围枚举值</returns>
 		public PrincipalQueryScope GetDeviceQueryScope() =>
@@ -44,7 +43,7 @@ public static class PrincipalExtensions {
 			};
 
 		/// <summary>
-		/// 获取当前角色对应的设备查询范围文本。
+		/// 获取当前角色对应的设备查询范围文本
 		/// </summary>
 		/// <returns>用于页面展示的设备查询范围文本</returns>
 		public string GetDeviceQueryScopeText() => role.GetDeviceQueryScope().GetText();
@@ -56,27 +55,26 @@ public static class PrincipalExtensions {
 	/// <param name="principal">当前待分析认证身份的主体对象</param>
 	extension(ClaimsPrincipal principal) {
 		/// <summary>
-		/// 判断当前主体是否持有 Identity Cookie 交互式登录会话。
+		/// 判断当前主体是否持有 Identity Cookie 交互式登录会话
 		/// </summary>
 		/// <returns>如果当前主体持有交互式登录会话，则返回 true；否则返回 false</returns>
 		public bool HasInteractiveUserSession() =>
 			principal.Identities.Any(identity =>
 				identity.IsAuthenticated
-				&& string.Equals(identity.AuthenticationType, AuthenticationSchemeNames.IdentityCookie, StringComparison.Ordinal));
+				&& identity.AuthenticationType == AuthenticationSchemeNames.IdentityCookie);
 
 		/// <summary>
-		/// 获取当前已认证主体的业务类型、主体 ID 与管理角色。
+		/// 获取当前已认证主体的业务类型、主体 ID 与管理角色
 		/// </summary>
 		/// <returns>当前已认证主体的业务类型、主体 ID 与管理角色</returns>
 		public (PrincipalKind Kind, Guid? PrincipalId, PrincipalRole? Role) GetAuthenticatedPrincipalInfo() {
 			var signatureIdentity = principal.Identities.FirstOrDefault(identity =>
 				identity.IsAuthenticated
-				&& string.Equals(identity.AuthenticationType, AuthenticationSchemeNames.Signature, StringComparison.Ordinal));
+				&& identity.AuthenticationType == AuthenticationSchemeNames.Signature);
 
 			if (signatureIdentity is not null) {
 				var principalId = signatureIdentity.ReadPrincipalId();
-				var roleClaims = signatureIdentity.FindAll(ClaimTypes.Role);
-				if (roleClaims.Any(claim => string.Equals(claim.Value, "Device", StringComparison.Ordinal))) {
+				if (signatureIdentity.HasClaim(ClaimTypes.Role, "Device")) {
 					return (PrincipalKind.Device, principalId, null);
 				}
 
@@ -88,7 +86,7 @@ public static class PrincipalExtensions {
 
 			var userIdentity = principal.Identities.FirstOrDefault(identity =>
 				identity.IsAuthenticated
-				&& string.Equals(identity.AuthenticationType, AuthenticationSchemeNames.IdentityCookie, StringComparison.Ordinal));
+				&& identity.AuthenticationType == AuthenticationSchemeNames.IdentityCookie);
 
 			return userIdentity is null
 				? (PrincipalKind.Unknown, null, null)
@@ -98,7 +96,7 @@ public static class PrincipalExtensions {
 
 	extension(ClaimsIdentity identity) {
 		/// <summary>
-		/// 从认证身份中读取主体 ID。
+		/// 从认证身份中读取主体 ID
 		/// </summary>
 		/// <param name="identity">认证身份</param>
 		/// <returns>主体 ID；如果身份中不包含合法主体 ID，则返回 null</returns>
@@ -108,7 +106,7 @@ public static class PrincipalExtensions {
 		}
 
 		/// <summary>
-		/// 从认证身份中读取管理角色。
+		/// 从认证身份中读取管理角色
 		/// </summary>
 		/// <param name="identity">认证身份</param>
 		/// <param name="defaultRole">未找到合法管理角色时使用的默认角色，默认为 null</param>
@@ -138,7 +136,7 @@ public static class PrincipalExtensions {
 	/// <param name="scope">当前要获取文本描述的设备查询范围枚举值</param>
 	extension(PrincipalQueryScope scope) {
 		/// <summary>
-		/// 获取当前设备查询范围对应的文本描述。
+		/// 获取当前设备查询范围对应的文本描述
 		/// </summary>
 		/// <returns>用于页面展示的设备查询范围文本</returns>
 		public string GetText() =>
@@ -155,7 +153,7 @@ public static class PrincipalExtensions {
 	/// <param name="value">当前要判定是否为已定义枚举值的枚举实例</param>
 	extension<TEnum>(TEnum value) where TEnum : struct, Enum {
 		/// <summary>
-		/// 判断当前枚举值是否为已定义的枚举值。
+		/// 判断当前枚举值是否为已定义的枚举值
 		/// </summary>
 		/// <returns>如果当前枚举值已定义，则返回 true；否则返回 false</returns>
 		public bool IsDefined() => Enum.IsDefined(value);
@@ -166,7 +164,7 @@ public static class PrincipalExtensions {
 	/// </summary>
 	extension(PrincipalRole) {
 		/// <summary>
-		/// 尝试将字符串解析为已定义的主体角色。
+		/// 尝试将字符串解析为已定义的主体角色
 		/// </summary>
 		/// <param name="roleString">角色字符串</param>
 		/// <param name="role">解析得到的主体角色</param>
@@ -180,7 +178,7 @@ public static class PrincipalExtensions {
 		}
 
 		/// <summary>
-		/// 尝试将字符串解析为已定义的主体角色。
+		/// 尝试将字符串解析为已定义的主体角色
 		/// </summary>
 		/// <param name="roleString">角色字符串</param>
 		/// <param name="role">解析得到的主体角色</param>

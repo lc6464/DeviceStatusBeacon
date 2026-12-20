@@ -7,7 +7,6 @@
 	var pagination = Model.Pagination;
 	var canManageLogs = session.Role.CanManageDevices();
 	var canViewUsers = session.Role.IsAdministrator();
-	var antiforgeryToken = Antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
 
 	// 使用满足 long 路由约束的负数作为日志 ID 占位符
 	var logRouteValues = new { onlineLogId = -1 };
@@ -44,9 +43,9 @@
 	 data-create-log-url-template="@(canManageLogs ? Url.RouteUrl("CreateOnlineLogByDeviceName", new { deviceName = "DeviceNamePlaceholder" }) : null)"
 	 data-device-details-url-template="@Url.Page("/Devices/Details", new { deviceName = "DeviceNamePlaceholder" })"
 	 data-user-details-url-template="@(canViewUsers ? Url.Page("/Admin/Users/Settings", new { userName = "UserNamePlaceholder" }) : null)"
-	 data-request-verification-token="@antiforgeryToken"
-	 data-can-manage-logs="@canManageLogs.ToString().ToLowerInvariant()"
-	 data-can-view-users="@canViewUsers.ToString().ToLowerInvariant()">
+	 data-request-verification-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken"
+	 data-can-manage-logs="@canManageLogs.ToLowerString()"
+	 data-can-view-users="@canViewUsers.ToLowerString()">
 	<header class="page-header">
 		<div>
 			<h1 class="page-header__title">日志查询</h1>
@@ -72,7 +71,7 @@
 				<div class="button-row">
 					<label for="log-device-filter" class="field__label">设备筛选</label>
 					<label class="field__label">
-						<input id="log-exact-filter" type="checkbox" name="exact" value="true" checked="@(Model.Exact ? "checked" : null)" />
+						<input id="log-exact-filter" type="checkbox" name="exact" value="true" checked="@(Model.Exact)" />
 						精确匹配设备名称
 					</label>
 				</div>
@@ -110,7 +109,7 @@
 				<label for="log-page-size" class="field__label">每页数量</label>
 				<select id="log-page-size" name="pageSize" class="field__input">
 					@foreach (var option in Model.PageSizeOptions) {
-						<option value="@option" selected="@(pagination.PageSize == option ? "selected" : null)">@option</option>
+						<option value="@option" selected="@(pagination.PageSize == option)">@option</option>
 					}
 				</select>
 			</div>
@@ -174,10 +173,6 @@
 		} else {
 			<div class="log-list">
 				@foreach (var log in Model.PageData.Logs) {
-					var reportedAddresses = string.Join(", ", log.ReportedAddresses);
-					var message = string.IsNullOrWhiteSpace(log.Message) ? "暂无消息" : log.Message;
-					var reporterRemoteAddress = log.ReporterRemoteAddress?.ToString() ?? "未知";
-
 					<article class="log-item" data-log-item>
 						<div class="log-item__row">
 							<div class="log-item__identity">
@@ -194,7 +189,7 @@
 							<div class="log-item__meta">
 								<dl class="log-item__meta-source">
 									<dt class="detail-label log-item__meta-label">来源</dt>
-									<dd class="log-item__scroll-value log-item__meta-value">@reporterRemoteAddress</dd>
+									<dd class="log-item__scroll-value log-item__meta-value">@(log.ReporterRemoteAddress?.ToString() ?? "未知")</dd>
 								</dl>
 								<time datetime="@log.LogTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
 									  data-local-date-time>@log.LogTime.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", System.Globalization.CultureInfo.InvariantCulture)</time>
@@ -203,11 +198,11 @@
 						<dl class="log-item__details">
 							<div class="log-item__detail log-item__detail--addresses">
 								<dt class="detail-label">地址</dt>
-								<dd class="log-item__scroll-value">@reportedAddresses</dd>
+								<dd class="log-item__scroll-value">@string.Join(", ", log.ReportedAddresses)</dd>
 							</div>
 							<div class="log-item__detail log-item__detail--message">
 								<dt class="detail-label">消息</dt>
-								<dd class="log-item__scroll-value" data-log-message-value>@message</dd>
+								<dd class="log-item__scroll-value" data-log-message-value>@(string.IsNullOrWhiteSpace(log.Message) ? "暂无消息" : log.Message)</dd>
 							</div>
 						</dl>
 					</article>
