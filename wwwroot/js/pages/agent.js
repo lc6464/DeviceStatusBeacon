@@ -1,3 +1,5 @@
+import { getErrorMessage, hasContentType, readProblemMessage } from "../components/problem-details.js";
+
 const maxSessionCount = 5;
 const maxRoundCount = 5;
 const sessionsKey = "deviceStatusBeacon.agent.sessions.v1";
@@ -173,7 +175,8 @@ async function sendMessage({
             })
         });
 
-        if (!response.ok || !response.body) {
+        // 确认服务端已返回对话流，避免将代理返回的页面作为 NDJSON 解析
+        if (!response.ok || !response.body || !hasContentType(response, "application/x-ndjson")) {
             throw new Error(await readProblemMessage(response, "Agent 请求失败。"));
         }
 
@@ -198,7 +201,7 @@ async function sendMessage({
         render();
         statusElement.textContent = "完成。";
     } catch (error) {
-        statusElement.textContent = getErrorMessage(error);
+        statusElement.textContent = getErrorMessage(error, "未能完成对话，请检查网络连接或模型服务后重试。");
         render();
     } finally {
         submitButton.disabled = false;
@@ -501,25 +504,6 @@ function flattenModelMessages(session) {
 
 function createSessionTitle(text) {
     return text.length > 24 ? `${text.slice(0, 24)}...` : text;
-}
-
-// 请求失败时兼容业务 JSON 与非 JSON 响应，后者使用默认提示
-async function readProblemMessage(response, fallbackMessage) {
-    const contentType = response.headers.get("content-type") ?? "";
-    if (!contentType.includes("application/problem+json") && !contentType.includes("application/json")) {
-        return fallbackMessage;
-    }
-
-    try {
-        const problem = await response.json();
-        return problem.detail || problem.title || fallbackMessage;
-    } catch {
-        return fallbackMessage;
-    }
-}
-
-function getErrorMessage(error) {
-    return error instanceof Error ? error.message : "Agent 请求失败。";
 }
 
 function createElement(tagName, { className, text, children = [] } = {}) {

@@ -1,3 +1,4 @@
+import { getErrorMessage, hasContentType, readProblemMessage } from "../components/problem-details.js";
 import { showConfirmDialog } from "../components/confirm-dialog.js";
 import { createElement, openModalDialog } from "../components/modal-dialog.js";
 
@@ -176,6 +177,7 @@ async function submitSimulatedLog(apiUrl, requestVerificationToken, {
 }) {
     errorElement.textContent = "";
 
+    const submitFailureMessage = "未能确认提交结果，请刷新日志列表后核对。";
     const deviceName = deviceNameInput.value.trim();
     const addressList = parseAddressList(addressesInput.value);
     const reportedAddresses = addressList.addresses;
@@ -222,13 +224,19 @@ async function submitSimulatedLog(apiUrl, requestVerificationToken, {
             })
         });
 
-        if (!response.ok) {
-            throw new Error(await readProblemMessage(response, "日志提交失败。"));
+        // 确认收到日志创建结果，避免将重定向后的登录页视为提交成功
+        if (response.status !== 200 || !hasContentType(response, "application/json")) {
+            throw new Error(await readProblemMessage(response, submitFailureMessage));
+        }
+
+        const result = await response.json();
+        if (result?.onlineLogId == null) {
+            throw new Error(submitFailureMessage);
         }
 
         window.location.reload();
     } catch (error) {
-        errorElement.textContent = getErrorMessage(error);
+        errorElement.textContent = getErrorMessage(error, submitFailureMessage);
         setButtonsDisabled([cancelButton, submitButton], false);
     }
 }
@@ -283,7 +291,7 @@ async function openLogDetails(apiBase, logId, options) {
         const onlineLog = await fetchOnlineLog(apiBase, logId);
         updateLogDetailsDialog(apiBase, modal, onlineLog, options);
     } catch (error) {
-        showLogDetailsError(modal, getErrorMessage(error));
+        showLogDetailsError(modal, getErrorMessage(error, "未能读取日志详情，请稍后重试。"));
     } finally {
         sourceButton.disabled = false;
     }
@@ -297,7 +305,7 @@ async function fetchOnlineLog(apiBase, logId) {
         credentials: "same-origin"
     });
 
-    if (!response.ok) {
+    if (!response.ok || !hasContentType(response, "application/json")) {
         throw new Error(await readProblemMessage(response, "未能读取日志详情。"));
     }
 
@@ -589,14 +597,14 @@ async function saveMessage(apiBase, onlineLogId, value, requestVerificationToken
             })
         });
 
-        if (!response.ok) {
+        if (response.status !== 204) {
             throw new Error(await readProblemMessage(response, "消息更新失败。"));
         }
 
         onUpdated(nextMessage);
         modal.close();
     } catch (error) {
-        errorElement.textContent = getErrorMessage(error);
+        errorElement.textContent = getErrorMessage(error, "未能确认消息更新结果，请刷新后核对。");
         setButtonsDisabled([saveButton, cancelButton], false);
     }
 }
@@ -624,7 +632,7 @@ async function confirmAndDeleteLog(apiBase, onlineLog, requestVerificationToken,
             credentials: "same-origin"
         });
 
-        if (!response.ok) {
+        if (response.status !== 204) {
             throw new Error(await readProblemMessage(response, "日志删除失败。"));
         }
 
@@ -633,7 +641,7 @@ async function confirmAndDeleteLog(apiBase, onlineLog, requestVerificationToken,
     } catch (error) {
         await showConfirmDialog({
             title: "日志删除失败",
-            message: getErrorMessage(error),
+            message: getErrorMessage(error, "未能确认删除结果，请刷新日志列表后核对。"),
             confirmButtonText: "知道了",
             hideCancel: true
         });
@@ -671,32 +679,4 @@ function setButtonsDisabled(buttons, disabled) {
 // 模板由 Razor 生成并包含应用子目录，名称作为单个路径片段编码
 function createTemplateUrl(template, placeholder, value) {
     return template.replace(placeholder, encodeURIComponent(value));
-}
-
-// 失败响应可能来自代理或错误页，只有可解析的 JSON 才尝试读取业务说明
-async function readProblemMessage(response, fallbackMessage) {
-    const contentType = response.headers.get("content-type") ?? "";
-    if (!contentType.includes("application/problem+json") && !contentType.includes("application/json")) {
-        return fallbackMessage;
-    }
-
-    try {
-        const problem = await response.json();
-        // 模型校验的具体说明位于 errors，优先展示字段错误，而不是通用标题
-        if (problem.errors != null && typeof problem.errors === "object") {
-            const messages = Object.values(problem.errors)
-                .flat()
-                .filter(message => typeof message === "string" && message !== "");
-            if (messages.length > 0) {
-                return messages.join("\n");
-            }
-        }
-        return problem.detail || problem.title || fallbackMessage;
-    } catch {
-        return fallbackMessage;
-    }
-}
-
-function getErrorMessage(error) {
-    return error instanceof Error ? error.message : "操作失败，请稍后重试。";
 }
