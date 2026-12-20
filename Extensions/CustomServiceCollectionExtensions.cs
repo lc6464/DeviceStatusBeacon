@@ -26,7 +26,19 @@ public static class CustomServiceCollectionExtensions {
 				.AddScoped<IAccessAdministrationQueryService, AccessAdministrationQueryService>()
 				.AddScoped<AccountSettingsService>()
 				.AddScoped<OnlineLogManagementService>();
-			services.AddHttpClient<IAgentChatService, AgentChatService>(client => client.Timeout = TimeSpan.FromSeconds(120));
+
+			// 限制单次模型请求的耗时和响应大小，避免在内存中缓冲过大的回答
+			services.AddHttpClient<AgentChatService>(client => {
+				client.Timeout = TimeSpan.FromMinutes(2);
+				client.MaxResponseContentBufferSize = 8 * 1024 * 1024;
+			})
+				// 只向指定地址发送对话内容，禁止重定向及跨请求共享 Cookie
+				.ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler {
+					AllowAutoRedirect = false,
+					UseCookies = false
+				})
+				// 关闭模型客户端的请求日志，防止记录用户提供的完整地址
+				.RemoveAllLoggers();
 			return services;
 		}
 

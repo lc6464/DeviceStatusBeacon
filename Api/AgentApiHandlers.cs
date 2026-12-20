@@ -1,106 +1,108 @@
-﻿using System.Text;
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.AspNetCore.Antiforgery;
 
 namespace DeviceStatusBeacon.Api;
 
 /// <summary>
-/// Agent 相关 Minimal API 处理逻辑。
+/// 智能分析内部 API 处理方法
 /// </summary>
 internal static class AgentApiHandlers {
-	private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-
 	/// <summary>
-	/// 处理一轮 Agent 对话。
+	/// 接收用户问题并按行返回本轮对话事件
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>
-	/// <param name="agentChatService">Agent 对话服务</param>
+	/// <param name="agentChatService">智能分析对话服务</param>
 	/// <param name="antiforgery">防伪令牌服务</param>
 	/// <param name="loggerFactory">日志工厂</param>
-	/// <param name="cancellationToken">取消令牌</param>
-	/// <returns>一个表示异步操作的任务</returns>
-	public static async Task ChatAsync(
+	/// <param name="cancellationToken">请求取消令牌</param>
+	/// <returns>对话事件流或统一错误响应</returns>
+	public static async Task<IResult> ChatAsync(
 		HttpContext context,
-		IAgentChatService agentChatService,
+		AgentChatService agentChatService,
 		IAntiforgery antiforgery,
 		ILoggerFactory loggerFactory,
 		CancellationToken cancellationToken) {
-		try {
-			// Agent 入口是交互式内部 API，必须和日志写入等内部接口一样校验 CSRF
-			await antiforgery.ValidateRequestAsync(context);
-		} catch (AntiforgeryValidationException) {
-			await ApiProblemResults.InvalidAntiforgeryToken(context).ExecuteAsync(context);
-			return;
-		}
-
-		if (!context.Request.HasJsonContentType()) {
-			await ApiProblemResults.CreateProblem(context, StatusCodes.Status415UnsupportedMediaType,
-				"请求内容类型不支持", "请使用 application/json 提交请求。").ExecuteAsync(context);
-			return;
-		}
-
+		// 在读取历史消息前记录接收时间，页面和模型使用同一个时间值
+		var receivedAt = DateTimeOffset.UtcNow;
 		AgentChatRequest? request;
 		try {
-			request = await context.Request.ReadFromJsonAsync<AgentChatRequest>(JsonOptions, cancellationToken);
+			await antiforgery.ValidateRequestAsync(context);
+			if (!context.Request.HasJsonContentType()) {
+				return ApiProblemResults.CreateProblem(context, StatusCodes.Status415UnsupportedMediaType,
+					"请求内容类型不受支持", "请使用 application/json 提交请求。");
+			}
+
+			request = await context.Request.ReadFromJsonAsync<AgentChatRequest>(cancellationToken);
+		} catch (AntiforgeryValidationException) {
+			return ApiProblemResults.InvalidAntiforgeryToken(context);
 		} catch (JsonException) {
-			await ApiProblemResults.CreateProblem(context, StatusCodes.Status400BadRequest,
-				"Agent 请求无效", "请求体不是有效的 Agent JSON 数据。").ExecuteAsync(context);
-			return;
-		} catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-			return;
+			return ApiProblemResults.CreateProblem(context, StatusCodes.Status400BadRequest,
+				"对话请求无效", "请检查对话请求的 JSON 格式。");
 		}
 
 		if (request is null) {
-			await ApiProblemResults.CreateProblem(context, StatusCodes.Status400BadRequest,
-				"Agent 请求无效", "Agent 请求体不能为空。").ExecuteAsync(context);
-			return;
+			return ApiProblemResults.CreateProblem(context, StatusCodes.Status400BadRequest,
+				"对话请求无效", "请求体不能为空。");
 		}
 
-		// 这里使用 NDJSON 而不是普通 JSON，方便前端在模型调用和工具执行期间持续刷新状态
-		context.Response.ContentType = "application/x-ndjson; charset=utf-8";
-
+		string error;
 		try {
-			// 后端不保存任何会话历史，只在本次请求内注入系统提示词、工具定义并执行工具调用
-			await agentChatService.ProcessAsync(
+			var result = await agentChatService.ChatAsync(
 				context.User,
 				request,
-				async (eventType, payload, token) => await WriteEventAsync(context, eventType, payload, token),
+				receivedAt,
+				(type, payload, token) => WriteEventAsync(context.Response, type, payload, token),
 				cancellationToken);
-		} catch (AgentChatException e) {
-			// 业务可预期失败以流式事件返回，让前端可以在同一套事件处理路径内展示错误
-			await WriteEventAsync(context, "error", new {
-				message = e.Message
-			}, cancellationToken);
-			await WriteEventAsync(context, "done", null, cancellationToken);
+
+			// 通过结束事件返回包含用户问题的完整对话，供前端一次性保存本轮消息
+			await WriteEventAsync(context.Response, "done", result, cancellationToken);
+			return Results.Empty;
 		} catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
-			// 客户端主动取消请求时无需继续写响应
+			return Results.Empty;
+		} catch (OperationCanceledException) {
+			error = "本轮分析超时，请稍后重试。";
+		} catch (AgentChatException e) {
+			if (!context.Response.HasStarted) {
+				return ApiProblemResults.FromServiceException(context, e);
+			}
+			error = e.Message;
+		} catch (HttpRequestException) {
+			error = "模型接口请求失败或响应过大，请检查接口地址和服务状态。";
+		} catch (JsonException) {
+			error = "模型接口未返回有效的 JSON 数据。";
 		} catch (Exception e) {
-			// 非预期失败也尽量写成 Agent 事件，避免前端只看到一个中断的响应流
-			loggerFactory.CreateLogger(nameof(AgentApiHandlers)).LogError(e, "Agent 请求失败");
-			await WriteEventAsync(context, "error", new {
-				message = "Agent 请求失败，请稍后重试。"
-			}, cancellationToken);
-			await WriteEventAsync(context, "done", null, cancellationToken);
+			loggerFactory.CreateLogger(nameof(AgentApiHandlers)).LogError(e, "智能分析失败");
+			error = "智能分析失败，请稍后重试。";
 		}
+
+		// 响应开始后通过错误事件结束本轮，断开的连接无需继续写入
+		if (!cancellationToken.IsCancellationRequested) {
+			await WriteEventAsync(context.Response, "error", new { message = error }, cancellationToken);
+		}
+		return Results.Empty;
 	}
 
 	/// <summary>
-	/// 写出 NDJSON 事件。
+	/// 写入并刷新一条 NDJSON 事件
 	/// </summary>
-	/// <param name="context">当前 HTTP 上下文</param>
-	/// <param name="eventType">事件类型</param>
-	/// <param name="payload">事件负载</param>
+	/// <param name="response">当前 HTTP 响应</param>
+	/// <param name="type">事件类型</param>
+	/// <param name="payload">事件数据</param>
 	/// <param name="cancellationToken">取消令牌</param>
-	/// <returns>一个表示异步写入操作的任务</returns>
-	private static async Task WriteEventAsync(HttpContext context, string eventType, object? payload, CancellationToken cancellationToken) {
-		// 每一行都是一个完整 JSON 对象，前端按行解析即可，不需要等待整段响应完成
-		var line = JsonSerializer.Serialize(new {
-			type = eventType,
-			payload
-		}, JsonOptions);
-		await context.Response.WriteAsync(line, Encoding.UTF8, cancellationToken);
-		await context.Response.WriteAsync("\n", Encoding.UTF8, cancellationToken);
-		// 显式 Flush 让工具开始、工具结束等事件尽快到达浏览器，改善长响应等待体验
-		await context.Response.Body.FlushAsync(cancellationToken);
+	/// <returns>事件写入任务</returns>
+	private static async Task WriteEventAsync(HttpResponse response, string type, object payload, CancellationToken cancellationToken) {
+		if (!response.HasStarted) {
+			response.ContentType = "application/x-ndjson; charset=utf-8";
+		}
+
+		// 写入事件 JSON 并在追加换行前释放写入器
+		// 释放写入器将剩余数据提交到响应缓冲区，追加换行后统一刷新响应
+		using (Utf8JsonWriter writer = new(response.BodyWriter)) {
+			JsonSerializer.Serialize(writer, new { type, payload }, JsonSerializerOptions.Web);
+		}
+
+		response.BodyWriter.GetSpan(1)[0] = (byte)'\n';
+		response.BodyWriter.Advance(1);
+		await response.BodyWriter.FlushAsync(cancellationToken);
 	}
 }
