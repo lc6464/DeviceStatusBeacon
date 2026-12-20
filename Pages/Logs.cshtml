@@ -9,6 +9,9 @@
 	var canViewUsers = session.Role.IsAdministrator();
 	var antiforgeryToken = Antiforgery.GetAndStoreTokens(HttpContext).RequestToken;
 
+	// 使用满足 long 路由约束的负数作为日志 ID 占位符
+	var logRouteValues = new { onlineLogId = -1 };
+
 	// 设置空状态提示信息，仅在当前没查到日志时才显示
 	var emptyStateMessage = "没有找到符合条件的日志。";
 	if (string.IsNullOrWhiteSpace(Model.DeviceKeyword)
@@ -35,7 +38,10 @@
 
 <div class="page"
 	 data-log-details-root
-	 data-log-api-base="@Url.Content("~/api/internal/logs")"
+	 data-log-details-url-template="@Url.RouteUrl("GetOnlineLog", logRouteValues)"
+	 data-update-message-url-template="@(canManageLogs ? Url.RouteUrl("UpdateOnlineLogMessage", logRouteValues) : null)"
+	 data-delete-log-url-template="@(canManageLogs ? Url.RouteUrl("DeleteOnlineLog", logRouteValues) : null)"
+	 data-create-log-url-template="@(canManageLogs ? Url.RouteUrl("CreateOnlineLogByDeviceName", new { deviceName = "DeviceNamePlaceholder" }) : null)"
 	 data-device-details-url-template="@Url.Page("/Devices/Details", new { deviceName = "DeviceNamePlaceholder" })"
 	 data-user-details-url-template="@(canViewUsers ? Url.Page("/Admin/Users/Settings", new { userName = "UserNamePlaceholder" }) : null)"
 	 data-request-verification-token="@antiforgeryToken"
@@ -172,7 +178,7 @@
 					var message = string.IsNullOrWhiteSpace(log.Message) ? "暂无消息" : log.Message;
 					var reporterRemoteAddress = log.ReporterRemoteAddress?.ToString() ?? "未知";
 
-					<article class="log-item" data-log-item="@log.OnlineLogId">
+					<article class="log-item" data-log-item>
 						<div class="log-item__row">
 							<div class="log-item__identity">
 								<button type="button"

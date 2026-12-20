@@ -2,6 +2,7 @@ import { getErrorMessage, hasContentType, readProblemMessage } from "../componen
 import { showConfirmDialog } from "../components/confirm-dialog.js";
 import { createElement, openModalDialog } from "../components/modal-dialog.js";
 
+const logIdPlaceholder = "-1";
 const deviceNamePlaceholder = "DeviceNamePlaceholder";
 const userNamePlaceholder = "UserNamePlaceholder";
 const identityNamePattern = /^[A-Za-z\d][A-Za-z\d_\-]{2,62}[A-Za-z\d]$/;
@@ -19,7 +20,6 @@ const dateTimeFormatter = new Intl.DateTimeFormat("zh-CN", {
 const root = document.querySelector("[data-log-details-root]");
 
 if (root instanceof HTMLElement) {
-    const apiBase = root.dataset.logApiBase;
     const deviceDetailsUrlTemplate = root.dataset.deviceDetailsUrlTemplate;
     const userDetailsUrlTemplate = root.dataset.userDetailsUrlTemplate;
     const requestVerificationToken = root.dataset.requestVerificationToken;
@@ -76,14 +76,18 @@ if (root instanceof HTMLElement) {
 
     if (canManageLogs) {
         simulatedLogButton.addEventListener("click", () => {
-            openSimulatedLogDialog(apiBase, requestVerificationToken);
+            openSimulatedLogDialog(root.dataset.createLogUrlTemplate, requestVerificationToken);
         });
     }
 
+    // 使用按钮上的字符串 ID 生成接口地址并显示日志编号，避免解析 JSON 数字时丢失精度
     for (const button of root.querySelectorAll("[data-log-id]")) {
         button.addEventListener("click", () => {
-            const logId = button.getAttribute("data-log-id");
-            void openLogDetails(apiBase, logId, {
+            void openLogDetails({
+                logId: button.dataset.logId,
+                logDetailsUrlTemplate: root.dataset.logDetailsUrlTemplate,
+                updateMessageUrlTemplate: root.dataset.updateMessageUrlTemplate,
+                deleteLogUrlTemplate: root.dataset.deleteLogUrlTemplate,
                 deviceDetailsUrlTemplate,
                 userDetailsUrlTemplate,
                 requestVerificationToken,
@@ -96,7 +100,7 @@ if (root instanceof HTMLElement) {
 }
 
 // 创建模拟提交表单，校验通过后由内部 API 记录日志
-function openSimulatedLogDialog(apiUrl, requestVerificationToken) {
+function openSimulatedLogDialog(createLogUrlTemplate, requestVerificationToken) {
     const deviceNameInput = createElement("input", {
         className: "field__input",
         attributes: {
@@ -155,7 +159,7 @@ function openSimulatedLogDialog(apiUrl, requestVerificationToken) {
 
     cancelButton.addEventListener("click", () => modal.close());
     submitButton.addEventListener("click", () => {
-        void submitSimulatedLog(apiUrl, requestVerificationToken, {
+        void submitSimulatedLog(createLogUrlTemplate, requestVerificationToken, {
             deviceNameInput,
             addressesInput,
             messageInput,
@@ -167,7 +171,7 @@ function openSimulatedLogDialog(apiUrl, requestVerificationToken) {
 }
 
 // 读取并校验用户输入，提交失败时保留弹窗内容供修改和重试
-async function submitSimulatedLog(apiUrl, requestVerificationToken, {
+async function submitSimulatedLog(createLogUrlTemplate, requestVerificationToken, {
     deviceNameInput,
     addressesInput,
     messageInput,
@@ -210,7 +214,8 @@ async function submitSimulatedLog(apiUrl, requestVerificationToken, {
 
     setButtonsDisabled([cancelButton, submitButton], true);
     try {
-        const response = await fetch(`${apiUrl}/by-name/${encodeURIComponent(deviceName)}`, {
+        const createLogUrl = createTemplateUrl(createLogUrlTemplate, deviceNamePlaceholder, deviceName);
+        const response = await fetch(createLogUrl, {
             method: "POST",
             headers: {
                 Accept: "application/json",
@@ -281,15 +286,17 @@ function parseAddressList(value) {
     };
 }
 
-// 先打开加载占位，再读取详情；读取期间禁用来源按钮，避免重复打开
-async function openLogDetails(apiBase, logId, options) {
-    const { sourceButton } = options;
+// 先打开加载占位，再读取日志详情
+// 读取期间禁用来源按钮，避免重复打开
+async function openLogDetails(options) {
+    const { sourceButton, logId, logDetailsUrlTemplate } = options;
     const modal = openLoadingLogDetailsDialog(logId);
 
     sourceButton.disabled = true;
     try {
-        const onlineLog = await fetchOnlineLog(apiBase, logId);
-        updateLogDetailsDialog(apiBase, modal, onlineLog, options);
+        const detailsUrl = createTemplateUrl(logDetailsUrlTemplate, logIdPlaceholder, logId);
+        const onlineLog = await fetchOnlineLog(detailsUrl);
+        updateLogDetailsDialog(modal, onlineLog, options);
     } catch (error) {
         showLogDetailsError(modal, getErrorMessage(error, "未能读取日志详情，请稍后重试。"));
     } finally {
@@ -297,8 +304,8 @@ async function openLogDetails(apiBase, logId, options) {
     }
 }
 
-async function fetchOnlineLog(apiBase, logId) {
-    const response = await fetch(`${apiBase}/${encodeURIComponent(logId)}`, {
+async function fetchOnlineLog(detailsUrl) {
+    const response = await fetch(detailsUrl, {
         headers: {
             Accept: "application/json"
         },
@@ -335,12 +342,8 @@ function openLoadingLogDetailsDialog(logId) {
 }
 
 // 根据页面管理能力生成操作按钮，修改消息后沿用同一份配置刷新详情
-function updateLogDetailsDialog(apiBase, modal, onlineLog, options) {
-    const {
-        requestVerificationToken,
-        canManageLogs,
-        sourceButton
-    } = options;
+function updateLogDetailsDialog(modal, onlineLog, options) {
+    const { canManageLogs, sourceButton } = options;
 
     const closeButton = createButton("关闭", "button button--secondary");
     const footerChildren = [closeButton];
@@ -350,7 +353,7 @@ function updateLogDetailsDialog(apiBase, modal, onlineLog, options) {
         const deleteButton = createButton("删除日志", "button button--danger");
 
         editButton.addEventListener("click", () => {
-            openEditMessageDialog(apiBase, onlineLog, requestVerificationToken, updatedMessage => {
+            openEditMessageDialog(options, onlineLog, updatedMessage => {
                 onlineLog.message = updatedMessage;
                 modal.setContent(createLogDetailsContent(onlineLog, options));
                 updateLogListMessage(sourceButton, updatedMessage);
@@ -358,7 +361,7 @@ function updateLogDetailsDialog(apiBase, modal, onlineLog, options) {
         });
 
         deleteButton.addEventListener("click", () => {
-            void confirmAndDeleteLog(apiBase, onlineLog, requestVerificationToken, modal);
+            void confirmAndDeleteLog(options, modal);
         });
 
         footerChildren.unshift(deleteButton, editButton);
@@ -382,7 +385,7 @@ function showLogDetailsError(modal, message) {
 
 // 详情字段按后端契约读取
 // 提交用户可能不存在，且用户详情链接仅对管理员显示
-function createLogDetailsContent(onlineLog, { canViewUsers, deviceDetailsUrlTemplate, userDetailsUrlTemplate }) {
+function createLogDetailsContent(onlineLog, { logId, canViewUsers, deviceDetailsUrlTemplate, userDetailsUrlTemplate }) {
     const deviceUrl = createTemplateUrl(deviceDetailsUrlTemplate, deviceNamePlaceholder, onlineLog.deviceName);
     let userUrl = null;
     if (canViewUsers && onlineLog.submittedByUserName != null) {
@@ -393,7 +396,7 @@ function createLogDetailsContent(onlineLog, { canViewUsers, deviceDetailsUrlTemp
         className: "log-details",
         children: [
             createDetailsGrid([
-                ["日志 ID", onlineLog.onlineLogId, "code-text"],
+                ["日志 ID", logId, "code-text"],
                 ["设备名称", createEntityIdentity({
                     displayName: onlineLog.deviceDisplayName,
                     name: onlineLog.deviceName,
@@ -518,7 +521,7 @@ function createEntityIdentity({ displayName, name, href }) {
     });
 }
 
-function openEditMessageDialog(apiBase, onlineLog, requestVerificationToken, onUpdated) {
+function openEditMessageDialog(options, onlineLog, onUpdated) {
     const originalMessage = onlineLog.message ?? "";
     const textarea = createElement("textarea", {
         className: "field__input log-message-editor__input",
@@ -537,7 +540,7 @@ function openEditMessageDialog(apiBase, onlineLog, requestVerificationToken, onU
     const saveButton = createButton("保存", "button button--primary");
 
     const modal = openModalDialog({
-        title: `修改日志 ${onlineLog.onlineLogId} 的消息`,
+        title: `修改日志 ${options.logId} 的消息`,
         content: createElement("div", {
             className: "log-message-editor",
             children: [
@@ -567,7 +570,7 @@ function openEditMessageDialog(apiBase, onlineLog, requestVerificationToken, onU
     textarea.id = "log-message-editor-input";
     cancelButton.addEventListener("click", () => modal.close());
     saveButton.addEventListener("click", () => {
-        void saveMessage(apiBase, onlineLog.onlineLogId, textarea.value, requestVerificationToken, {
+        void saveMessage(options, textarea.value, {
             saveButton,
             cancelButton,
             errorElement,
@@ -578,13 +581,15 @@ function openEditMessageDialog(apiBase, onlineLog, requestVerificationToken, onU
 }
 
 // 空白输入按清空消息提交，成功后同步列表与详情，失败时恢复按钮供重试
-async function saveMessage(apiBase, onlineLogId, value, requestVerificationToken, { saveButton, cancelButton, errorElement, modal, onUpdated }) {
+async function saveMessage(options, value, { saveButton, cancelButton, errorElement, modal, onUpdated }) {
+    const { logId, updateMessageUrlTemplate, requestVerificationToken } = options;
     const nextMessage = value.trim() || null;
     setButtonsDisabled([saveButton, cancelButton], true);
     errorElement.textContent = "";
 
     try {
-        const response = await fetch(`${apiBase}/${encodeURIComponent(onlineLogId)}/message`, {
+        const updateMessageUrl = createTemplateUrl(updateMessageUrlTemplate, logIdPlaceholder, logId);
+        const response = await fetch(updateMessageUrl, {
             method: "PUT",
             headers: {
                 Accept: "application/json",
@@ -609,10 +614,10 @@ async function saveMessage(apiBase, onlineLogId, value, requestVerificationToken
     }
 }
 
-async function confirmAndDeleteLog(apiBase, onlineLog, requestVerificationToken, detailsModal) {
+async function confirmAndDeleteLog({ logId, deleteLogUrlTemplate, requestVerificationToken, sourceButton }, detailsModal) {
     const result = await showConfirmDialog({
         title: "删除日志",
-        message: `此操作会删除日志 ${onlineLog.onlineLogId}，并可能刷新设备的最新状态摘要。`,
+        message: `此操作会删除日志 ${logId}，并可能刷新设备的最新状态摘要。`,
         confirmButtonText: "删除",
         variant: "danger",
         confirmOnInputEnter: false
@@ -623,7 +628,8 @@ async function confirmAndDeleteLog(apiBase, onlineLog, requestVerificationToken,
     }
 
     try {
-        const response = await fetch(`${apiBase}/${encodeURIComponent(onlineLog.onlineLogId)}`, {
+        const deleteLogUrl = createTemplateUrl(deleteLogUrlTemplate, logIdPlaceholder, logId);
+        const response = await fetch(deleteLogUrl, {
             method: "DELETE",
             headers: {
                 Accept: "application/json",
@@ -636,7 +642,7 @@ async function confirmAndDeleteLog(apiBase, onlineLog, requestVerificationToken,
             throw new Error(await readProblemMessage(response, "日志删除失败。"));
         }
 
-        removeLogListItem(onlineLog.onlineLogId);
+        sourceButton.closest("[data-log-item]")?.remove();
         detailsModal.close();
     } catch (error) {
         await showConfirmDialog({
@@ -656,11 +662,6 @@ function updateLogListMessage(sourceButton, message) {
     }
 }
 
-function removeLogListItem(onlineLogId) {
-    const item = document.querySelector(`[data-log-item="${CSS.escape(String(onlineLogId))}"]`);
-    item?.remove();
-}
-
 function createButton(text, className) {
     const button = createElement("button", {
         className,
@@ -676,7 +677,14 @@ function setButtonsDisabled(buttons, disabled) {
     }
 }
 
-// 模板由 Razor 生成并包含应用子目录，名称作为单个路径片段编码
+// 只替换最后一个与占位符匹配的路径段，保留应用子目录中的同名路径段
 function createTemplateUrl(template, placeholder, value) {
-    return template.replace(placeholder, encodeURIComponent(value));
+    const segments = template.split("/");
+    const index = segments.lastIndexOf(placeholder);
+    if (index < 0) {
+        throw new Error("无法生成请求地址。");
+    }
+
+    segments[index] = encodeURIComponent(value);
+    return segments.join("/");
 }

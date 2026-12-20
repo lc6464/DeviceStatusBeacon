@@ -2,15 +2,7 @@
 	var pageTitle = ViewData["Title"] is string title ? $"{title} - 设备状态信标" : "设备状态信标";
 	var hasInteractiveSession = User.HasInteractiveUserSession();
 	var currentPath = Context.Request.Path;
-	var publicHomeHref = Url.Page("/Index") ?? "/";
-	var dashboardHref = Url.Page("/Dashboard") ?? "/dashboard";
-	var devicesHref = Url.Page("/Devices/Index") ?? "/devices";
-	var logsHref = Url.Page("/Logs") ?? "/logs";
-	var agentHref = Url.Page("/Agent") ?? "/agent";
-	var adminHref = Url.Page("/Admin/Index") ?? "/admin";
-	var accountSettingsHref = Url.Page("/Account/Settings") ?? "/account/settings";
-	var loginHref = Url.Page("/Account/Login") ?? "/login";
-	var homeHref = hasInteractiveSession ? dashboardHref : publicHomeHref;
+	var homePage = hasInteractiveSession ? "/Dashboard" : "/Index";
 	var devicesIsActive = currentPath.StartsWithSegments("/devices");
 	var logsIsActive = currentPath.StartsWithSegments("/logs");
 	var agentIsActive = currentPath.StartsWithSegments("/agent");
@@ -36,20 +28,20 @@
 	<header class="app-header">
 		<div class="app-header__inner">
 			<div class="app-header__start">
-				<a href="@homeHref" class="app-brand">
+				<a asp-page="@homePage" class="app-brand">
 					<img src="~/favicon.svg" asp-append-version="true" alt="DSB" class="app-brand__mark" />
 					<span class="app-brand__text">设备状态信标</span>
 				</a>
 
 				<nav class="app-nav" aria-label="主导航">
 					@if (hasInteractiveSession) {
-						<a href="@devicesHref" class="app-nav__link @(devicesIsActive ? "app-nav__link--active" : null)">设备</a>
-						<a href="@logsHref" class="app-nav__link @(logsIsActive ? "app-nav__link--active" : null)">日志</a>
+						<a asp-page="/Devices/Index" class="app-nav__link @(devicesIsActive ? "app-nav__link--active" : null)">设备</a>
+						<a asp-page="/Logs" class="app-nav__link @(logsIsActive ? "app-nav__link--active" : null)">日志</a>
 						@if (currentRole.CanManageDevices()) {
-							<a href="@agentHref" class="app-nav__link @(agentIsActive ? "app-nav__link--active" : null)">分析</a>
+							<a asp-page="/Agent" class="app-nav__link @(agentIsActive ? "app-nav__link--active" : null)">分析</a>
 						}
 						@if (currentRole.IsAdministrator()) {
-							<a href="@adminHref" class="app-nav__link @(adminIsActive ? "app-nav__link--active" : null)">管理</a>
+							<a asp-page="/Admin/Index" class="app-nav__link @(adminIsActive ? "app-nav__link--active" : null)">管理</a>
 						}
 					}
 					@RenderSection("HeaderNavigation", required: false)
@@ -60,12 +52,12 @@
 				@if (IsSectionDefined("HeaderActions")) {
 					@RenderSection("HeaderActions")
 				} else if (hasInteractiveSession) {
-					<a href="@accountSettingsHref" class="header-user">@User.Identity?.Name</a>
+					<a asp-page="/Account/Settings" class="header-user">@User.Identity?.Name</a>
 					<form method="post" asp-page="/Account/Logout" class="button-form">
 						<button type="submit" class="button button--header">退出登录</button>
 					</form>
 				} else {
-					<a href="@loginHref" class="button button--header">登录</a>
+					<a asp-page="/Account/Login" class="button button--header">登录</a>
 				}
 			</div>
 		</div>

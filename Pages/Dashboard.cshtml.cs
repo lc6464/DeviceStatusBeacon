@@ -15,11 +15,6 @@ public class DashboardModel(IDeviceStatusQueryService deviceStatusQueryService) 
 	public DashboardOverviewData Overview { get; private set; } = null!;
 
 	/// <summary>
-	/// Dashboard 按需加载数据路径
-	/// </summary>
-	public string ActivityApiPath => field ??= Url.Content("~/api/internal/dashboard/activity");
-
-	/// <summary>
 	/// 处理 Dashboard 页面加载
 	/// </summary>
 	/// <param name="cancellationToken">取消令牌</param>

@@ -82,7 +82,7 @@
 
 		<div class="dashboard-activity"
 			 id="dashboard-activity"
-			 data-activity-url="@Model.ActivityApiPath"
+			 data-activity-url="@Url.RouteUrl("GetDashboardActivity")"
 			 data-logs-url="@Url.Page("/Logs")"
 			 data-recent-active-window-hours="@Model.Overview.RecentActiveWindowHours"
 			 data-device-details-url-template="@Url.Page("/Devices/Details", new { deviceName = "DeviceNamePlaceholder" })">
