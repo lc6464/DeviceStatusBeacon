@@ -11,6 +11,8 @@
 
 @section HeadModulePreloads {
 	<link rel="modulepreload" href="~/js/components/problem-details.js" />
+	<link rel="modulepreload" href="~/js/components/agent-store.js" />
+	<link rel="modulepreload" href="~/js/components/agent-chat.js" />
 }
 
 @section HeadModules {
@@ -19,72 +21,77 @@
 
 <div class="page agent-page"
 	 data-agent-root
+	 data-user-id="@User.GetAuthenticatedPrincipalInfo().PrincipalId"
 	 data-agent-api-url="@Url.RouteUrl("AgentChat")"
 	 data-request-verification-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken">
 	<header class="page-header">
 		<div>
 			<h1 class="page-header__title">智能分析</h1>
-			<p class="page-header__subtitle">使用当前账号可见范围内的设备与日志数据进行只读诊断。</p>
+			<p class="page-header__subtitle">根据你可见的设备与日志回答问题。提问、历史消息和查询结果会发送给你指定的模型服务。</p>
 		</div>
 	</header>
 
-	<section class="agent-layout">
-		<aside class="panel agent-sidebar">
-			<div class="agent-sidebar__section">
-				<div class="panel__header">
-					<h2 class="panel__title">会话</h2>
-					<button type="button" class="button button--secondary" data-agent-new-session>新建</button>
+	<div class="agent-layout">
+		<aside class="agent-sidebar">
+			<details class="panel agent-provider" data-agent-provider open>
+				<summary>模型设置</summary>
+				<div class="agent-provider-form">
+					<div class="field">
+						<label for="agent-endpoint" class="field__label">接口地址</label>
+						<input id="agent-endpoint" type="url" class="field__input" placeholder="https://api.deepseek.com" autocomplete="off" required />
+					</div>
+					<div class="field">
+						<label for="agent-model" class="field__label">模型名称</label>
+						<input id="agent-model" class="field__input" placeholder="填写服务商提供的模型名称" autocomplete="off" required />
+					</div>
+					<div class="field">
+						<label for="agent-api-key" class="field__label">API Key</label>
+						<input id="agent-api-key" class="field__input" type="password" autocomplete="off" required />
+					</div>
+					<div class="subtext">密钥仅保存在当前标签页，切换接口地址后清除。</div>
+				</div>
+			</details>
+
+			<details class="panel agent-sessions" open>
+				<summary>本地会话 <span data-agent-count></span></summary>
+				<div class="agent-session-actions">
+					<button type="button" class="button button--secondary" data-agent-new-session disabled>新建会话</button>
+					<button type="button" class="agent-action agent-delete" data-agent-delete disabled>删除当前会话</button>
 				</div>
 				<div class="agent-session-list" data-agent-session-list></div>
-			</div>
-
-			<form class="agent-provider-form" data-agent-provider-form>
-				<div class="field">
-					<label for="agent-endpoint" class="field__label">接口终结点</label>
-					<input id="agent-endpoint"
-						   name="endpoint"
-						   class="field__input"
-						   placeholder="https://api.deepseek.com"
-						   autocomplete="off"
-						   required />
-				</div>
-				<div class="field">
-					<label for="agent-model" class="field__label">模型名称</label>
-					<input id="agent-model"
-						   name="model"
-						   class="field__input"
-						   placeholder="deepseek-chat"
-						   autocomplete="off"
-						   required />
-				</div>
-				<div class="field">
-					<label for="agent-api-key" class="field__label">API Key</label>
-					<input id="agent-api-key"
-						   name="apiKey"
-						   type="password"
-						   class="field__input"
-						   autocomplete="off"
-						   required />
-				</div>
-			</form>
+				<p class="subtext" data-agent-limit hidden>会话已满，请先删除一个会话再新建或分叉。</p>
+				<p class="subtext">历史和草稿保存在此浏览器，退出账号后仍可查看。共用设备上请及时删除。</p>
+			</details>
 		</aside>
 
 		<section class="panel agent-chat-panel">
-			<div class="agent-chat" data-agent-chat></div>
+			<header class="agent-heading">
+				<div>
+					<h2 class="panel__title" data-agent-title>新会话</h2>
+					<div class="subtext" data-agent-model></div>
+				</div>
+				<span class="agent-counter" data-agent-round-count></span>
+			</header>
+			<div class="agent-chat" data-agent-chat aria-label="对话记录" tabindex="0"></div>
 			<form class="agent-composer" data-agent-composer>
+				<div class="agent-notice" data-agent-notice hidden></div>
+				<div class="agent-edit" data-agent-edit hidden>
+					<span>正在编辑最后一轮，回答完成后替换原记录</span>
+					<button type="button" class="agent-action" data-agent-cancel-edit>取消编辑</button>
+				</div>
 				<label for="agent-message" class="field__label">消息</label>
 				<textarea id="agent-message"
-						  name="message"
 						  class="field__input agent-composer__input"
-						  rows="4"
+						  rows="3"
 						  maxlength="2000"
-						  placeholder="例如：分析一下当前系统运行状况。"
-						  required></textarea>
+						  placeholder="输入问题，按 Enter 发送，Shift + Enter 换行"
+						  disabled></textarea>
 				<div class="agent-composer__actions">
-					<div class="subtext" data-agent-status></div>
-					<button type="submit" class="button button--primary" data-agent-submit>发送</button>
+					<div class="subtext" data-agent-status role="status"></div>
+					<button type="button" class="button button--danger" data-agent-stop hidden>停止</button>
+					<button type="submit" class="button button--primary" data-agent-submit disabled>发送</button>
 				</div>
 			</form>
 		</section>
-	</section>
+	</div>
 </div>

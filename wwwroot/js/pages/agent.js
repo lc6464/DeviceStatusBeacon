@@ -1,525 +1,506 @@
-import { getErrorMessage, hasContentType, readProblemMessage } from "../components/problem-details.js";
-
-const maxSessionCount = 5;
-const maxRoundCount = 5;
-const sessionsKey = "deviceStatusBeacon.agent.sessions.v1";
-const activeSessionKey = "deviceStatusBeacon.agent.activeSession.v1";
-const endpointKey = "deviceStatusBeacon.agent.endpoint.v1";
-const modelKey = "deviceStatusBeacon.agent.model.v1";
-const apiKeyStorageKey = "deviceStatusBeacon.agent.apiKey.v1";
-// 工具步骤会反复渲染，显示名称映射只创建一次
-const toolDisplayNames = {
-    get_system_time: "系统时间",
-    get_system_overview: "系统概览",
-    list_devices: "设备列表",
-    get_device_details: "设备详情",
-    get_device_logs: "设备日志",
-    get_log_details: "日志详情"
-};
+import { getErrorMessage } from "../components/problem-details.js";
+import {
+    maxSessions, maxRounds, newId, openDatabase, listSessions, lockSession, loadSession,
+    createSession, removeSession, removeLastRound, updateInput, saveRound
+} from "../components/agent-store.js";
+import { action, element, getHistory, renderRound, requestRound } from "../components/agent-chat.js";
 
 const root = document.querySelector("[data-agent-root]");
+const chat = root.querySelector("[data-agent-chat]");
+const list = root.querySelector("[data-agent-session-list]");
+const composer = root.querySelector("[data-agent-composer]");
+const input = root.querySelector("#agent-message");
+const submit = root.querySelector("[data-agent-submit]");
+const stop = root.querySelector("[data-agent-stop]");
+const sessionPanel = root.querySelector(".agent-sessions");
+const remove = root.querySelector("[data-agent-delete]");
+const compact = matchMedia("(max-width: 52em)");
+const create = root.querySelector("[data-agent-new-session]");
+const settings = root.querySelector("[data-agent-provider]");
+const endpoint = root.querySelector("#agent-endpoint");
+const model = root.querySelector("#agent-model");
+const key = root.querySelector("#agent-api-key");
+const notice = root.querySelector("[data-agent-notice]");
+const status = root.querySelector("[data-agent-status]");
+const activeKey = "deviceStatusBeacon.agent.activeSession.v2";
+const providerKey = "deviceStatusBeacon.agent.provider.v2";
+const secretKey = "deviceStatusBeacon.agent.apiKey.v2";
 
-if (root instanceof HTMLElement) {
-    initializeAgent(root);
+let sessions = [];
+let session = null;
+let rounds = [];
+let releaseLock;
+let controller = null;
+let busy = false;
+let editing = false;
+let damaged = false;
+let keyEndpoint = "";
+let draftWrite = Promise.resolve();
+let storageReady = false;
+
+function storedConfig(storage, name) {
+    try {
+        return JSON.parse(storage.getItem(name));
+    } catch {
+        return null;
+    }
 }
 
-// 绑定会话和输入事件，从浏览器存储恢复模型配置及最近对话
-function initializeAgent(root) {
-    const apiUrl = root.dataset.agentApiUrl;
-    const requestVerificationToken = root.dataset.requestVerificationToken;
-    const sessionList = root.querySelector("[data-agent-session-list]");
-    const chat = root.querySelector("[data-agent-chat]");
-    const composer = root.querySelector("[data-agent-composer]");
-    const statusElement = root.querySelector("[data-agent-status]");
-    const submitButton = root.querySelector("[data-agent-submit]");
-    const newSessionButton = root.querySelector("[data-agent-new-session]");
-    const endpointInput = root.querySelector("#agent-endpoint");
-    const modelInput = root.querySelector("#agent-model");
-    const apiKeyInput = root.querySelector("#agent-api-key");
-    const messageInput = root.querySelector("#agent-message");
+// 接口和模型可在浏览器中复用，密钥仅限当前账号和当前标签页的指定地址
+function readSettings() {
+    const config = storedConfig(localStorage, providerKey);
+    endpoint.value = config?.endpoint ?? "https://api.deepseek.com";
+    model.value = config?.model ?? "deepseek-v4-pro";
+    keyEndpoint = endpoint.value.trim();
+    const secret = storedConfig(sessionStorage, secretKey);
+    if (secret?.userId === root.dataset.userId && secret.endpoint === keyEndpoint) {
+        key.value = secret.apiKey;
+    } else {
+        sessionStorage.removeItem(secretKey);
+    }
+    settings.open = !key.value;
+}
 
-    if (!apiUrl
-        || !(sessionList instanceof HTMLElement)
-        || !(chat instanceof HTMLElement)
-        || !(composer instanceof HTMLFormElement)
-        || !(statusElement instanceof HTMLElement)
-        || !(submitButton instanceof HTMLButtonElement)
-        || !(newSessionButton instanceof HTMLButtonElement)
-        || !(endpointInput instanceof HTMLInputElement)
-        || !(modelInput instanceof HTMLInputElement)
-        || !(apiKeyInput instanceof HTMLInputElement)
-        || !(messageInput instanceof HTMLTextAreaElement)) {
+function saveSettings() {
+    const address = endpoint.value.trim();
+    if (address !== keyEndpoint) {
+        keyEndpoint = address;
+        key.value = "";
+    }
+    const provider = { endpoint: address, model: model.value.trim() };
+    localStorage.setItem(providerKey, JSON.stringify(provider));
+    if (key.value.trim()) {
+        sessionStorage.setItem(secretKey, JSON.stringify({
+            userId: root.dataset.userId, endpoint: address, apiKey: key.value.trim()
+        }));
+    } else {
+        sessionStorage.removeItem(secretKey);
+    }
+    showModel();
+    return { ...provider, apiKey: key.value.trim() };
+}
+
+function showModel() {
+    const name = session?.lastRound ? session.model : model.value.trim();
+    const address = session?.lastRound ? session.endpoint : endpoint.value.trim();
+    const host = URL.parse?.(address)?.host;
+    root.querySelector("[data-agent-model]").textContent = [name || "请设置模型", host].filter(Boolean).join(" · ");
+}
+
+function report(text = "", error = false) {
+    status.textContent = text;
+    status.classList.toggle("agent-error", error);
+}
+
+// 串行处理会话切换、分叉、删除与发送，发送中的新草稿仍可独立保存
+async function run(operation) {
+    if (busy) {
+        return;
+    }
+    busy = true;
+    updateControls();
+    try {
+        await draftWrite;
+        await operation();
+    } catch (error) {
+        report(getErrorMessage(error, "无法读写本地会话，请检查浏览器存储权限和剩余空间。"), true);
+    } finally {
+        busy = false;
+        updateControls();
+    }
+}
+
+function updateControls() {
+    const full = sessions.length >= maxSessions;
+    const limit = session?.lastRound >= maxRounds && !editing;
+    const unresolved = session?.pending && !controller;
+    create.disabled = busy || full || !storageReady;
+    remove.disabled = busy || !session;
+    list.inert = busy;
+    settings.inert = busy;
+    root.querySelector("[data-agent-count]").textContent = `${sessions.length} / ${maxSessions}`;
+    root.querySelector("[data-agent-limit]").hidden = !full;
+    root.querySelector("[data-agent-edit]").hidden = !editing || !!controller;
+    root.querySelector("[data-agent-round-count]").textContent = session ? `${session.lastRound} / ${maxRounds} 轮` : "";
+    root.querySelector("[data-agent-title]").textContent = session?.title || (session ? "新会话" : "请选择会话");
+    input.disabled = !session;
+    input.inert = busy && !controller;
+    input.readOnly = damaged || !!limit;
+    submit.disabled = busy || !session || damaged || !!limit || !!unresolved || !input.value.trim();
+    submit.textContent = editing ? "重新发送" : "发送";
+    submit.hidden = !!controller;
+    stop.hidden = !controller;
+    stop.disabled = !!controller?.signal.aborted;
+    notice.inert = busy;
+    chat.querySelectorAll("button").forEach(button => {
+        button.disabled = busy || (button.dataset.fork !== undefined && full);
+    });
+    showModel();
+}
+
+function renderList(active) {
+    list.replaceChildren();
+    for (const item of sessions) {
+        const button = action("", () => run(() => selectSession(item.id)), "agent-session");
+        button.setAttribute("aria-current", String(active === item.id));
+        button.title = item.title || "新会话";
+        button.append(element("span", "agent-session__title", button.title),
+            element("span", "agent-session__meta", `${item.lastRound} 轮`));
+        list.append(button);
+    }
+    const selected = list.querySelector('[aria-current="true"]');
+    if (selected) {
+        list.scrollTop = Math.max(0, selected.offsetTop - list.clientHeight + selected.offsetHeight);
+    }
+}
+
+// 首个坏轮次之后的内容仍可查看，但只能从连续完好的前缀分叉
+function renderChat() {
+    chat.replaceChildren();
+    if (!session) {
+        return;
+    }
+    if (!rounds.length) {
+        const empty = element("div", "agent-empty");
+        empty.append(element("h3", "", "想了解哪些设备？"),
+            element("p", "subtext", "选择一个问题开始，或在下方直接提问。"));
+        for (const question of ["最近有哪些设备上报了状态？", "汇总设备的启用和近期活跃情况", "查看最近上报的设备及其日志"]) {
+            empty.append(action(question, () => {
+                if (input.value && !confirm("用示例问题替换当前草稿？")) {
+                    return;
+                }
+                setInput(question);
+            }, "agent-suggestion"));
+        }
+        chat.append(empty);
+    }
+
+    let intact = true;
+    for (const [index, round] of rounds.entries()) {
+        if (!round) {
+            intact = false;
+            chat.append(element("div", "agent-notice", `第 ${index + 1} 轮缺失或损坏，无法显示。`));
+            continue;
+        }
+
+        const buttons = [];
+        if (intact) {
+            const fork = action("从此处分叉", () => run(() => newSession(round.number)));
+            fork.dataset.fork = "";
+            buttons.push(fork);
+        }
+        if (!damaged && !session.pending && round.number === session.lastRound) {
+            buttons.push(action("编辑问题", () => {
+                if (!input.value || input.value === round.userText || confirm("用最后一个问题替换当前草稿？")) {
+                    setInput(round.userText, true);
+                }
+            }));
+            buttons.push(action("删除本轮", () => run(deleteRound), "agent-action agent-delete"));
+        }
+        chat.append(renderRound(round, buttons));
+    }
+    // 长回答从开头展示，短回答与对应的用户问题一起留在视野内
+    const answer = chat.lastElementChild?.querySelector(".agent-message--assistant");
+    chat.scrollTop = answer ? answer.offsetTop : chat.scrollHeight;
+}
+
+function showNotice(text = "", ...actions) {
+    notice.hidden = !text;
+    notice.replaceChildren(text, ...actions);
+}
+
+function sessionNotice() {
+    if (damaged) {
+        showNotice("会话存在缺失或损坏的轮次，已设为只读。可从损坏前的回答分叉，或删除整个会话。");
+    } else if (session.pending) {
+        showNotice("上次请求未完成，请选择恢复或丢弃上次的问题。", action("恢复上次问题", () => run(() => resolvePending(true))),
+            action("丢弃上次问题", () => run(() => resolvePending(false))));
+    } else if (session.lastRound >= maxRounds && !editing) {
+        showNotice("本会话已满 20 轮。可编辑或删除最后一轮，也可以新建会话。");
+    } else if (!navigator.locks) {
+        showNotice("当前浏览器无法独占会话，请勿在多个标签页同时编辑。");
+    } else {
+        showNotice();
+    }
+}
+
+async function newSession(last = 0) {
+    if (sessions.length >= maxSessions) {
+        throw new Error("已达会话数量上限，请先删除一个会话。");
+    }
+    const id = await createSession(last ? session : null, last);
+    await selectSession(id);
+    if (last) {
+        report(`已复制前 ${last} 轮，对原会话的修改不会影响此分支。`);
+    }
+}
+
+async function selectSession(id) {
+    releaseLock?.();
+    releaseLock = null;
+    session = null;
+    rounds = [];
+    damaged = editing = false;
+    input.value = "";
+    report();
+    showNotice();
+    chat.replaceChildren();
+    sessions = await listSessions();
+    if (!sessions.some(item => item.id === id)) {
+        id = sessions[0]?.id;
+    }
+    if (!id) {
+        sessionPanel.open = true;
+        renderList();
+        chat.append(element("p", "subtext", "暂无会话，请新建会话。"));
         return;
     }
 
-    const state = {
-        sessions: loadSessions(),
-        activeSessionId: localStorage.getItem(activeSessionKey)
-    };
-    ensureActiveSession(state);
-
-    // 模型配置保存在本地，API Key 仅保存在当前标签页的 sessionStorage
-    endpointInput.value = localStorage.getItem(endpointKey) || "https://api.deepseek.com";
-    modelInput.value = localStorage.getItem(modelKey) || "deepseek-chat";
-    apiKeyInput.value = sessionStorage.getItem(apiKeyStorageKey) || "";
-
-    for (const input of [endpointInput, modelInput]) {
-        input.addEventListener("change", () => saveProvider(endpointInput, modelInput, apiKeyInput));
+    renderList(id);
+    releaseLock = await lockSession(id);
+    if (!releaseLock) {
+        sessionPanel.open = true;
+        showNotice("此会话已在其他标签页打开。关闭或切换该页面的会话后重试。",
+            action("重新打开", () => run(() => selectSession(id))));
+        return;
     }
-    apiKeyInput.addEventListener("change", () => saveProvider(endpointInput, modelInput, apiKeyInput));
 
-    newSessionButton.addEventListener("click", () => {
-        const session = createSession();
-        state.sessions.unshift(session);
-        state.sessions = pruneSessions(state.sessions);
-        state.activeSessionId = session.id;
-        saveState(state);
-        render();
-        messageInput.focus();
-    });
+    // 读取失败时重试一次，避免把短暂的存储故障判作记录损坏
+    const loaded = await loadSession(id).catch(() => loadSession(id));
+    session = loaded.session;
+    rounds = loaded.rounds;
+    sessionStorage.setItem(activeKey, id);
+    damaged = rounds.includes(null) || session.lastRound !== rounds.length;
+    if (session.pending && !damaged && navigator.locks) {
+        await recoverQuestion();
+        report("上次请求中断，未保存回答。模型可能已计费，请确认后再发送。", true);
+    }
+    input.value = session.draft?.text ?? "";
+    editing = !!session.draft?.editing && session.draft.revision === session.revision && !damaged;
+    sessionPanel.open = !compact.matches;
+    renderList(id);
+    renderChat();
+    sessionNotice();
+}
 
-    composer.addEventListener("submit", event => {
-        event.preventDefault();
-        void sendMessage({
-            state,
-            apiUrl,
-            requestVerificationToken,
-            endpointInput,
-            modelInput,
-            apiKeyInput,
-            messageInput,
-            chat,
-            statusElement,
-            submitButton,
-            render
+async function deleteSession() {
+    if (!confirm(`删除「${session.title || "新会话"}」及其全部记录和草稿？此操作无法撤销。`)) {
+        return;
+    }
+    await removeSession(session);
+    await selectSession(null);
+}
+
+async function deleteRound() {
+    if (!confirm("删除最后一个问题、回答和相关工具记录？此操作无法撤销。")) {
+        return;
+    }
+    await removeLastRound(session);
+    await selectSession(session.id);
+}
+
+// 逐次排队写入输入框原文，保留空白和换行，清空输入框时一并移除草稿
+function saveDraft() {
+    const draft = input.value ? { text: input.value, editing, revision: session.revision } : null;
+    draftWrite = updateInput(session, { draft }).catch(() => report("草稿保存失败，请检查浏览器存储空间。", true));
+}
+
+function setInput(text, edit = false) {
+    input.value = text;
+    editing = edit;
+    saveDraft();
+    sessionNotice();
+    updateControls();
+    input.focus();
+    input.setSelectionRange(text.length, text.length);
+}
+
+// 未完成的编辑只在原轮次仍然存在时恢复为编辑模式
+async function recoverQuestion() {
+    const pending = session.pending;
+    if (!session.draft?.text) {
+        session = await updateInput(session, { draft: pending, pending: null });
+    }
+}
+
+async function resolvePending(restore) {
+    if (!confirm(restore ? "用上次未完成的问题替换当前草稿？" : "丢弃上次未完成的问题？")) {
+        return;
+    }
+    const changes = restore ? { draft: session.pending, pending: null } : { pending: null };
+    await updateInput(session, changes);
+    await selectSession(session.id);
+}
+
+async function send() {
+    const provider = saveSettings();
+    if (!provider.endpoint || !provider.model || !provider.apiKey || !endpoint.validity.valid) {
+        settings.open = true;
+        report("请先填写接口地址、模型名称和 API Key。", true);
+        settings.inert = false;
+        [endpoint, model, key].find(field => !field.value.trim() || !field.validity.valid)?.focus();
+        return;
+    }
+    if (session.lastRound && (session.endpoint !== provider.endpoint || session.model !== provider.model)) {
+        showNotice("此会话绑定了其他接口或模型。请新建会话，或恢复原配置后继续。",
+            action("恢复原配置", () => {
+                endpoint.value = session.endpoint;
+                model.value = session.model;
+                saveSettings();
+                sessionNotice();
+            }));
+        return;
+    }
+
+    const history = getHistory(editing ? rounds.slice(0, -1) : rounds);
+    const pending = {
+        id: newId(), text: input.value, editing, revision: session.revision,
+        endpoint: provider.endpoint, model: provider.model
+    };
+    // 先保存待处理问题，成功后再清空输入框并发起请求
+    session = await updateInput(session, { pending, draft: null });
+    const round = { userText: pending.text, toolSteps: [] };
+    controller = new AbortController();
+    input.value = "";
+    editing = false;
+    if (compact.matches) {
+        settings.open = false;
+        sessionPanel.open = false;
+    }
+    showNotice();
+    updateControls();
+    if (!rounds.length || pending.editing) {
+        chat.lastElementChild?.remove();
+    }
+    let preview = renderRound(round);
+    chat.append(preview);
+    chat.scrollTop = chat.scrollHeight;
+    report("正在发送…");
+    input.focus();
+    if (compact.matches) {
+        composer.scrollIntoView({ block: "nearest" });
+    }
+
+    let answered = false;
+    try {
+        await requestRound(root, provider, history, round, controller.signal, text => {
+            if (text) {
+                report(text);
+            }
+            const follow = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 64;
+            const next = renderRound(round);
+            preview.replaceWith(next);
+            preview = next;
+            if (follow) {
+                chat.scrollTop = chat.scrollHeight;
+            }
         });
-    });
+        controller.signal.throwIfAborted();
+        answered = true;
+        controller = null;
+        updateControls();
+        await draftWrite;
+        const saved = await saveRound(session, round);
+        session = saved.session;
+        rounds[saved.record.number - 1] = saved.record;
+        sessions = [session, ...sessions.filter(item => item.id !== session.id)];
+        renderList(session.id);
+        renderChat();
+        sessionNotice();
+        report(pending.editing ? "已替换最后一轮。" : "回答已保存。");
+    } catch (error) {
+        const stopped = controller?.signal.aborted;
+        controller = null;
+        updateControls();
+        await draftWrite;
+        if (answered) {
+            preview.replaceWith(renderRound(round));
+            showNotice("回答未能保存，请在离开前复制内容。", action("重新加载", () => run(() => selectSession(session.id))));
+            report(getErrorMessage(error, "请检查浏览器存储权限和剩余空间。"), true);
+            return;
+        }
 
-    messageInput.addEventListener("keydown", event => {
-        if (event.key === "Enter" && !event.shiftKey) {
-            event.preventDefault();
+        // 请求中断后保留原轮次，输入框已有新草稿时让用户决定恢复哪条问题
+        if (!input.value) {
+            input.value = pending.text;
+            editing = pending.editing;
+            session = await updateInput(session, { pending: null, draft: pending });
+        }
+        renderChat();
+        sessionNotice();
+        report(stopped ? "已停止，本轮未保存。" : getErrorMessage(error, "本轮未保存，请检查网络连接和模型配置。"), true);
+    } finally {
+        controller = null;
+    }
+}
+
+for (const field of [endpoint, model, key]) {
+    field.addEventListener("input", saveSettings);
+}
+remove.addEventListener("click", () => run(deleteSession));
+create.addEventListener("click", () => run(() => newSession()));
+root.querySelector("[data-agent-cancel-edit]").addEventListener("click", () => setInput(""));
+input.addEventListener("input", () => {
+    saveDraft();
+    updateControls();
+});
+input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        if (!submit.disabled) {
             composer.requestSubmit();
         }
-    });
-
-    render();
-
-    function render() {
-        renderSessionList(sessionList, state, () => {
-            saveState(state);
-            render();
-        });
-        renderChat(chat, getActiveSession(state));
     }
-}
-
-// 当前轮次先临时显示，收到成功结果和模型消息后才写入会话历史
-async function sendMessage({
-    state,
-    apiUrl,
-    requestVerificationToken,
-    endpointInput,
-    modelInput,
-    apiKeyInput,
-    messageInput,
-    chat,
-    statusElement,
-    submitButton,
-    render
-}) {
-    const text = messageInput.value.trim();
-    const provider = {
-        endpoint: endpointInput.value.trim(),
-        model: modelInput.value.trim(),
-        apiKey: apiKeyInput.value.trim()
-    };
-
-    if (!text || !provider.endpoint || !provider.model || !provider.apiKey) {
-        statusElement.textContent = "请填写模型配置和消息。";
-        return;
-    }
-
-    saveProvider(endpointInput, modelInput, apiKeyInput);
-
-    const session = getActiveSession(state);
-    const userMessage = {
-        role: "user",
-        content: text
-    };
-    const pendingRound = {
-        userText: text,
-        assistantText: "",
-        modelMessages: [userMessage],
-        toolSteps: [],
-        createdAt: new Date().toISOString()
-    };
-
-    messageInput.value = "";
-    statusElement.textContent = "正在发送。";
-    submitButton.disabled = true;
-    renderPendingRound(chat, session, pendingRound);
-
-    try {
-        const requestMessages = flattenModelMessages(session).concat(userMessage);
-        const response = await fetch(apiUrl, {
-            method: "POST",
-            headers: {
-                Accept: "application/x-ndjson",
-                "Content-Type": "application/json",
-                RequestVerificationToken: requestVerificationToken ?? ""
-            },
-            credentials: "same-origin",
-            body: JSON.stringify({
-                provider,
-                messages: requestMessages
-            })
-        });
-
-        // 确认服务端已返回对话流，避免将代理返回的页面作为 NDJSON 解析
-        if (!response.ok || !response.body || !hasContentType(response, "application/x-ndjson")) {
-            throw new Error(await readProblemMessage(response, "Agent 请求失败。"));
-        }
-
-        const result = await readAgentStream(response, pendingRound, statusElement, () => {
-            renderPendingRound(chat, session, pendingRound);
-        });
-
-        if (result.errorMessage) {
-            throw new Error(result.errorMessage);
-        }
-        if (!Array.isArray(result.modelMessages)) {
-            throw new Error("Agent 响应缺少模型消息。");
-        }
-
-        pendingRound.modelMessages = [userMessage, ...result.modelMessages];
-        session.rounds.push(pendingRound);
-        session.rounds = session.rounds.slice(-maxRoundCount);
-        session.title = session.title || createSessionTitle(text);
-        session.updatedAt = new Date().toISOString();
-        state.sessions = pruneSessions(moveSessionToTop(state.sessions, session.id));
-        saveState(state);
-        render();
-        statusElement.textContent = "完成。";
-    } catch (error) {
-        statusElement.textContent = getErrorMessage(error, "未能完成对话，请检查网络连接或模型服务后重试。");
-        render();
-    } finally {
-        submitButton.disabled = false;
-        messageInput.focus();
-    }
-}
-
-// 逐行读取 NDJSON，按事件更新临时轮次及工具执行状态
-async function readAgentStream(response, pendingRound, statusElement, onUpdate) {
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let modelMessages = null;
-    let errorMessage = null;
-
-    while (true) {
-        const { done, value } = await reader.read();
-        if (done) {
-            break;
-        }
-
-        // 网络分块不一定在行尾结束，最后一段留给下一次读取继续拼接
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-
-        for (const line of lines) {
-            if (!line.trim()) {
-                continue;
+});
+composer.addEventListener("submit", event => {
+    event.preventDefault();
+    if (!submit.disabled) {
+        void run(send).then(() => {
+            if (!settings.contains(document.activeElement)) {
+                input.focus();
             }
-
-            const event = JSON.parse(line);
-            const payload = event.payload;
-            switch (event.type) {
-                case "status":
-                    statusElement.textContent = payload?.text ?? "";
-                    break;
-                case "tool_started":
-                    pendingRound.toolSteps.push({
-                        toolCallId: payload?.toolCallId,
-                        name: payload?.name ?? "unknown",
-                        summary: "正在查询",
-                        status: "running",
-                        elapsedMs: null
-                    });
-                    break;
-                case "tool_finished":
-                    updateToolStep(pendingRound.toolSteps, payload);
-                    break;
-                case "assistant_message":
-                    pendingRound.assistantText = payload?.text ?? "";
-                    break;
-                case "model_messages":
-                    modelMessages = payload?.messages;
-                    break;
-                case "error":
-                    errorMessage = payload?.message ?? "Agent 请求失败。";
-                    break;
-            }
-
-            onUpdate();
-        }
-    }
-
-    return {
-        modelMessages,
-        errorMessage
-    };
-}
-
-// 根据 toolCallId 更新原步骤；未找到开始记录时直接补充结束记录
-function updateToolStep(toolSteps, payload) {
-    const toolCallId = payload?.toolCallId;
-    const existingStep = toolSteps.find(step => step.toolCallId === toolCallId);
-    if (!existingStep) {
-        toolSteps.push({
-            toolCallId,
-            name: payload?.name ?? "unknown",
-            summary: payload?.summary ?? "",
-            status: payload?.status ?? "success",
-            elapsedMs: payload?.elapsedMs ?? null
         });
+    }
+});
+stop.addEventListener("click", () => {
+    controller?.abort();
+    stop.disabled = true;
+});
+
+// 离开页面时释放会话，浏览器从往返缓存恢复后重新获取锁及最新记录
+window.addEventListener("pagehide", () => {
+    controller?.abort();
+    releaseLock?.();
+});
+window.addEventListener("pageshow", event => {
+    if (event.persisted) {
+        location.reload();
+    }
+});
+window.addEventListener("focus", async () => {
+    if (busy || !storageReady) {
         return;
     }
-
-    existingStep.summary = payload?.summary ?? "";
-    existingStep.status = payload?.status ?? "success";
-    existingStep.elapsedMs = payload?.elapsedMs ?? null;
-}
-
-function renderSessionList(target, state, onChanged) {
-    target.replaceChildren();
-
-    for (const session of state.sessions) {
-        const selectButton = createElement("button", {
-            className: `agent-session__select ${session.id === state.activeSessionId ? "agent-session__select--active" : ""}`,
-            children: [
-                createElement("span", {
-                    className: "agent-session__title",
-                    text: session.title || "新会话"
-                }),
-                createElement("span", {
-                    className: "agent-session__meta",
-                    text: `${session.rounds.length} / ${maxRoundCount} 轮`
-                })
-            ]
-        });
-        selectButton.type = "button";
-        selectButton.addEventListener("click", () => {
-            state.activeSessionId = session.id;
-            onChanged();
-        });
-
-        const deleteButton = createElement("button", {
-            className: "agent-session__delete",
-            text: "删除"
-        });
-        deleteButton.type = "button";
-        deleteButton.addEventListener("click", () => {
-            deleteSession(state, session.id);
-            onChanged();
-        });
-
-        target.append(createElement("div", {
-            className: "agent-session",
-            children: [selectButton, deleteButton]
-        }));
-    }
-}
-
-function renderChat(target, session) {
-    target.replaceChildren();
-
-    if (!session || session.rounds.length === 0) {
-        target.append(createElement("div", {
-            className: "empty-state",
-            text: "暂无对话。"
-        }));
-        return;
-    }
-
-    for (const round of session.rounds) {
-        appendRound(target, round);
-    }
-    target.scrollTop = target.scrollHeight;
-}
-
-// 临时轮次接在已有历史之后显示，不提前修改已保存的轮次
-function renderPendingRound(target, session, pendingRound) {
-    target.replaceChildren();
-
-    if (session) {
-        for (const round of session.rounds) {
-            appendRound(target, round);
-        }
-    }
-
-    appendRound(target, pendingRound);
-    target.scrollTop = target.scrollHeight;
-}
-
-function appendRound(target, round) {
-    target.append(createMessage("user", "用户", round.userText));
-    const assistantChildren = [
-        createElement("div", {
-            className: "agent-message__meta",
-            text: "助手"
-        })
-    ];
-
-    if (Array.isArray(round.toolSteps) && round.toolSteps.length > 0) {
-        assistantChildren.push(createToolSummary(round.toolSteps));
-    }
-
-    assistantChildren.push(createElement("div", {
-        className: "agent-message__text",
-        text: round.assistantText || "正在分析..."
-    }));
-
-    target.append(createElement("article", {
-        className: "agent-message agent-message--assistant",
-        children: assistantChildren
-    }));
-}
-
-function createMessage(kind, label, text) {
-    return createElement("article", {
-        className: `agent-message agent-message--${kind}`,
-        children: [
-            createElement("div", {
-                className: "agent-message__meta",
-                text: label
-            }),
-            createElement("div", {
-                className: "agent-message__text",
-                text
-            })
-        ]
-    });
-}
-
-function createToolSummary(toolSteps) {
-    return createElement("div", {
-        className: "agent-tool-summary",
-        children: toolSteps.map(step => createElement("div", {
-            className: "agent-tool-summary__item",
-            text: `${getToolDisplayName(step.name)}：${step.summary || step.status}`
-        }))
-    });
-}
-
-function getToolDisplayName(name) {
-    return toolDisplayNames[name] ?? name;
-}
-
-// 本地历史可能来自旧版本或被修改，解析失败时回落为空会话列表
-function loadSessions() {
     try {
-        const sessions = JSON.parse(localStorage.getItem(sessionsKey) || "[]");
-        return Array.isArray(sessions) ? pruneSessions(sessions) : [];
+        const latest = await listSessions();
+        if (!busy) {
+            sessions = latest;
+            renderList(session?.id);
+            updateControls();
+        }
     } catch {
-        return [];
+        report("无法刷新会话列表，请重新加载页面。", true);
     }
-}
+});
 
-// 删除或恢复历史后重新确定当前会话，列表为空时创建一个新会话
-function ensureActiveSession(state) {
-    if (!state.sessions.some(session => session.id === state.activeSessionId)) {
-        state.activeSessionId = state.sessions[0]?.id ?? null;
+void run(async () => {
+    readSettings();
+    await openDatabase();
+    storageReady = true;
+    sessions = await listSessions();
+    if (sessions.length) {
+        await selectSession(sessionStorage.getItem(activeKey));
+    } else {
+        await newSession();
     }
-    if (!state.activeSessionId) {
-        const session = createSession();
-        state.sessions = [session];
-        state.activeSessionId = session.id;
-        saveState(state);
-    }
-}
-
-function deleteSession(state, sessionId) {
-    state.sessions = state.sessions.filter(session => session.id !== sessionId);
-    if (state.activeSessionId === sessionId) {
-        state.activeSessionId = state.sessions[0]?.id ?? null;
-    }
-    ensureActiveSession(state);
-}
-
-function getActiveSession(state) {
-    return state.sessions.find(session => session.id === state.activeSessionId) ?? state.sessions[0];
-}
-
-function createSession() {
-    const now = new Date().toISOString();
-    return {
-        id: crypto.randomUUID(),
-        title: "",
-        createdAt: now,
-        updatedAt: now,
-        rounds: []
-    };
-}
-
-// 按更新时间保留最近会话，并限制每个会话保存的轮数
-function pruneSessions(sessions) {
-    return sessions
-        .map(session => ({
-            ...session,
-            rounds: Array.isArray(session.rounds) ? session.rounds.slice(-maxRoundCount) : []
-        }))
-        .sort((left, right) => String(right.updatedAt).localeCompare(String(left.updatedAt)))
-        .slice(0, maxSessionCount);
-}
-
-function moveSessionToTop(sessions, sessionId) {
-    const index = sessions.findIndex(session => session.id === sessionId);
-    if (index <= 0) {
-        return sessions;
-    }
-
-    const nextSessions = sessions.slice();
-    const [session] = nextSessions.splice(index, 1);
-    nextSessions.unshift(session);
-    return nextSessions;
-}
-
-function saveState(state) {
-    localStorage.setItem(sessionsKey, JSON.stringify(pruneSessions(state.sessions)));
-    localStorage.setItem(activeSessionKey, state.activeSessionId ?? "");
-}
-
-function saveProvider(endpointInput, modelInput, apiKeyInput) {
-    localStorage.setItem(endpointKey, endpointInput.value.trim());
-    localStorage.setItem(modelKey, modelInput.value.trim());
-    sessionStorage.setItem(apiKeyStorageKey, apiKeyInput.value.trim());
-}
-
-// 请求模型时只拼接已保存的协议消息，工具展示摘要不参与请求
-function flattenModelMessages(session) {
-    return session.rounds.flatMap(round => Array.isArray(round.modelMessages) ? round.modelMessages : []);
-}
-
-function createSessionTitle(text) {
-    return text.length > 24 ? `${text.slice(0, 24)}...` : text;
-}
-
-function createElement(tagName, { className, text, children = [] } = {}) {
-    const element = document.createElement(tagName);
-
-    if (className) {
-        element.className = className;
-    }
-    if (text !== undefined) {
-        element.textContent = String(text);
-    }
-    for (const child of children) {
-        if (child) {
-            element.append(child);
-        }
-    }
-
-    return element;
-}
+});
