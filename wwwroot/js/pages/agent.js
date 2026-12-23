@@ -50,7 +50,7 @@ function storedConfig(storage, name) {
 function readSettings() {
     const config = storedConfig(localStorage, providerKey);
     endpoint.value = config?.endpoint ?? "https://api.deepseek.com";
-    model.value = config?.model ?? "deepseek-v4-pro";
+    model.value = config?.model ?? "deepseek-flash";
     keyEndpoint = endpoint.value.trim();
     const secret = storedConfig(sessionStorage, secretKey);
     if (secret?.userId === root.dataset.userId && secret.endpoint === keyEndpoint) {
