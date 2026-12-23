@@ -22,6 +22,7 @@ const model = root.querySelector("#agent-model");
 const key = root.querySelector("#agent-api-key");
 const notice = root.querySelector("[data-agent-notice]");
 const status = root.querySelector("[data-agent-status]");
+const canLockSession = window.isSecureContext && Boolean(navigator.locks);
 const activeKey = "deviceStatusBeacon.agent.activeSession.v2";
 const providerKey = "deviceStatusBeacon.agent.provider.v2";
 const secretKey = "deviceStatusBeacon.agent.apiKey.v2";
@@ -217,8 +218,6 @@ function sessionNotice() {
             action("丢弃上次问题", () => run(() => resolvePending(false))));
     } else if (session.lastRound >= maxRounds && !editing) {
         showNotice("本会话已满 20 轮。可编辑或删除最后一轮，也可以新建会话。");
-    } else if (!navigator.locks) {
-        showNotice("当前浏览器无法独占会话，请勿在多个标签页同时编辑。");
     } else {
         showNotice();
     }
@@ -257,12 +256,14 @@ async function selectSession(id) {
     }
 
     renderList(id);
-    releaseLock = await lockSession(id);
-    if (!releaseLock) {
-        sessionPanel.open = true;
-        showNotice("此会话已在其他标签页打开。关闭或切换该页面的会话后重试。",
-            action("重新打开", () => run(() => selectSession(id))));
-        return;
+    if (canLockSession) {
+        releaseLock = await lockSession(id);
+        if (!releaseLock) {
+            sessionPanel.open = true;
+            showNotice("此会话已在其他标签页打开。关闭或切换该页面的会话后重试。",
+                action("重新打开", () => run(() => selectSession(id))));
+            return;
+        }
     }
 
     // 读取失败时重试一次，避免把短暂的存储故障判作记录损坏
@@ -271,7 +272,9 @@ async function selectSession(id) {
     rounds = loaded.rounds;
     sessionStorage.setItem(activeKey, id);
     damaged = rounds.includes(null) || session.lastRound !== rounds.length;
-    if (session.pending && !damaged && navigator.locks) {
+    // 仅在独占会话后自动恢复未完成的问题
+    // 未持有锁时，其他标签页可能仍在等待回答
+    if (session.pending && !damaged && releaseLock) {
         await recoverQuestion();
         report("上次请求中断，未保存回答。模型可能已计费，请确认后再发送。", true);
     }
@@ -494,6 +497,11 @@ window.addEventListener("focus", async () => {
 });
 
 void run(async () => {
+    // 独立展示跨标签页风险提示，切换会话或恢复草稿时保留提示
+    if (!canLockSession) {
+        root.querySelector("[data-agent-insecure]").hidden = window.isSecureContext;
+        root.querySelector("[data-agent-lock-warning]").hidden = false;
+    }
     readSettings();
     await openDatabase();
     storageReady = true;

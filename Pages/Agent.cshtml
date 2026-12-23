@@ -31,6 +31,12 @@
 		</div>
 	</header>
 
+	<div class="notice notice--danger" data-agent-lock-warning role="alert" hidden>
+		<div><strong>跨标签页会话保护未生效</strong></div>
+		<div>建议只在一个标签页中使用智能分析，同时在多个标签页中打开同一会话可能导致会话损坏。</div>
+		<div data-agent-insecure hidden>当前页面处于非安全上下文，建议改用 HTTPS 访问以保护 API Key 和对话内容。</div>
+	</div>
+
 	<div class="agent-layout">
 		<aside class="agent-sidebar">
 			<details class="panel agent-provider" data-agent-provider open>

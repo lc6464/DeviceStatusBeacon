@@ -66,12 +66,8 @@ export async function listSessions() {
     return sessions.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
-// 使用浏览器独占锁保护整个查看期，缺少 Web Locks 时仍检查每次写入的版本
+// 打开会话时申请独占锁，切换会话或离开页面时调用返回的函数释放锁
 export async function lockSession(id) {
-    if (!navigator.locks) {
-        return () => { };
-    }
-
     return new Promise((resolve, reject) => {
         navigator.locks.request(`${databaseName}:${id}`, { ifAvailable: true }, lock => {
             if (!lock) {
