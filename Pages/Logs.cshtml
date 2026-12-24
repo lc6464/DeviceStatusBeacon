@@ -62,10 +62,10 @@
 
 <div class="page">
 	<header class="page-header">
-		<div>
-			<h1 class="page-header__title">日志查询</h1>
-			<p class="page-header__subtitle">按设备关键字和时间范围筛选上报记录，快速确认最近活动和来源信息。</p>
-		</div>
+		<hgroup>
+			<h1>日志查询</h1>
+			<p>按设备关键字和时间范围筛选上报记录，快速确认最近活动和来源信息。</p>
+		</hgroup>
 		@if (canManageLogs) {
 			<button id="simulate-log" type="button" class="button button--primary">模拟提交日志</button>
 		}
@@ -79,7 +79,7 @@
 		<form method="get" class="filter-toolbar">
 			<input type="hidden" name="pageNumber" value="1" />
 			<div class="field field--grow">
-				<div class="button-row">
+				<div class="field-labels">
 					<label for="log-device-filter" class="field__label">设备筛选</label>
 					<label class="field__label">
 						<input type="checkbox" name="exact" value="true" checked="@(Model.Exact)" />

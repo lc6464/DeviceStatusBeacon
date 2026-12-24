@@ -33,10 +33,10 @@
 	 data-agent-api-url="@Url.RouteUrl("AgentChat")"
 	 data-request-verification-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken">
 	<header class="page-header">
-		<div>
-			<h1 class="page-header__title">智能分析</h1>
-			<p class="page-header__subtitle">根据你可见的设备与日志回答问题。提问、历史消息和查询结果会发送给你指定的模型服务。</p>
-		</div>
+		<hgroup>
+			<h1>智能分析</h1>
+			<p>根据你可见的设备与日志回答问题。提问、历史消息和查询结果会发送给你指定的模型服务。</p>
+		</hgroup>
 	</header>
 
 	<div id="agent-lock-warning" class="notice notice--danger" role="alert" hidden>

@@ -2,7 +2,7 @@
     display: none;
 }
 
-.agent-page .page-header__subtitle {
+.agent-page .page-header p {
     margin: var(--space-sm) 0 0;
 }
 

@@ -16,18 +16,18 @@
 
 <div class="page">
 	<header class="page-header">
-		<div>
-			<h1 class="page-header__title">设备详情</h1>
-			<p class="page-header__subtitle">查看单个设备的状态摘要、地址和最近上报记录。</p>
-		</div>
-		<div class="button-row">
+		<hgroup>
+			<h1>设备详情</h1>
+			<p>查看单个设备的状态摘要、地址和最近上报记录。</p>
+		</hgroup>
+		<nav aria-label="设备详情">
 			<a asp-page="/Devices/Index" class="button button--secondary">返回设备查询</a>
 			@if (Model.Session.Role.CanManageDevices()) {
 				<a asp-page="/Devices/Settings"
 				   asp-route-deviceName="@device.DeviceName"
 				   class="button button--primary">管理设备</a>
 			}
-		</div>
+		</nav>
 	</header>
 
 	<section class="panel">

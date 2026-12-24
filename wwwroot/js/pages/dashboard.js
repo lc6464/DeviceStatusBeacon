@@ -2,24 +2,19 @@ import { createElement, createEntityIdentity, createNotice, createTime } from ".
 
 const activityTarget = document.getElementById("dashboard-activity");
 const totalLogCountTarget = document.getElementById("dashboard-total-log-count");
-const logShortcutTarget = document.getElementById("dashboard-log-shortcut");
+const pageHeader = document.querySelector(".page-header");
 const deviceNamePlaceholder = "DeviceNamePlaceholder";
 
-// 仪表板页面是单实例结构，直接按约定的元素 ID 读取即可
-if (activityTarget instanceof HTMLElement) {
-    const activityUrl = activityTarget.dataset.activityUrl;
-    const deviceDetailsUrlTemplate = activityTarget.dataset.deviceDetailsUrlTemplate;
-    const logsPageUrl = activityTarget.dataset.logsUrl;
-    const recentActiveWindowHours = Number(activityTarget.dataset.recentActiveWindowHours);
-    void loadDashboardActivity(activityUrl, activityTarget, totalLogCountTarget, {
-        deviceDetailsUrlTemplate,
-        logsPageUrl,
-        recentActiveWindowHours
-    });
-}
+// 使用页面提供的地址和统计窗口加载最近活动及日志入口
+const activityUrl = activityTarget.dataset.activityUrl;
+const deviceDetailsUrlTemplate = activityTarget.dataset.deviceDetailsUrlTemplate;
+const logsPageUrl = activityTarget.dataset.logsUrl;
+const recentActiveWindowHours = Number(activityTarget.dataset.recentActiveWindowHours);
 
-// 加载仪表板最近活动数据，并在成功后刷新对应内容区域
-async function loadDashboardActivity(activityUrl, target, totalLogCountTarget, options) {
+void loadDashboardActivity();
+
+/** 加载仪表板最近活动及日志统计 */
+async function loadDashboardActivity() {
     try {
         const response = await fetch(activityUrl, {
             headers: {
@@ -33,17 +28,16 @@ async function loadDashboardActivity(activityUrl, target, totalLogCountTarget, o
         }
 
         const data = await response.json();
-        renderDashboardActivity(target, data, totalLogCountTarget, options);
+        renderDashboardActivity(data);
     } catch {
-        // 按需摘要与最近活动共享同一请求，失败时统一回落到占位值
+        // 重置日志总数并在最近活动区域显示加载失败提示
         totalLogCountTarget.textContent = "-";
-        logShortcutTarget.replaceChildren();
-        target.replaceChildren(createNotice("danger", { text: "最近活动加载失败，请稍后刷新页面重试。" }));
+        activityTarget.replaceChildren(createNotice("danger", { text: "最近活动加载失败，请稍后刷新页面重试。" }));
     }
 }
 
-// 把最近活动响应数据渲染为设备活动列表
-function renderDashboardActivity(target, data, totalLogCountTarget, { deviceDetailsUrlTemplate, logsPageUrl, recentActiveWindowHours }) {
+/** 更新日志总数、最近活动列表及页头日志入口 */
+function renderDashboardActivity(data) {
     const recentDeviceActivities = data.recentDeviceActivities;
     totalLogCountTarget.textContent = data.accessibleLogCount;
 
@@ -52,25 +46,26 @@ function renderDashboardActivity(target, data, totalLogCountTarget, { deviceDeta
     const url = new URL(logsPageUrl, window.location.origin);
     url.searchParams.set("from", new Date(recentActiveCutoff).toISOString());
     url.searchParams.set("to", new Date(recentActiveCutoff + recentActiveWindowHours * 60 * 60 * 1000).toISOString());
-    logShortcutTarget.replaceChildren(createElement("a", {
+    const logShortcut = createElement("a", {
         className: "button button--secondary",
         text: `近 ${recentActiveWindowHours} 小时日志`,
         attributes: { href: url.href }
-    }));
+    });
 
     // 设备日志入口统一使用精确匹配，全局日志入口不附加设备筛选条件
     url.searchParams.set("exact", "true");
-    target.replaceChildren(renderRecentDeviceActivities(recentDeviceActivities, deviceDetailsUrlTemplate, url.href));
+    activityTarget.replaceChildren(renderRecentDeviceActivities(recentDeviceActivities, url.href));
     if (data.hasMoreDeviceActivities) {
-        target.append(createElement("p", {
+        activityTarget.append(createElement("p", {
             className: "dashboard-activity__note subtext",
             text: `此列表仅展示最近活动的 ${recentDeviceActivities.length} 台设备，可通过页面右上角按钮查询更多日志。`
         }));
     }
+    pageHeader.append(logShortcut);
 }
 
-// 渲染近期活跃设备列表
-function renderRecentDeviceActivities(devices, deviceDetailsUrlTemplate, recentLogsUrl) {
+/** 创建近期活跃设备列表或空状态提示 */
+function renderRecentDeviceActivities(devices, recentLogsUrl) {
     if (devices.length === 0) {
         return createElement("div", { className: "empty-state", text: "近期暂无设备活动。" });
     }

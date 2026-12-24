@@ -16,14 +16,14 @@
 
 <div class="page">
 	<header class="page-header">
-		<div>
-			<h1 class="page-header__title">用户查询</h1>
-			<p class="page-header__subtitle">筛选并查看系统中的交互式用户。</p>
-		</div>
-		<div class="button-row">
+		<hgroup>
+			<h1>用户查询</h1>
+			<p>筛选并查看系统中的交互式用户。</p>
+		</hgroup>
+		<nav aria-label="用户查询">
 			<a asp-page="/Admin/Users/Create" class="button button--primary">创建用户</a>
 			<a asp-page="/Admin/Index" class="button button--secondary">返回管理后台</a>
-		</div>
+		</nav>
 	</header>
 
 	@if (!string.IsNullOrWhiteSpace(Model.StatusMessage)) {

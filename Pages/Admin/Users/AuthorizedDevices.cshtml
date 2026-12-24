@@ -32,15 +32,13 @@
 	 data-request-verification-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken"
 	 data-limited="@isLimited.ToLowerString()">
 	<header class="page-header">
-		<div>
-			<h1 class="page-header__title">设备授权</h1>
-			<p class="page-header__subtitle">设置用户可以查询的设备及其在线日志。</p>
-		</div>
-		<div class="button-row">
-			<a asp-page="/Admin/Users/Settings"
-			   asp-route-userName="@user.UserName"
-			   class="button button--secondary">返回用户设置</a>
-		</div>
+		<hgroup>
+			<h1>设备授权</h1>
+			<p>设置用户可以查询的设备及其在线日志。</p>
+		</hgroup>
+		<a asp-page="/Admin/Users/Settings"
+		   asp-route-userName="@user.UserName"
+		   class="button button--secondary">返回用户设置</a>
 	</header>
 
 	<section class="panel">
