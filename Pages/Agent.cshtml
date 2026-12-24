@@ -1,5 +1,6 @@
 ﻿@page "/agent"
 @model DeviceStatusBeacon.Pages.AgentModel
+@using DeviceStatusBeacon.Services
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
 	ViewData["Title"] = "智能分析";
@@ -11,7 +12,10 @@
 
 @section HeadModulePreloads {
 	<link rel="modulepreload" href="~/js/components/problem-details.js" />
+	<link rel="modulepreload" href="~/js/components/agent-round.js" />
 	<link rel="modulepreload" href="~/js/components/agent-store.js" />
+	<link rel="modulepreload" href="~/js/components/agent-settings.js" />
+	<link rel="modulepreload" href="~/js/components/agent-render.js" />
 	<link rel="modulepreload" href="~/js/components/agent-chat.js" />
 }
 
@@ -20,7 +24,9 @@
 }
 
 <div class="page agent-page"
-	 data-agent-root
+	 data-max-rounds="@AgentChatService.MaxConversationRounds"
+	 data-max-history-messages="@AgentChatService.MaxHistoryMessages"
+	 data-max-history-characters="@AgentChatService.MaxHistoryCharacters"
 	 data-user-id="@User.GetAuthenticatedPrincipalInfo().PrincipalId"
 	 data-agent-api-url="@Url.RouteUrl("AgentChat")"
 	 data-request-verification-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken">
@@ -31,17 +37,17 @@
 		</div>
 	</header>
 
-	<div class="notice notice--danger" data-agent-lock-warning role="alert" hidden>
+	<div id="agent-lock-warning" class="notice notice--danger" role="alert" hidden>
 		<div><strong>跨标签页会话保护未生效</strong></div>
 		<div>建议只在一个标签页中使用智能分析，同时在多个标签页中打开同一会话可能导致会话损坏。</div>
-		<div data-agent-insecure hidden>当前页面处于非安全上下文，建议改用 HTTPS 访问以保护 API Key 和对话内容。</div>
+		<div id="agent-insecure" hidden>当前页面处于非安全上下文，建议改用 HTTPS 访问以保护 API Key 和对话内容。</div>
 	</div>
 
 	<div class="agent-layout">
-		<aside class="agent-sidebar">
-			<details class="panel agent-provider" data-agent-provider open>
+		<aside>
+			<details id="agent-provider" class="panel" open>
 				<summary>模型设置</summary>
-				<div class="agent-provider-form">
+				<div>
 					<div class="field">
 						<label for="agent-endpoint" class="field__label">接口地址</label>
 						<input id="agent-endpoint" type="url" class="field__input" placeholder="https://api.deepseek.com" autocomplete="off" required />
@@ -58,44 +64,44 @@
 				</div>
 			</details>
 
-			<details class="panel agent-sessions" open>
-				<summary>本地会话 <span data-agent-count></span></summary>
-				<div class="agent-session-actions">
-					<button type="button" class="button button--secondary" data-agent-new-session disabled>新建会话</button>
-					<button type="button" class="agent-action agent-delete" data-agent-delete disabled>删除当前会话</button>
+			<details class="panel" open>
+				<summary>本地会话 <span id="agent-count"></span></summary>
+				<div class="agent-controls">
+					<button type="button" id="agent-new-session" class="button button--secondary" disabled>新建会话</button>
+					<button type="button" id="agent-delete-session" class="agent-action agent-delete" disabled>删除当前会话</button>
 				</div>
-				<div class="agent-session-list" data-agent-session-list></div>
-				<p class="subtext" data-agent-limit hidden>会话已满，请先删除一个会话再新建或分叉。</p>
+				<div id="agent-session-list"></div>
+				<p id="agent-limit" class="subtext" hidden>会话已满，请先删除一个会话再新建或分叉。</p>
 				<p class="subtext">历史和草稿保存在此浏览器，退出账号后仍可查看。共用设备上请及时删除。</p>
 			</details>
 		</aside>
 
-		<section class="panel agent-chat-panel">
-			<header class="agent-heading">
+		<section class="panel" aria-labelledby="agent-title">
+			<header>
 				<div>
-					<h2 class="panel__title" data-agent-title>新会话</h2>
-					<div class="subtext" data-agent-model></div>
+					<h2 id="agent-title" class="panel__title">新会话</h2>
+					<div id="agent-model-label" class="subtext"></div>
 				</div>
-				<span class="agent-counter" data-agent-round-count></span>
+				<span id="agent-round-count"></span>
 			</header>
-			<div class="agent-chat" data-agent-chat aria-label="对话记录" tabindex="0"></div>
-			<form class="agent-composer" data-agent-composer>
-				<div class="agent-notice" data-agent-notice hidden></div>
-				<div class="agent-edit" data-agent-edit hidden>
+			<div id="agent-chat" aria-label="对话记录" tabindex="0"></div>
+			<form id="agent-composer">
+				<div class="agent-notice" hidden></div>
+				<div class="agent-edit" hidden>
 					<span>正在编辑最后一轮，回答完成后替换原记录</span>
-					<button type="button" class="agent-action" data-agent-cancel-edit>取消编辑</button>
+					<button type="button" id="agent-cancel-edit" class="agent-action">取消编辑</button>
 				</div>
 				<label for="agent-message" class="field__label">消息</label>
 				<textarea id="agent-message"
-						  class="field__input agent-composer__input"
+						  class="field__input"
 						  rows="3"
-						  maxlength="2000"
+						  maxlength="@AgentChatService.MaxQuestionCharacters"
 						  placeholder="输入问题，按 Enter 发送，Shift + Enter 换行"
 						  disabled></textarea>
-				<div class="agent-composer__actions">
-					<div class="subtext" data-agent-status role="status"></div>
-					<button type="button" class="button button--danger" data-agent-stop hidden>停止</button>
-					<button type="submit" class="button button--primary" data-agent-submit disabled>发送</button>
+				<div class="agent-controls">
+					<div class="subtext" role="status"></div>
+					<button type="button" id="agent-stop" class="button button--danger" hidden>停止</button>
+					<button type="submit" class="button button--primary" disabled>发送</button>
 				</div>
 			</form>
 		</section>

@@ -4,9 +4,17 @@ namespace DeviceStatusBeacon.Services;
 
 public sealed partial class AgentChatService {
 	/// <summary>
-	/// 单个会话的对话轮次上限
+	/// 单次提问的字符数上限
 	/// </summary>
-	private const int MaxConversationRounds = 20;
+	internal const int MaxQuestionCharacters = 2000;
+
+	/// <summary>
+	/// 页面保存的单个会话轮次上限
+	/// </summary>
+	/// <remarks>
+	/// 服务端据此计算历史消息数上限，接收请求时按消息条数和字符数校验历史。
+	/// </remarks>
+	internal const int MaxConversationRounds = 20;
 
 	/// <summary>
 	/// 历史消息数量上限
@@ -14,12 +22,12 @@ public sealed partial class AgentChatService {
 	/// <remarks>
 	/// 每轮包含用户问题和最终回答，每批工具调用另有一条助手消息及每次调用对应的工具结果
 	/// </remarks>
-	private const int MaxHistoryMessages = MaxConversationRounds * (2 + MaxToolBatches * (1 + MaxToolCallsPerBatch));
+	internal const int MaxHistoryMessages = MaxConversationRounds * (2 + MaxToolBatches * (1 + MaxToolCallsPerBatch));
 
 	/// <summary>
 	/// 历史消息的 JSON 字符数上限
 	/// </summary>
-	private const int MaxHistoryCharacters = 2_000_000;
+	internal const int MaxHistoryCharacters = 2_000_000;
 
 	/// <summary>
 	/// 历史对话的校验状态
@@ -56,8 +64,8 @@ public sealed partial class AgentChatService {
 	/// <param name="receivedAt">服务端接收问题的时间</param>
 	/// <returns>系统指令、历史消息及本轮用户问题</returns>
 	private static List<JsonElement> CreateMessages(AgentChatRequest request, DateTimeOffset receivedAt) {
-		if (string.IsNullOrWhiteSpace(request.Text) || request.Text.Length > 2000) {
-			throw new AgentChatException(StatusCodes.Status422UnprocessableEntity, "请输入不超过 2000 个字符的问题。");
+		if (string.IsNullOrWhiteSpace(request.Text) || request.Text.Length > MaxQuestionCharacters) {
+			throw new AgentChatException(StatusCodes.Status422UnprocessableEntity, $"请输入不超过 {MaxQuestionCharacters} 个字符的问题。");
 		}
 		if (request.History is null || request.History.Count > MaxHistoryMessages
 			|| request.History.Sum(message => message.GetRawText().Length) > MaxHistoryCharacters) {

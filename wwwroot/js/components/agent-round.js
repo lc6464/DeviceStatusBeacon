@@ -1,0 +1,111 @@
+/**
+ * @typedef {object} ToolExecution 单次工具调用的执行记录
+ * @property {string} toolCallId
+ * @property {string} name
+ * @property {boolean|null} success null 表示尚未收到结果
+ * @property {string} [summary]
+ * @property {number} [elapsedMs]
+ */
+
+/**
+ * @typedef {object} RoundPreview 正在接收的轮次
+ * @property {string} userText
+ * @property {ToolExecution[]} toolExecutions 本轮逐批次下的所有单次执行记录，按调用顺序排列
+ * @property {string} [receivedAt]
+ */
+
+/** @typedef {RoundPreview & {receivedAt: string, completedAt: string, modelMessages: object[]}} CompletedRound 完整轮次 */
+/** @typedef {CompletedRound & {sessionId: string, number: number}} StoredRound 已保存的轮次 */
+
+/** @typedef {{maxHistoryMessages: number, maxHistoryCharacters: number}} HistoryLimits 服务端接受的历史消息上限 */
+
+/**
+ * 保持历史前缀完整，超限时由用户选择新建会话或从较早的回答分叉
+ * @param {StoredRound[]} rounds 按轮次排列的完整记录，编辑重发时排除原末轮
+ * @param {HistoryLimits} limits 页面加载时取得的请求限制
+ * @returns {object[]} 保留原始顺序和模型扩展字段的消息
+ * @throws {Error} 完整历史超过消息条数或 JSON 字符数上限
+ */
+export function getHistory(rounds, limits) {
+    const history = [];
+    let characters = 0;
+    for (const round of rounds) {
+        const messages = round.modelMessages;
+        // 服务端只统计每条消息的 JSON 长度，排除外层数组的括号和逗号
+        characters += JSON.stringify(messages).length - messages.length - 1;
+        if (history.length + messages.length > limits.maxHistoryMessages || characters > limits.maxHistoryCharacters) {
+            throw new Error("历史过长，请新建会话或从较早的回答分叉。");
+        }
+        history.push(...messages);
+    }
+    return history;
+}
+
+/**
+ * 校验一轮问答的消息顺序、时间及工具调用配对
+ * 网络响应和本地记录共用此校验，尚未保存的回答不需要会话 ID 和轮次序号。
+ * @param {Partial<CompletedRound>|null|undefined} round 待检查的轮次
+ * @returns {boolean} 是否有完整的问答及与工具结果匹配的进度记录
+ */
+export function validRound(round) {
+    const messages = round?.modelMessages;
+    if (!Array.isArray(messages) || messages.length < 2 || messages[0]?.role !== "user"
+        || !hasText(messages[0].content) || !hasText(round.userText)
+        || !Number.isFinite(Date.parse(round.receivedAt)) || !Number.isFinite(Date.parse(round.completedAt))
+        || !Array.isArray(round.toolExecutions)) {
+        return false;
+    }
+
+    // 跨批次累计已核对的工具执行次数，每次调用对应一条执行记录
+    let toolExecutionCount = 0;
+    for (let i = 1; i < messages.length; i++) {
+        // 用户消息和一批完整工具结果后必然是助手消息，可能是下一批工具调用或最终回答
+        const message = messages[i];
+        if (message?.role !== "assistant") {
+            return false;
+        }
+
+        // 获取助手消息中的工具调用
+        const calls = message.tool_calls ?? [];
+        if (!Array.isArray(calls)) {
+            return false;
+        }
+
+        // 将未请求工具的助手消息视为最终回答，后面不能再有消息或未匹配的工具调用记录
+        if (calls.length === 0) {
+            return i === messages.length - 1 && hasText(message.content) && toolExecutionCount === round.toolExecutions.length;
+        }
+
+        // 为当前批次记录尚未收到结果的工具调用 ID
+        const pendingToolCallIds = new Set();
+
+        // 逐次核对执行记录，允许不同批次复用调用 ID
+        for (const call of calls) {
+            const execution = round.toolExecutions[toolExecutionCount++];
+            if (!hasText(call?.id) || pendingToolCallIds.has(call.id) || call.type !== "function"
+                || !hasText(call.function?.name) || typeof call.function.arguments !== "string"
+                || execution?.toolCallId !== call.id || typeof execution.success !== "boolean") {
+                return false;
+            }
+            pendingToolCallIds.add(call.id);
+        }
+
+        // 工具结果可以乱序返回，但下一条助手消息前必须全部配对
+        while (pendingToolCallIds.size > 0) {
+            const tool = messages[++i];
+            if (tool?.role !== "tool" || !hasText(tool.content) || !pendingToolCallIds.delete(tool.tool_call_id)) {
+                return false;
+            }
+        }
+    }
+    return false;
+}
+
+/**
+ * 判断消息字段是否为非空白字符串
+ * @param {unknown} value 待检查的字段值
+ * @returns {value is string} 是否包含非空白文本
+ */
+function hasText(value) {
+    return typeof value === "string" && value.trim().length > 0;
+}

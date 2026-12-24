@@ -1,0 +1,106 @@
+/** @typedef {{endpoint: string, model: string, apiKey: string}} Provider 单次请求使用的模型配置 */
+
+const providerKey = "deviceStatusBeacon.agent.provider";
+const secretKey = "deviceStatusBeacon.agent.apiKey";
+
+/**
+ * 读取浏览器中的 JSON 配置，无法解析时允许重新填写
+ * @param {Storage} storage 浏览器存储区域
+ * @param {string} name 配置键名
+ */
+function storedConfig(storage, name) {
+    try {
+        const value = storage.getItem(name);
+        return value == null ? null : JSON.parse(value);
+    } catch {
+        return null;
+    }
+}
+
+// 管理模型设置表单及当前密钥绑定的账号和接口地址
+export class AgentSettings {
+    #userId;
+    #keyEndpoint = "";
+    #endpoint = /** @type {HTMLInputElement} */ (document.getElementById("agent-endpoint"));
+    #model = /** @type {HTMLInputElement} */ (document.getElementById("agent-model"));
+    #key = /** @type {HTMLInputElement} */ (document.getElementById("agent-api-key"));
+
+    /**
+     * 绑定当前登录用户的模型设置
+     * @param {string} userId 当前用户 ID
+     */
+    constructor(userId) {
+        this.#userId = userId;
+    }
+
+    /** 恢复模型配置，仅加载当前标签页中账号与接口均匹配的密钥 */
+    load() {
+        const config = storedConfig(localStorage, providerKey);
+        this.#endpoint.value = config?.endpoint ?? "https://api.deepseek.com";
+        this.#model.value = config?.model ?? "deepseek-flash";
+        this.#keyEndpoint = this.#endpoint.value.trim();
+        const secret = storedConfig(sessionStorage, secretKey);
+        if (secret != null && secret.userId === this.#userId && secret.endpoint === this.#keyEndpoint) {
+            this.#key.value = secret.apiKey;
+        } else {
+            sessionStorage.removeItem(secretKey);
+        }
+    }
+
+    /** 当前表单是否已填入密钥 */
+    get hasKey() {
+        return this.#key.value !== "";
+    }
+
+    /**
+     * 恢复会话绑定的模型，地址变动时仍通过保存流程清除密钥
+     * @param {import("./agent-store.js").Session} session 已有对话的会话摘要
+     */
+    restore(session) {
+        this.#endpoint.value = session.endpoint;
+        this.#model.value = session.model;
+        this.save();
+    }
+
+    /** @returns {Provider} 去除首尾空白后的请求配置 */
+    save() {
+        const endpoint = this.#endpoint.value.trim();
+        if (endpoint !== this.#keyEndpoint) {
+            this.#keyEndpoint = endpoint;
+            this.#key.value = "";
+        }
+
+        // 分开保存公共配置和临时密钥，避免密钥进入持久存储
+        const model = this.#model.value.trim();
+        const apiKey = this.#key.value.trim();
+        localStorage.setItem(providerKey, JSON.stringify({ endpoint, model }));
+        if (apiKey !== "") {
+            sessionStorage.setItem(secretKey, JSON.stringify({ userId: this.#userId, endpoint, apiKey }));
+        } else {
+            sessionStorage.removeItem(secretKey);
+        }
+        return { endpoint, model, apiKey };
+    }
+
+    /**
+     * 按表单顺序定位未填写或格式错误的字段
+     * @returns {HTMLInputElement|undefined} 首个无效字段，全部有效时返回 undefined
+     */
+    firstInvalidField() {
+        return [this.#endpoint, this.#model, this.#key].find(field => field.value.trim() === "" || !field.validity.valid);
+    }
+
+    /**
+     * 已有对话使用原模型，空会话跟随表单设置
+     * @param {import("./agent-store.js").Session|null} session 当前会话摘要
+     * @returns {string} 模型名称及可用的接口主机名
+     */
+    modelLabel(session) {
+        const bound = session != null && session.lastRound > 0;
+        const name = bound ? session.model : this.#model.value.trim();
+        const address = bound ? session.endpoint : this.#endpoint.value.trim();
+        const host = URL.canParse(address) ? new URL(address).host : "";
+        const label = name == null || name === "" ? "请设置模型" : name;
+        return host === "" ? label : `${label} · ${host}`;
+    }
+}

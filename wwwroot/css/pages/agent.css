@@ -13,13 +13,13 @@
     align-items: start;
 }
 
-.agent-sidebar,
-.agent-provider-form,
-.agent-session-list,
-.agent-chat,
+.agent-layout>aside,
+#agent-provider>div,
+#agent-session-list,
+#agent-chat,
 .agent-message,
 .agent-round,
-.agent-composer,
+#agent-composer,
 .agent-empty {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -27,31 +27,30 @@
 }
 
 .agent-page .subtext,
-.agent-page .agent-counter,
+#agent-round-count,
 .agent-session__meta,
 .agent-action,
-.agent-message__meta {
+.agent-message>header {
     font-size: 0.875rem;
     color: var(--color-fg-muted);
 }
 
-.agent-sessions .subtext {
+.agent-layout aside p.subtext {
     margin: var(--space-lg) 0 0;
 }
 
-.agent-sidebar summary,
+.agent-layout>aside summary,
 .agent-tools summary {
     cursor: pointer;
     font-weight: 600;
 }
 
-.agent-provider-form {
+#agent-provider>div {
     margin-top: var(--space-lg);
 }
 
-.agent-session-actions,
-.agent-heading,
-.agent-composer__actions,
+.agent-controls,
+.agent-layout section>header,
 .agent-edit,
 .agent-session {
     display: flex;
@@ -60,11 +59,11 @@
     gap: var(--space-md);
 }
 
-.agent-session-actions {
+.agent-layout aside .agent-controls {
     margin: var(--space-lg) 0;
 }
 
-.agent-session-list {
+#agent-session-list {
     position: relative;
     max-height: 26vh;
     overflow-y: auto;
@@ -101,20 +100,20 @@
 }
 
 .agent-session__title,
-.agent-heading .panel__title {
+#agent-title {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.agent-heading>div {
+.agent-layout section>header>div {
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
 .agent-session__meta,
-.agent-counter,
-.agent-composer .button {
+#agent-round-count,
+#agent-composer .button {
     flex-shrink: 0;
 }
 
@@ -130,7 +129,7 @@
 
 .agent-action.agent-delete,
 .agent-page .agent-error,
-.agent-step[data-result="失败"] {
+.agent-tool-execution--failed {
     color: var(--color-danger-fg);
 }
 
@@ -147,19 +146,19 @@
     text-decoration: none;
 }
 
-.agent-chat-panel {
+.agent-layout>section {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     height: clamp(36rem, calc(100dvh - 12rem), 62rem);
 }
 
-.agent-heading {
+.agent-layout section>header {
     border-bottom: var(--border-width) solid var(--color-border-muted);
     padding-bottom: var(--space-lg);
 }
 
-.agent-chat {
+#agent-chat {
     position: relative;
     align-content: start;
     overflow: auto;
@@ -169,7 +168,7 @@
     overflow-wrap: anywhere;
 }
 
-.agent-chat:has(.agent-empty) {
+#agent-chat:has(.agent-empty) {
     align-content: center;
 }
 
@@ -209,8 +208,8 @@
     border-radius: var(--radius-medium);
 }
 
-.agent-message__meta,
-.agent-actions,
+.agent-message>header,
+.agent-message>footer,
 .agent-notice {
     display: flex;
     flex-wrap: wrap;
@@ -218,7 +217,7 @@
     gap: var(--space-lg);
 }
 
-.agent-message__meta {
+.agent-message>header {
     color: var(--color-fg-default);
     font-weight: 650;
 }
@@ -245,20 +244,20 @@
     color: var(--color-fg-muted);
 }
 
-.agent-step {
+.agent-tool-execution {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--space-md);
     margin-top: var(--space-md);
 }
 
-.agent-composer {
+#agent-composer {
     gap: var(--space-sm);
     padding-top: var(--space-lg);
     border-top: var(--border-width) solid var(--color-border-muted);
 }
 
-.agent-composer .agent-composer__input {
+#agent-composer>textarea {
     height: auto;
     min-height: 4rem;
     max-height: 22dvh;
@@ -267,7 +266,7 @@
     line-height: 1.5;
 }
 
-.agent-composer__actions,
+#agent-composer .agent-controls,
 .agent-edit {
     font-size: 0.9rem;
     overflow-wrap: anywhere;
@@ -278,20 +277,20 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .agent-session-list {
+    #agent-session-list {
         max-height: 9rem;
     }
 
-    .agent-sidebar {
+    .agent-layout>aside {
         gap: var(--space-md);
     }
 
-    .agent-chat-panel {
+    .agent-layout>section {
         height: max(34rem, 84dvh);
     }
 
-    .agent-chat-panel,
-    .agent-sidebar .panel {
+    .agent-layout>section,
+    .agent-layout>aside .panel {
         padding: var(--space-lg);
     }
 
@@ -299,7 +298,7 @@
         max-width: 100%;
     }
 
-    .agent-step {
+    .agent-tool-execution {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--space-xs);
     }
