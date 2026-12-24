@@ -104,7 +104,7 @@ app.UseStaticFiles(new StaticFileOptions {
 
 // 禁止缓存 Razor 页面和所有 API 响应，包含认证、授权及限流失败时的响应
 app.Use((context, next) => {
-	context.Response.Headers.CacheControl = "no-store";
+	context.Response.Headers.CacheControl = "no-cache, no-store";
 	return next(context);
 });
 
