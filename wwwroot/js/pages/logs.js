@@ -1,22 +1,17 @@
+import { formatLocalDateTimeInput } from "../components/date-time.js";
 import { getErrorMessage, hasContentType, readProblemMessage } from "../components/problem-details.js";
 import { showConfirmDialog } from "../components/confirm-dialog.js";
-import { createElement, openModalDialog } from "../components/modal-dialog.js";
+import {
+    createButton, createElement, createEntityIdentity, createLabel, createNotice, createTime
+} from "../components/dom.js";
+import { openModalDialog } from "../components/modal-dialog.js";
 
 const logIdPlaceholder = "-1";
 const deviceNamePlaceholder = "DeviceNamePlaceholder";
 const userNamePlaceholder = "UserNamePlaceholder";
 const identityNamePattern = /^[A-Za-z\d][A-Za-z\d_\-]{2,62}[A-Za-z\d]$/;
 const identityNameTitle = "设备名称长度为 4 到 64 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字。";
-// 日志详情和消息修改后的重新渲染共用同一个时间格式化器
-const dateTimeFormatter = new Intl.DateTimeFormat("zh-CN", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false
-});
+
 const root = document.querySelector("[data-log-details-root]");
 
 if (root instanceof HTMLElement) {
@@ -45,28 +40,28 @@ if (root instanceof HTMLElement) {
 
     for (const input of root.querySelectorAll("[data-log-time-filter]")) {
         // 可见控件显示本地时间，对应隐藏字段保存实际提交的 UTC 参数
+        if (!(input instanceof HTMLInputElement)) {
+            continue;
+        }
         const parameter = document.getElementById(input.dataset.logTimeFilter);
-        if (!(input instanceof HTMLInputElement) || !(parameter instanceof HTMLInputElement)) {
+        if (!(parameter instanceof HTMLInputElement)) {
             continue;
         }
 
-        if (parameter.value) {
-            const date = new Date(parameter.value);
-            const localTime = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-            input.value = localTime.toISOString().slice(0, 16);
+        if (parameter.value !== "") {
+            input.value = formatLocalDateTimeInput(new Date(parameter.value));
         }
 
         input.addEventListener("input", () => {
             input.setCustomValidity("");
-            if (!input.value) {
+            if (input.value === "") {
                 parameter.value = "";
                 return;
             }
 
             const date = new Date(input.value);
-            const localTime = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
             // 转回本地文本后比较，拒绝夏令时切换期间被 Date 自动调整的无效时间
-            if (Number.isNaN(date.getTime()) || localTime.toISOString().slice(0, 16) !== input.value) {
+            if (Number.isNaN(date.getTime()) || formatLocalDateTimeInput(date) !== input.value) {
                 input.setCustomValidity("所选时间在当前时区无效。");
                 return;
             }
@@ -82,6 +77,9 @@ if (root instanceof HTMLElement) {
 
     // 使用按钮上的字符串 ID 生成接口地址并显示日志编号，避免解析 JSON 数字时丢失精度
     for (const button of root.querySelectorAll("[data-log-id]")) {
+        if (!(button instanceof HTMLButtonElement)) {
+            continue;
+        }
         button.addEventListener("click", () => {
             void openLogDetails({
                 logId: button.dataset.logId,
@@ -102,9 +100,9 @@ if (root instanceof HTMLElement) {
 // 创建模拟提交表单，校验通过后由内部 API 记录日志
 function openSimulatedLogDialog(createLogUrlTemplate, requestVerificationToken) {
     const deviceNameInput = createElement("input", {
+        id: "simulated-log-device-name",
         className: "field__input",
         attributes: {
-            id: "simulated-log-device-name",
             minlength: 4,
             maxlength: 64,
             pattern: identityNamePattern.source,
@@ -114,29 +112,36 @@ function openSimulatedLogDialog(createLogUrlTemplate, requestVerificationToken) 
     });
 
     const addressesInput = createElement("textarea", {
-        className: "field__input simulated-log-editor__input",
+        id: "simulated-log-addresses",
+        className: "field__input",
         attributes: {
-            id: "simulated-log-addresses",
             rows: 4,
             placeholder: "最多 16 个，逗号或换行分隔\n192.168.1.10, 10.0.0.5"
         }
     });
 
     const messageInput = createElement("textarea", {
-        className: "field__input simulated-log-editor__input",
+        id: "simulated-log-message",
+        className: "field__input",
         attributes: {
-            id: "simulated-log-message",
             rows: 4,
             maxlength: 256,
             placeholder: "可选"
         }
     });
 
-    const errorElement = createElement("div", {
-        className: "simulated-log-editor__error"
+    const errorElement = createElement("div", { attributes: { role: "alert" } });
+    const cancelButton = createButton({ text: "取消", className: "button button--secondary" }, () => modal.close());
+    const submitButton = createButton({ text: "提交", className: "button button--primary" }, () => {
+        void submitSimulatedLog(createLogUrlTemplate, requestVerificationToken, {
+            deviceNameInput,
+            addressesInput,
+            messageInput,
+            errorElement,
+            cancelButton,
+            submitButton
+        });
     });
-    const cancelButton = createButton("取消", "button button--secondary");
-    const submitButton = createButton("提交", "button button--primary");
 
     const modal = openModalDialog({
         title: "模拟提交日志",
@@ -149,24 +154,8 @@ function openSimulatedLogDialog(createLogUrlTemplate, requestVerificationToken) 
                 errorElement
             ]
         }),
-        footer: createElement("div", {
-            className: "modal-dialog__button-row",
-            children: [cancelButton, submitButton]
-        }),
-        className: "simulated-log-editor-dialog",
+        footerButtons: [cancelButton, submitButton],
         initialFocus: deviceNameInput
-    });
-
-    cancelButton.addEventListener("click", () => modal.close());
-    submitButton.addEventListener("click", () => {
-        void submitSimulatedLog(createLogUrlTemplate, requestVerificationToken, {
-            deviceNameInput,
-            addressesInput,
-            messageInput,
-            errorElement,
-            cancelButton,
-            submitButton
-        });
     });
 }
 
@@ -247,17 +236,9 @@ async function submitSimulatedLog(createLogUrlTemplate, requestVerificationToken
 }
 
 function createField(label, input) {
-    const labelElement = createElement("label", {
-        className: "field__label",
-        text: label,
-        attributes: {
-            for: input.id
-        }
-    });
-
     return createElement("div", {
         className: "field",
-        children: [labelElement, input]
+        children: [createLabel(input, { text: label }), input]
     });
 }
 
@@ -320,22 +301,16 @@ async function fetchOnlineLog(detailsUrl) {
 }
 
 function openLoadingLogDetailsDialog(logId) {
-    const closeButton = createButton("关闭", "button button--secondary");
-    let modal;
-
-    closeButton.addEventListener("click", () => modal.close());
-
-    modal = openModalDialog({
+    const closeButton = createButton({ text: "关闭", className: "button button--secondary" }, () => modal.close());
+    const modal = openModalDialog({
         title: `日志 ${logId}`,
         content: createElement("div", {
             className: "empty-state empty-state--left",
-            text: "正在加载日志详情..."
+            text: "正在加载日志详情",
+            attributes: { role: "status" }
         }),
-        footer: createElement("div", {
-            className: "modal-dialog__button-row",
-            children: [closeButton]
-        }),
-        className: "modal-dialog--wide log-details-dialog"
+        footerButtons: [closeButton],
+        className: "modal-dialog--wide"
     });
 
     return modal;
@@ -345,14 +320,10 @@ function openLoadingLogDetailsDialog(logId) {
 function updateLogDetailsDialog(modal, onlineLog, options) {
     const { canManageLogs, sourceButton } = options;
 
-    const closeButton = createButton("关闭", "button button--secondary");
-    const footerChildren = [closeButton];
+    modal.setContent(createLogDetailsContent(onlineLog, options));
 
     if (canManageLogs) {
-        const editButton = createButton("修改消息", "button button--secondary");
-        const deleteButton = createButton("删除日志", "button button--danger");
-
-        editButton.addEventListener("click", () => {
+        const editButton = createButton({ text: "修改消息", className: "button button--secondary" }, () => {
             openEditMessageDialog(options, onlineLog, updatedMessage => {
                 onlineLog.message = updatedMessage;
                 modal.setContent(createLogDetailsContent(onlineLog, options));
@@ -360,27 +331,17 @@ function updateLogDetailsDialog(modal, onlineLog, options) {
             });
         });
 
-        deleteButton.addEventListener("click", () => {
+        const deleteButton = createButton({ text: "删除日志", className: "button button--danger" }, () => {
             void confirmAndDeleteLog(options, modal);
         });
 
-        footerChildren.unshift(deleteButton, editButton);
+        // 将管理操作插入关闭按钮之前，保留加载期间获得焦点的关闭按钮
+        modal.prependFooterButtons(deleteButton, editButton);
     }
-
-    closeButton.addEventListener("click", () => modal.close());
-
-    modal.setContent(createLogDetailsContent(onlineLog, options));
-    modal.footerElement.replaceChildren(createElement("div", {
-        className: "modal-dialog__button-row",
-        children: footerChildren
-    }));
 }
 
 function showLogDetailsError(modal, message) {
-    modal.setContent(createElement("div", {
-        className: "notice notice--danger",
-        text: message
-    }));
+    modal.setContent(createNotice("danger", { text: message }));
 }
 
 // 详情字段按后端契约读取
@@ -397,23 +358,15 @@ function createLogDetailsContent(onlineLog, { logId, canViewUsers, deviceDetails
         children: [
             createDetailsGrid([
                 ["日志 ID", logId, "code-text"],
-                ["设备名称", createEntityIdentity({
-                    displayName: onlineLog.deviceDisplayName,
-                    name: onlineLog.deviceName,
-                    href: deviceUrl
-                })],
-                ["日志时间", dateTimeFormatter.format(new Date(onlineLog.logTime))],
+                ["设备名称", createEntityIdentity(onlineLog.deviceName, onlineLog.deviceDisplayName, deviceUrl)],
+                ["日志时间", createTime(onlineLog.logTime)],
                 ["来源地址", onlineLog.reporterRemoteAddress ?? "未知", "code-text"],
                 ["提交者", createSubmittedByElement(onlineLog, userUrl)],
                 ["提交消息", onlineLog.message ?? "暂无消息"]
             ]),
             createElement("section", {
-                className: "log-details__section",
                 children: [
-                    createElement("h3", {
-                        className: "log-details__section-title",
-                        text: "完整 IP 地址列表"
-                    }),
+                    createElement("h3", { text: "完整 IP 地址列表" }),
                     createAddressList(onlineLog.reportedAddresses)
                 ]
             })
@@ -421,49 +374,25 @@ function createLogDetailsContent(onlineLog, { logId, canViewUsers, deviceDetails
     });
 }
 
-// 普通值写入文本，设备身份和提交者等复杂内容由调用方提供 DOM 节点
+// 普通值写入文本，时间和身份标识直接使用调用方提供的节点
 function createDetailsGrid(rows) {
-    const list = createElement("dl", {
-        className: "log-details__grid"
-    });
+    const list = createElement("dl");
 
     for (const [label, value, valueClassName] of rows) {
-        const row = createElement("div", {
-            className: "log-details__row",
+        const content = value instanceof Node ? { children: [value] } : { text: value };
+        list.append(createElement("div", {
             children: [
-                createElement("dt", {
-                    text: label
-                })
+                createElement("dt", { text: label }),
+                createElement("dd", { className: valueClassName, ...content })
             ]
-        });
-
-        const valueElement = createElement("dd", {
-            className: valueClassName
-        });
-
-        if (value instanceof Node) {
-            valueElement.append(value);
-        } else {
-            valueElement.textContent = value;
-        }
-
-        row.append(valueElement);
-        list.append(row);
+        }));
     }
 
     return list;
 }
 
 function createAddressList(addresses) {
-    if (addresses.length === 0) {
-        return createElement("div", {
-            className: "empty-state empty-state--left",
-            text: "暂无地址。"
-        });
-    }
-
     return createElement("ul", {
-        className: "log-details__address-list",
         children: addresses.map(address => createElement("li", {
             className: "code-text",
             text: address
@@ -478,98 +407,30 @@ function createSubmittedByElement(onlineLog, userUrl) {
 
     if (userName == null) {
         return createElement("span", {
-            className: "log-details__muted",
+            className: "subtext",
             text: "提交者为设备自身或提交用户已不存在"
         });
     }
 
-    return createEntityIdentity({
-        displayName,
-        name: userName,
-        href: userUrl
-    });
-}
-
-function createEntityIdentity({ displayName, name, href }) {
-    const children = [];
-
-    if (displayName != null) {
-        children.push(createElement("span", {
-            className: "entity-identity__display",
-            text: displayName
-        }));
-    }
-
-    if (href != null) {
-        children.push(createElement("a", {
-            className: "entity-identity__name entity-identity__link",
-            text: name,
-            attributes: {
-                href
-            }
-        }));
-    } else {
-        children.push(createElement("span", {
-            className: "entity-identity__name",
-            text: name
-        }));
-    }
-
-    return createElement("div", {
-        className: "entity-identity",
-        children
-    });
+    return createEntityIdentity(userName, displayName, userUrl);
 }
 
 function openEditMessageDialog(options, onlineLog, onUpdated) {
     const originalMessage = onlineLog.message ?? "";
     const textarea = createElement("textarea", {
-        className: "field__input log-message-editor__input",
+        id: "log-message-editor-input",
+        className: "field__input",
         attributes: {
             rows: 5,
             maxlength: 256,
-            placeholder: originalMessage || "留空将删除消息"
+            placeholder: originalMessage === "" ? "留空将删除消息" : originalMessage
         }
     });
     textarea.value = originalMessage;
 
-    const errorElement = createElement("div", {
-        className: "log-message-editor__error"
-    });
-    const cancelButton = createButton("取消", "button button--secondary");
-    const saveButton = createButton("保存", "button button--primary");
-
-    const modal = openModalDialog({
-        title: `修改日志 ${options.logId} 的消息`,
-        content: createElement("div", {
-            className: "log-message-editor",
-            children: [
-                createElement("label", {
-                    className: "field__label",
-                    text: "提交消息",
-                    attributes: {
-                        for: "log-message-editor-input"
-                    }
-                }),
-                textarea,
-                createElement("p", {
-                    className: "log-message-editor__hint",
-                    text: "留空保存时将删除该日志的消息。"
-                }),
-                errorElement
-            ]
-        }),
-        footer: createElement("div", {
-            className: "modal-dialog__button-row",
-            children: [cancelButton, saveButton]
-        }),
-        className: "log-message-editor-dialog",
-        initialFocus: textarea
-    });
-
-    textarea.id = "log-message-editor-input";
-    cancelButton.addEventListener("click", () => modal.close());
-    saveButton.addEventListener("click", () => {
+    const errorElement = createElement("div", { attributes: { role: "alert" } });
+    const cancelButton = createButton({ text: "取消", className: "button button--secondary" }, () => modal.close());
+    const saveButton = createButton({ text: "保存", className: "button button--primary" }, () => {
         void saveMessage(options, textarea.value, {
             saveButton,
             cancelButton,
@@ -577,6 +438,21 @@ function openEditMessageDialog(options, onlineLog, onUpdated) {
             modal,
             onUpdated
         });
+    });
+
+    const modal = openModalDialog({
+        title: `修改日志 ${options.logId} 的消息`,
+        content: createElement("div", {
+            className: "log-message-editor",
+            children: [
+                createLabel(textarea, { text: "提交消息" }),
+                textarea,
+                createElement("p", { text: "留空保存时将删除该日志的消息。" }),
+                errorElement
+            ]
+        }),
+        footerButtons: [cancelButton, saveButton],
+        initialFocus: textarea
     });
 }
 
@@ -660,15 +536,6 @@ function updateLogListMessage(sourceButton, message) {
     if (target) {
         target.textContent = message ?? "暂无消息";
     }
-}
-
-function createButton(text, className) {
-    const button = createElement("button", {
-        className,
-        text
-    });
-    button.type = "button";
-    return button;
 }
 
 function setButtonsDisabled(buttons, disabled) {

@@ -16,6 +16,10 @@
 	<link rel="stylesheet" href="~/css/pages/devices.css" asp-append-version="true" />
 }
 
+@section HeadModulePreloads {
+	<link rel="modulepreload" href="~/js/components/date-time.js" />
+}
+
 <div class="page">
 	<header class="page-header">
 		<div>
@@ -44,9 +48,8 @@
 				<input id="device-filter"
 					   name="q"
 					   value="@Model.SearchTerm"
-					   class="field__input"
-					   placeholder="设备名称或显示名称"
-					   data-select-on-focus />
+					   class="field__input select-on-first-focus"
+					   placeholder="设备名称或显示名称" />
 			</div>
 
 			<div class="field">
@@ -148,8 +151,7 @@
 								</td>
 								<td>
 									@if (device.LatestLogTime is DateTime latestLogTime) {
-										<time datetime="@latestLogTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
-											  data-local-date-time>@latestLogTime.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", System.Globalization.CultureInfo.InvariantCulture)</time>
+										@latestLogTime.ToTimeElement()
 									} else {
 										<span>暂无日志</span>
 									}

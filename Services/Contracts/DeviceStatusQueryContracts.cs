@@ -120,7 +120,7 @@ public sealed record DeviceActivitySummary(
 	string? DisplayName,
 	bool Enabled,
 	DateTime LatestLogTime,
-	IReadOnlyCollection<IPAddress>? LatestReportedAddresses,
+	IReadOnlyCollection<IPAddress> LatestReportedAddresses,
 	IPAddress? LatestReporterRemoteAddress,
 	int RecentLogCount
 );

@@ -1,6 +1,5 @@
-const timeFormatter = new Intl.DateTimeFormat("zh-CN", {
-    month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
-});
+import { createButton, createElement, createTime } from "./dom.js";
+
 const toolNames = {
     get_system_overview: "系统概览",
     list_devices: "设备列表",
@@ -19,54 +18,17 @@ export function toolProgress(name) {
 }
 
 /**
- * 创建元素，模型和设备返回的内容一律作为纯文本显示
- * @template {keyof HTMLElementTagNameMap} K
- * @param {K} tag 元素标签名
- * @param {string} className 样式类名，空字符串表示无需指定
- * @param {string} [text] 元素文本
- * @returns {HTMLElementTagNameMap[K]} 新建的元素
- */
-export function element(tag, className, text) {
-    const node = document.createElement(tag);
-    if (className !== "") {
-        node.className = className;
-    }
-    if (text !== undefined) {
-        node.textContent = text;
-    }
-    return node;
-}
-
-/**
- * 创建不触发表单提交的操作按钮
- * @param {string} label 按钮文字
- * @param {() => void} handler 点击时执行的操作
- * @param {string} [className] 按钮样式类名
- * @returns {HTMLButtonElement} 已绑定操作的按钮
- */
-export function action(label, handler, className = "agent-action") {
-    const button = element("button", className, label);
-    button.type = "button";
-    button.addEventListener("click", handler);
-    return button;
-}
-
-/**
  * 创建消息容器并按本地时间展示服务端时间
  * @param {"user"|"assistant"} role 消息角色
  * @param {string} name 显示名称
- * @param {string|null} [timestamp] 用户问题接收时间或回答完成时间
+ * @param {string|null} [dateTime] 用户问题接收时间或回答完成时间
  * @returns {HTMLElement} 带有消息头的容器
  */
-function message(role, name, timestamp) {
-    const node = element("article", `agent-message agent-message--${role}`);
-    const meta = element("header", "", name);
-    if (timestamp != null && timestamp !== "") {
-        const date = new Date(timestamp);
-        const time = element("time", "", timeFormatter.format(date));
-        time.dateTime = timestamp;
-        time.title = date.toLocaleString();
-        meta.append(time);
+function message(role, name, dateTime) {
+    const node = createElement("article", { className: `agent-message agent-message--${role}` });
+    const meta = createElement("header", { text: name });
+    if (dateTime != null && dateTime !== "") {
+        meta.append(createTime(dateTime, "compact"));
     }
     node.append(meta);
     return node;
@@ -79,17 +41,20 @@ function message(role, name, timestamp) {
  * @returns {HTMLDetailsElement} 可展开的工具调用记录
  */
 function toolSummary(executions, pending) {
-    const details = element("details", "agent-tools");
+    const details = createElement("details", {
+        className: "agent-tools",
+        attributes: { open: pending }
+    });
     const failures = executions.filter(execution => execution.success === false).length;
-    details.open = pending;
-    details.append(element("summary", "", `工具调用 · 共 ${executions.length} 次${failures > 0 ? `，${failures} 次失败` : ""}`));
+    const summary = `工具调用 · 共 ${executions.length} 次${failures > 0 ? `，${failures} 次失败` : ""}`;
+    details.append(createElement("summary", { text: summary }));
     for (const execution of executions) {
-        const row = element("div", "agent-tool-execution");
+        const row = createElement("div", { className: "agent-tool-execution" });
         const label = execution.success === null ? "查询中" : execution.success ? "完成" : "失败";
         row.classList.toggle("agent-tool-execution--failed", execution.success === false);
-        row.append(element("strong", "", toolNames[execution.name] ?? execution.name),
-            element("span", "", execution.summary == null || execution.summary === "" ? label : execution.summary),
-            element("small", "", execution.success === null ? "" : `${execution.elapsedMs} ms`));
+        row.append(createElement("strong", { text: toolNames[execution.name] ?? execution.name }),
+            createElement("span", { text: execution.summary == null || execution.summary === "" ? label : execution.summary }),
+            createElement("small", { text: execution.success === null ? "" : `${execution.elapsedMs} ms` }));
         details.append(row);
     }
     return details;
@@ -102,21 +67,21 @@ function toolSummary(executions, pending) {
  * @returns {HTMLDivElement} 包含问题和回答的轮次容器
  */
 export function renderRound(round, controls = []) {
-    const pair = element("div", "agent-round");
+    const pair = createElement("div", { className: "agent-round" });
     const user = message("user", "你", round.receivedAt);
-    user.append(element("div", "agent-message__text", round.userText));
+    user.append(createElement("div", { className: "agent-message__text", text: round.userText }));
     const completed = "completedAt" in round;
     const assistant = message("assistant", "智能助手", completed ? round.completedAt : null);
     if (round.toolExecutions.length > 0) {
         assistant.append(toolSummary(round.toolExecutions, !completed));
     }
     if (completed) {
-        assistant.append(element("div", "agent-message__text", round.modelMessages.at(-1).content));
+        assistant.append(createElement("div", { className: "agent-message__text", text: round.modelMessages.at(-1).content }));
     } else {
-        assistant.append(element("div", "agent-progress", "正在分析"));
+        assistant.append(createElement("div", { className: "agent-progress", text: "正在分析" }));
     }
     if (controls.length > 0) {
-        const actions = element("footer", "");
+        const actions = createElement("footer");
         actions.append(...controls);
         assistant.append(actions);
     }
@@ -143,12 +108,15 @@ export function sessionTitle(item) {
 export function renderSessions(list, sessions, active, select) {
     list.replaceChildren();
     for (const item of sessions) {
-        const button = action("", () => select(item.id), "agent-session");
-        button.setAttribute("aria-current", String(active === item.id));
-        button.title = sessionTitle(item);
-        button.append(element("span", "agent-session__title", button.title),
-            element("span", "agent-session__meta", `${item.lastRound} 轮`));
-        list.append(button);
+        const title = sessionTitle(item);
+        list.append(createButton({
+            className: "agent-session",
+            attributes: { title, "aria-current": String(active === item.id) },
+            children: [
+                createElement("span", { className: "agent-session__title", text: title }),
+                createElement("span", { className: "agent-session__meta", text: `${item.lastRound} 轮` })
+            ]
+        }, () => select(item.id)));
     }
     const selected = /** @type {HTMLElement} */ (list.querySelector('[aria-current="true"]'));
     if (selected != null) {
@@ -170,11 +138,11 @@ export function renderSessions(list, sessions, active, select) {
 export function renderHistory(chat, rounds, canEdit, { suggest, fork, edit, remove }) {
     chat.replaceChildren();
     if (rounds.length === 0) {
-        const empty = element("div", "agent-empty");
-        empty.append(element("h3", "", "想了解哪些设备？"),
-            element("p", "subtext", "选择一个问题开始，或在下方直接提问。"));
-        for (const question of ["最近有哪些设备上报了状态？", "汇总设备的启用和近期活跃情况", "查看最近上报的设备及其日志"]) {
-            empty.append(action(question, () => suggest(question), "agent-suggestion"));
+        const empty = createElement("div", { className: "agent-empty" });
+        empty.append(createElement("h3", { text: "想了解哪些设备？" }),
+            createElement("p", { className: "subtext", text: "选择一个问题开始，或在下方直接提问。" }));
+        for (const question of ["最近有哪些设备上报了状态？", "汇总设备的启用和近期活跃情况。", "查看最近上报的设备及其日志。"]) {
+            empty.append(createButton({ text: question, className: "agent-suggestion" }, () => suggest(question)));
         }
         chat.append(empty);
         return;
@@ -185,19 +153,21 @@ export function renderHistory(chat, rounds, canEdit, { suggest, fork, edit, remo
     for (const [index, round] of rounds.entries()) {
         if (round == null) {
             intact = false;
-            chat.append(element("div", "agent-notice", `第 ${index + 1} 轮缺失或损坏，无法显示。`));
+            chat.append(createElement("div", { className: "agent-notice", text: `第 ${index + 1} 轮缺失或损坏，无法显示。` }));
             continue;
         }
 
         const buttons = [];
         if (intact) {
-            const branch = action("从此处分叉", () => fork(round.number));
-            branch.dataset.action = "fork";
-            buttons.push(branch);
+            buttons.push(createButton({
+                text: "从此处分叉",
+                className: "agent-action",
+                attributes: { "data-action": "fork" }
+            }, () => fork(round.number)));
         }
         if (canEdit && index === rounds.length - 1) {
-            buttons.push(action("编辑问题", () => edit(round.userText)));
-            buttons.push(action("删除本轮", remove, "agent-action agent-delete"));
+            buttons.push(createButton({ text: "编辑问题", className: "agent-action" }, () => edit(round.userText)));
+            buttons.push(createButton({ text: "删除本轮", className: "agent-action agent-delete" }, remove));
         }
         chat.append(renderRound(round, buttons));
     }

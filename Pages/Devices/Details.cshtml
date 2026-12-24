@@ -10,6 +10,10 @@
 	<link rel="stylesheet" href="~/css/pages/devices.css" asp-append-version="true" />
 }
 
+@section HeadModulePreloads {
+	<link rel="modulepreload" href="~/js/components/date-time.js" />
+}
+
 <div class="page">
 	<header class="page-header">
 		<div>
@@ -46,8 +50,7 @@
 					<dt>最近上报时间</dt>
 					<dd>
 						@if (device.LatestLogTime is DateTime latestLogTime) {
-							<time datetime="@latestLogTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
-								  data-local-date-time>@latestLogTime.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", System.Globalization.CultureInfo.InvariantCulture)</time>
+							@latestLogTime.ToTimeElement()
 						} else {
 							<span>暂无日志</span>
 						}
@@ -97,8 +100,7 @@
 				@foreach (var log in Model.RecentLogs) {
 					<article class="device-log-item">
 						<div class="device-log-item__header">
-							<time datetime="@log.LogTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
-								  data-local-date-time>@log.LogTime.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", System.Globalization.CultureInfo.InvariantCulture)</time>
+							@log.LogTime.ToTimeElement()
 							<dl class="device-log-item__source">
 								<dt class="detail-label">来源</dt>
 								@if (log.ReporterRemoteAddress is not null) {

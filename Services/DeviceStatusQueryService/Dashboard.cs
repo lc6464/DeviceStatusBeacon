@@ -46,6 +46,7 @@ public sealed partial class DeviceStatusQueryService {
 		var accessibleLogCount = await accessibleLogs.CountAsync(cancellationToken);
 
 		// 最近活动按设备聚合展示，避免在仪表板中混入过多原始日志明细
+		// 触发器从同一条日志同步上报时间和地址，因此这些设备必有上报地址
 		var recentDeviceActivities = await accessibleDevices
 			.Where(device => device.LatestLogTime != null && device.LatestLogTime >= recentActiveCutoff)
 			.OrderByDescending(device => device.LatestLogTime)
@@ -55,8 +56,8 @@ public sealed partial class DeviceStatusQueryService {
 				device.DeviceName,
 				device.DisplayName,
 				device.Enabled,
-				device.LatestLogTime!.Value, // 上方已经通过 Where 过滤掉了 null 值
-				device.LatestReportedAddresses,
+				device.LatestLogTime!.Value,
+				device.LatestReportedAddresses!,
 				device.LatestReporterRemoteAddress,
 				device.OnlineLogs.Count(log => log.LogTime >= recentActiveCutoff)))
 			.ToListAsync(cancellationToken);

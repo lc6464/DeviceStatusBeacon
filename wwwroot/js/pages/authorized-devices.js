@@ -1,5 +1,5 @@
 import { showConfirmDialog } from "../components/confirm-dialog.js";
-import { createElement } from "../components/modal-dialog.js";
+import { createButton, createElement, createEntityIdentity, createNotice } from "../components/dom.js";
 import { getErrorMessage, hasContentType, readProblemMessage } from "../components/problem-details.js";
 
 const root = document.querySelector("[data-device-authorization-root]");
@@ -211,10 +211,10 @@ function initializeAuthorizationEditor(root, editor) {
             searchController?.abort();
             searchController = null;
             searchResult = null;
-            saveStatus.replaceChildren(createElement("div", { className: "notice notice--success", text: "设备授权已保存。" }));
+            saveStatus.replaceChildren(createNotice("success", { text: "设备授权已保存。" }));
         } catch (error) {
             const text = getErrorMessage(error, "未能确认保存结果，请刷新后核对。");
-            saveStatus.replaceChildren(createElement("div", { className: "notice notice--danger", text }));
+            saveStatus.replaceChildren(createNotice("danger", { text }));
         } finally {
             editor.inert = false;
             renderEditor();
@@ -223,28 +223,23 @@ function initializeAuthorizationEditor(root, editor) {
 }
 
 function deviceRow(device, action, onClick, state = "") {
-    const identity = createElement("div", { className: "entity-identity" });
-    if (device.displayName) {
-        identity.append(createElement("span", { className: "entity-identity__display", text: device.displayName }));
-    }
-    identity.append(createElement("span", { className: "entity-identity__name", text: device.deviceName }));
-
+    const identity = createEntityIdentity(device.deviceName, device.displayName);
     const row = createElement("div", { className: "device-row", children: [identity] });
-    if (state) {
+    if (state !== "") {
         row.classList.add(`device-row--${state}`);
         row.append(createElement("span", { text: state === "removed" ? "待移除" : "待新增" }));
     }
-    const button = createElement("button", { className: "button button--secondary", text: action });
-    button.type = "button";
-    button.setAttribute("aria-label", action + " " + device.deviceName);
-    button.addEventListener("click", onClick);
-    row.append(button);
+    row.append(createButton({
+        text: action,
+        className: "button button--secondary",
+        attributes: { "aria-label": `${action} ${device.deviceName}` }
+    }, onClick));
     return row;
 }
 
 function renderPage(container, rows, emptyText, page, pages, navigate) {
     container.replaceChildren(...rows);
-    if (!rows.length) {
+    if (rows.length === 0) {
         container.append(createElement("p", { className: "panel__text", text: emptyText }));
     }
     if (pages <= 1) {
@@ -253,11 +248,11 @@ function renderPage(container, rows, emptyText, page, pages, navigate) {
 
     const pager = createElement("div", { className: "pager" });
     for (const [label, target] of [["上一页", page - 1], ["下一页", page + 1]]) {
-        const button = createElement("button", { className: "button button--secondary", text: label });
-        button.type = "button";
-        button.disabled = target < 1 || target > pages;
-        button.addEventListener("click", () => navigate(target));
-        pager.append(button);
+        pager.append(createButton({
+            text: label,
+            className: "button button--secondary",
+            attributes: { disabled: target < 1 || target > pages }
+        }, () => navigate(target)));
     }
     pager.append(createElement("span", { className: "pager__summary", text: `第 ${page} / ${pages} 页` }));
     container.append(pager);

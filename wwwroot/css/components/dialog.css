@@ -17,41 +17,41 @@
     background: rgba(31, 35, 40, 0.46);
 }
 
-.confirm-dialog__body {
+.confirm-dialog>div,
+.modal-dialog>div {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-md);
     padding: var(--space-xl);
 }
 
-.confirm-dialog__title {
+.confirm-dialog>div>h2,
+.modal-dialog>div>h2 {
     margin: 0;
     font-size: 1rem;
     line-height: 1.35;
 }
 
-.confirm-dialog__message {
+.confirm-dialog>div>p {
     margin: 0;
     color: var(--color-fg-muted);
     font-size: 0.92rem;
 }
 
-.confirm-dialog__label {
+.confirm-dialog label {
     margin-top: var(--space-md);
 }
 
-.confirm-dialog__input {
-    width: 100%;
-}
-
-.confirm-dialog__error {
+.confirm-dialog [role="alert"] {
     min-height: 1.25rem;
     color: var(--color-danger-fg);
     font-size: 0.86rem;
 }
 
-.confirm-dialog__footer,
-.modal-dialog__footer {
+.confirm-dialog>footer,
+.modal-dialog>footer:not(:empty) {
     display: flex;
+    flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--space-md);
     padding: var(--space-lg) var(--space-xl);
@@ -68,45 +68,34 @@
     width: min(44rem, calc(100vw - var(--container-gutter) - var(--container-gutter)));
 }
 
-.modal-dialog__body {
+.modal-dialog[open] {
     display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.modal-dialog>div {
     gap: var(--space-xl);
-    max-height: calc(100vh - 8rem);
-    padding: var(--space-xl);
     overflow: auto;
     scrollbar-color: var(--color-border-default) transparent;
     scrollbar-width: thin;
 }
 
-.modal-dialog__body::-webkit-scrollbar {
+.modal-dialog>div::-webkit-scrollbar {
     width: 0.5rem;
     height: 0.5rem;
 }
 
-.modal-dialog__body::-webkit-scrollbar-track {
+.modal-dialog>div::-webkit-scrollbar-track {
     border-radius: 999px;
     background: var(--color-canvas-default);
 }
 
-.modal-dialog__body::-webkit-scrollbar-thumb {
+.modal-dialog>div::-webkit-scrollbar-thumb {
     border: 0.125rem solid var(--color-canvas-default);
     border-radius: 999px;
     background: var(--color-border-default);
 }
 
-.modal-dialog__title {
-    margin: 0;
+.modal-dialog>div>h2 {
     font-size: 1.1rem;
-    line-height: 1.35;
-}
-
-.modal-dialog__content {
-    min-width: 0;
-}
-
-.modal-dialog__button-row {
-    display: flex;
-    justify-content: flex-end;
-    gap: var(--space-md);
-    flex-wrap: wrap;
 }

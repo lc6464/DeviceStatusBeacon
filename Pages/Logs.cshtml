@@ -26,6 +26,8 @@
 }
 
 @section HeadModulePreloads {
+	<link rel="modulepreload" href="~/js/components/date-time.js" />
+	<link rel="modulepreload" href="~/js/components/dom.js" />
 	<link rel="modulepreload" href="~/js/components/confirm-dialog.js" />
 	<link rel="modulepreload" href="~/js/components/modal-dialog.js" />
 	<link rel="modulepreload" href="~/js/components/problem-details.js" />
@@ -78,11 +80,10 @@
 				<input id="log-device-filter"
 					   name="device"
 					   value="@Model.DeviceKeyword"
-					   class="field__input"
+					   class="field__input select-on-first-focus"
 					   placeholder="@(Model.Exact ? "精确设备名称" : "设备名称或显示名称")"
 					   pattern="@(Model.Exact ? @"[A-Za-z\d][A-Za-z\d_\-]{2,62}[A-Za-z\d]" : null)"
-					   title="@(Model.Exact ? "设备名称长度为 4 到 64 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字。" : null)"
-					   data-select-on-focus />
+					   title="@(Model.Exact ? "设备名称长度为 4 到 64 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字。" : null)" />
 			</div>
 
 			<div class="field">
@@ -191,8 +192,7 @@
 									<dt class="detail-label log-item__meta-label">来源</dt>
 									<dd class="log-item__scroll-value log-item__meta-value">@(log.ReporterRemoteAddress?.ToString() ?? "未知")</dd>
 								</dl>
-								<time datetime="@log.LogTime.ToString("O", System.Globalization.CultureInfo.InvariantCulture)"
-									  data-local-date-time>@log.LogTime.ToString("yyyy-MM-dd HH:mm:ss 'UTC'", System.Globalization.CultureInfo.InvariantCulture)</time>
+								@log.LogTime.ToTimeElement()
 							</div>
 						</div>
 						<dl class="log-item__details">

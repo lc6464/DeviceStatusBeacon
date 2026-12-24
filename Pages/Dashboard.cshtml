@@ -9,6 +9,11 @@
 	<link rel="stylesheet" href="~/css/pages/dashboard.css" asp-append-version="true" />
 }
 
+@section HeadModulePreloads {
+	<link rel="modulepreload" href="~/js/components/date-time.js" />
+	<link rel="modulepreload" href="~/js/components/dom.js" />
+}
+
 @section HeadModules {
 	<script type="module" src="~/js/pages/dashboard.js" asp-append-version="true"></script>
 }
@@ -79,8 +84,7 @@
 			</div>
 		</div>
 
-		<div class="dashboard-activity"
-			 id="dashboard-activity"
+		<div id="dashboard-activity"
 			 data-activity-url="@Url.RouteUrl("GetDashboardActivity")"
 			 data-logs-url="@Url.Page("/Logs")"
 			 data-recent-active-window-hours="@Model.Overview.RecentActiveWindowHours"

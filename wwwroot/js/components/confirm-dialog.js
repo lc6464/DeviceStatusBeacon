@@ -1,22 +1,23 @@
+import { createButton, createElement, createLabel } from "./dom.js";
+
 let nextDialogId = 1;
 
-// 创建一次性的确认弹窗实例；调用方可以按需传入标题、正文、确认按钮和输入校验
-export function createConfirmDialog(defaultOptions = {}) {
-    return {
-        open(options = {}) {
-            return openConfirmDialog({
-                ...defaultOptions,
-                ...options
-            });
-        }
-    };
-}
+/** @typedef {{confirmed: boolean, inputValue: string|null}} ConfirmDialogResult 确认结果及去除首尾空白的输入 */
 
-export function showConfirmDialog(options = {}) {
-    return createConfirmDialog().open(options);
-}
-
-function openConfirmDialog({
+/**
+ * 打开确认弹窗并等待用户确认或取消
+ * @param {object} [options] 弹窗选项
+ * @param {string} [options.title] 弹窗标题
+ * @param {string} [options.message] 确认说明
+ * @param {string} [options.confirmButtonText] 确认按钮文字
+ * @param {string} [options.cancelButtonText] 取消按钮文字
+ * @param {string} [options.variant] 确认按钮样式
+ * @param {boolean} [options.hideCancel] 是否隐藏取消按钮
+ * @param {boolean} [options.confirmOnInputEnter] 是否允许在输入框中回车确认
+ * @param {{label?: string, placeholder?: string, expectedValue?: string, mismatchMessage?: string}} [options.input] 确认输入及校验要求
+ * @returns {Promise<ConfirmDialogResult>} 用户确认或取消后的结果
+ */
+export async function showConfirmDialog({
     title = "确认操作",
     message = "",
     confirmButtonText = "确认",
@@ -30,175 +31,93 @@ function openConfirmDialog({
     const titleId = `confirm-dialog-title-${dialogId}`;
     const messageId = `confirm-dialog-message-${dialogId}`;
 
-    const dialog = document.createElement("dialog");
-    dialog.className = "confirm-dialog";
-    dialog.setAttribute("aria-labelledby", titleId);
-    dialog.setAttribute("aria-describedby", messageId);
-
-    const titleElement = createElement("h2", {
-        id: titleId,
-        className: "confirm-dialog__title",
-        text: title
-    });
-    const messageElement = createElement("p", {
-        id: messageId,
-        className: "confirm-dialog__message",
-        text: message
+    const dialog = createElement("dialog", {
+        className: "confirm-dialog",
+        attributes: { "aria-labelledby": titleId, "aria-describedby": messageId }
     });
 
-    const bodyChildren = [titleElement, messageElement];
+    const body = createElement("div", {
+        children: [
+            createElement("h2", { id: titleId, text: title }),
+            createElement("p", { id: messageId, text: message })
+        ]
+    });
     let inputElement = null;
     let errorElement = null;
-    if (input) {
-        const inputId = `confirm-dialog-input-${dialogId}`;
+    if (input != null) {
         inputElement = createElement("input", {
-            id: inputId,
-            className: "field__input confirm-dialog__input"
-        });
-        inputElement.type = "text";
-        inputElement.autocomplete = "off";
-        inputElement.placeholder = input.placeholder ?? "";
-
-        errorElement = createElement("div", {
-            className: "confirm-dialog__error",
-            text: ""
+            id: `confirm-dialog-input-${dialogId}`,
+            className: "field__input",
+            attributes: {
+                type: "text",
+                autocomplete: "off",
+                placeholder: input.placeholder
+            }
         });
 
-        bodyChildren.push(
-            createElement("label", {
-                className: "field__label confirm-dialog__label",
-                text: input.label ?? "确认输入",
-                htmlFor: inputId
-            }),
+        errorElement = createElement("div", { attributes: { role: "alert" } });
+        body.append(
+            createLabel(inputElement, { text: input.label ?? "确认输入" }),
             inputElement,
             errorElement
         );
     }
 
-    const cancelButton = createElement("button", {
-        className: "button button--secondary",
-        text: cancelButtonText
-    });
-    cancelButton.type = "button";
+    /** @type {PromiseWithResolvers<ConfirmDialogResult>} */
+    const { promise, resolve } = Promise.withResolvers();
+    const shouldConfirmOnInputEnter = confirmOnInputEnter ?? (variant !== "danger");
 
-    const confirmButton = createElement("button", {
-        className: variant === "danger" ? "button button--danger" : "button button--primary",
-        text: confirmButtonText
-    });
-    confirmButton.type = "button";
+    // 按钮和键盘共用同一个 Promise，只采用第一次确认或取消的结果
+    const cancel = () => resolve({ confirmed: false, inputValue: null });
+    const confirm = () => {
+        const inputValue = inputElement?.value.trim() ?? null;
+        if (input?.expectedValue !== undefined && inputValue !== input.expectedValue) {
+            if (errorElement != null) {
+                errorElement.textContent = input.mismatchMessage ?? "输入内容不匹配。";
+            }
+            inputElement?.focus();
+            inputElement?.select();
+            return;
+        }
 
-    const footerChildren = hideCancel ? [confirmButton] : [cancelButton, confirmButton];
-    dialog.append(
-        createElement("div", {
-            className: "confirm-dialog__body",
-            children: bodyChildren
-        }),
-        createElement("div", {
-            className: "confirm-dialog__footer",
-            children: footerChildren
-        })
-    );
+        resolve({ confirmed: true, inputValue });
+    };
+
+    // 按展示顺序创建操作按钮，单按钮提示仍允许按 Escape 取消
+    const footerButtons = [];
+    if (!hideCancel) {
+        footerButtons.push(createButton({ text: cancelButtonText, className: "button button--secondary" }, cancel));
+    }
+    const confirmClass = variant === "danger" ? "button button--danger" : "button button--primary";
+    const confirmButton = createButton({ text: confirmButtonText, className: confirmClass }, confirm);
+    footerButtons.push(confirmButton);
+    dialog.append(body, createElement("footer", { children: footerButtons }));
+
+    inputElement?.addEventListener("keydown", event => {
+        if (!shouldConfirmOnInputEnter || event.key !== "Enter" || event.isComposing) {
+            return;
+        }
+
+        event.preventDefault();
+        confirm();
+    });
+
+    dialog.addEventListener("cancel", event => {
+        event.preventDefault();
+        cancel();
+    });
+
+    // 弹窗由浏览器或其他代码关闭时也应结束等待
+    dialog.addEventListener("close", cancel, { once: true });
 
     document.body.append(dialog);
-
-    return new Promise(resolve => {
-        let resolved = false;
-        const shouldConfirmOnInputEnter = confirmOnInputEnter ?? (variant !== "danger");
-
-        const disableButtons = () => {
-            cancelButton.disabled = true;
-            confirmButton.disabled = true;
-        };
-
-        const finish = result => {
-            if (resolved) {
-                return;
-            }
-
-            resolved = true;
-            disableButtons();
-            resolve(result);
-            dialog.close();
-        };
-
-        cancelButton.addEventListener("click", () => finish({
-            confirmed: false,
-            inputValue: null
-        }));
-
-        const confirm = () => {
-            if (resolved) {
-                return;
-            }
-
-            const inputValue = inputElement?.value.trim() ?? null;
-            if (input?.expectedValue !== undefined && inputValue !== input.expectedValue) {
-                if (errorElement) {
-                    errorElement.textContent = input.mismatchMessage ?? "输入内容不匹配。";
-                }
-                inputElement?.focus();
-                inputElement?.select();
-                return;
-            }
-
-            finish({
-                confirmed: true,
-                inputValue
-            });
-        };
-
-        confirmButton.addEventListener("click", confirm);
-
-        inputElement?.addEventListener("keydown", event => {
-            if (!shouldConfirmOnInputEnter || event.key !== "Enter" || event.isComposing) {
-                return;
-            }
-
-            event.preventDefault();
-            confirm();
-        });
-
-        dialog.addEventListener("cancel", event => {
-            event.preventDefault();
-            finish({
-                confirmed: false,
-                inputValue: null
-            });
-        });
-
-        dialog.addEventListener("close", () => dialog.remove(), {
-            once: true
-        });
-
+    try {
         dialog.showModal();
         (inputElement ?? confirmButton).focus();
-    });
-}
-
-function createElement(tagName, { id, className, text, children = [], htmlFor } = {}) {
-    const element = document.createElement(tagName);
-
-    if (id) {
-        element.id = id;
+        // 等待用户操作完成后再进入 finally 清理弹窗
+        return await promise;
+    } finally {
+        dialog.close();
+        dialog.remove();
     }
-
-    if (className) {
-        element.className = className;
-    }
-
-    if (htmlFor !== undefined && element instanceof HTMLLabelElement) {
-        element.htmlFor = htmlFor;
-    }
-
-    if (text !== undefined) {
-        element.textContent = String(text);
-    }
-
-    for (const child of children) {
-        if (child) {
-            element.append(child);
-        }
-    }
-
-    return element;
 }

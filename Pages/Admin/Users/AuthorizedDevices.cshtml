@@ -15,8 +15,9 @@
 }
 
 @section HeadModulePreloads {
+	<link rel="modulepreload" href="~/js/components/date-time.js" />
+	<link rel="modulepreload" href="~/js/components/dom.js" />
 	<link rel="modulepreload" href="~/js/components/confirm-dialog.js" />
-	<link rel="modulepreload" href="~/js/components/modal-dialog.js" />
 	<link rel="modulepreload" href="~/js/components/problem-details.js" />
 }
 
@@ -102,10 +103,9 @@
 				<form class="device-search" data-search>
 					<input type="search"
 						   name="q"
-						   class="field__input"
+						   class="field__input select-on-first-focus"
 						   aria-label="设备名称或显示名称"
-						   placeholder="设备名称或显示名称"
-						   data-select-on-focus />
+						   placeholder="设备名称或显示名称" />
 					<button type="submit" class="button button--secondary">搜索</button>
 				</form>
 				<div data-results aria-live="polite"></div>

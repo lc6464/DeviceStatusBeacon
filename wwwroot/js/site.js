@@ -1,37 +1,27 @@
-// 标记当前页面已启用 JavaScript，供样式或行为分支按需识别
-document.documentElement.dataset.js = "enabled";
-
-// 为声明了自动全选语义的输入框挂接一次性 focus 行为
-for (const input of document.querySelectorAll("[data-select-on-focus]")) {
-    input.addEventListener("focus", () => {
-        // 仅对文本输入框执行 select，避免把其他元素误当作可选中文本控件
-        if (input instanceof HTMLInputElement) {
-            input.select();
-        }
-    }, { once: true });
+// 仅在标记的输入框首次获得焦点时全选，后续聚焦保留用户的选区
+for (const input of document.querySelectorAll("input.select-on-first-focus")) {
+    if (input instanceof HTMLInputElement) {
+        input.addEventListener("focus", () => input.select(), { once: true });
+    }
 }
 
-// 将服务端输出的 UTC 时间按浏览器时区格式化；无法解析时保留原始 UTC 文本
-const localDateTimeFormatter = new Intl.DateTimeFormat("zh-CN", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false
-});
+// 仅处理页面初始化时已有的时间元素，动态时间由创建方负责
+void localizePageTimes();
 
-for (const timeElement of document.querySelectorAll("time[data-local-date-time]")) {
-    const dateTime = timeElement.getAttribute("datetime");
-    if (!dateTime) {
-        continue;
+/** 按浏览器时区显示页面中的时间点，无法转换时保留服务端文本 */
+async function localizePageTimes() {
+    const timeElements = document.querySelectorAll("time[datetime]");
+    if (timeElements.length === 0) {
+        return;
     }
 
-    const date = new Date(dateTime);
-    if (Number.isNaN(date.getTime())) {
-        continue;
+    const { parseDateTimeWithOffset, formatLocalDateTime } = await import("./components/date-time.js");
+    for (const time of timeElements) {
+        if (time instanceof HTMLTimeElement) {
+            const date = parseDateTimeWithOffset(time.dateTime);
+            if (date != null) {
+                time.textContent = formatLocalDateTime(date);
+            }
+        }
     }
-
-    timeElement.textContent = localDateTimeFormatter.format(date);
 }

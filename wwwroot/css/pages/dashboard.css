@@ -51,7 +51,7 @@
     align-content: start;
 }
 
-.dashboard-activity {
+#dashboard-activity {
     display: grid;
     gap: var(--space-xl);
 }

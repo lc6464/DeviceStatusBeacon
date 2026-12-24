@@ -153,7 +153,7 @@ public static partial class ConsoleDispatcher {
 			$"设备 {name} 的最新 {logs.Count} 条日志：",
 			log => {
 				Console.WriteLine($"  [{log.LogTime:u}] 附加消息：{log.Message}");
-				Console.WriteLine($"    上报地址列表：[{string.Join(", ", log.ReportedAddresses ?? [])}]");
+				Console.WriteLine($"    上报地址列表：[{string.Join(", ", log.ReportedAddresses)}]");
 				Console.WriteLine($"    上报者远程地址：{log.ReporterRemoteAddress}");
 			}
 		);

@@ -1,3 +1,4 @@
+import { createButton, createElement } from "../components/dom.js";
 import { getErrorMessage } from "../components/problem-details.js";
 import {
     maxSessions, newId, openDatabase, listSessions, lockSession, loadSession,
@@ -6,7 +7,7 @@ import {
 import { getHistory } from "../components/agent-round.js";
 import { requestRound } from "../components/agent-chat.js";
 import {
-    action, element, renderHistory, renderRound, renderSessions, sessionTitle, toolProgress
+    renderHistory, renderRound, renderSessions, sessionTitle, toolProgress
 } from "../components/agent-render.js";
 import { AgentSettings } from "../components/agent-settings.js";
 
@@ -164,8 +165,9 @@ function sessionNotice() {
     if (damaged) {
         showNotice("会话存在缺失或损坏的轮次，已设为只读。可从损坏前的回答分叉，或删除整个会话。");
     } else if (session.pending != null) {
-        showNotice("上次请求未完成，请选择恢复或丢弃上次的问题。", action("恢复上次问题", () => run(() => resolvePending(true))),
-            action("丢弃上次问题", () => run(() => resolvePending(false))));
+        showNotice("上次请求未完成，请选择恢复或丢弃上次的问题。",
+            createButton({ text: "恢复上次问题", className: "agent-action" }, () => run(() => resolvePending(true))),
+            createButton({ text: "丢弃上次问题", className: "agent-action" }, () => run(() => resolvePending(false))));
     } else if (session.lastRound >= maxRounds && !editing) {
         showNotice(`本会话已满 ${maxRounds} 轮。可编辑或删除最后一轮，也可以新建会话。`);
     } else {
@@ -209,7 +211,7 @@ async function selectSession(id) {
     if (id == null) {
         sessionPanel.open = true;
         renderList();
-        chat.append(element("p", "subtext", "暂无会话，请新建会话。"));
+        chat.append(createElement("p", { className: "subtext", text: "暂无会话，请新建会话。" }));
         return;
     }
 
@@ -219,7 +221,7 @@ async function selectSession(id) {
         if (releaseLock == null) {
             sessionPanel.open = true;
             showNotice("此会话已在其他标签页打开。关闭或切换该页面的会话后重试。",
-                action("重新打开", () => run(() => selectSession(id))));
+                createButton({ text: "重新打开", className: "agent-action" }, () => run(() => selectSession(id))));
             return;
         }
     }
@@ -321,7 +323,7 @@ function prepareProvider() {
     }
     if (session.lastRound > 0 && (session.endpoint !== provider.endpoint || session.model !== provider.model)) {
         showNotice("此会话绑定了其他接口或模型。请新建会话，或恢复原配置后继续。",
-            action("恢复原配置", () => {
+            createButton({ text: "恢复原配置", className: "agent-action" }, () => {
                 settings.restore(session);
                 sessionNotice();
             }));
@@ -404,7 +406,8 @@ async function commitAnswer(round, preview, replaced) {
         saved = await saveRound(session, round, maxRounds);
     } catch (error) {
         preview.replaceWith(renderRound(round));
-        showNotice("回答未能保存，请在离开前复制内容。", action("重新加载", () => run(() => selectSession(session.id))));
+        showNotice("回答未能保存，请在离开前复制内容。",
+            createButton({ text: "重新加载", className: "agent-action" }, () => run(() => selectSession(session.id))));
         report(getErrorMessage(error, "请检查浏览器存储权限和剩余空间。"), true);
         return;
     }
