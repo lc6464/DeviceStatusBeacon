@@ -1,56 +1,27 @@
-.log-list {
+#log-list {
     display: grid;
     gap: var(--space-md);
 }
 
-.log-item {
+#log-list article {
     --log-item-left-label-width: 2.4rem;
     --log-item-meta-label-width: 2.2rem;
     --log-item-column-gap: var(--space-md);
 
     display: grid;
     grid-template-columns:
-        var(--log-item-left-label-width) minmax(14rem, 1.25fr) var(--log-item-meta-label-width) minmax(14rem, 1fr) max-content;
+        var(--log-item-left-label-width) minmax(0, 1.25fr) var(--log-item-meta-label-width) minmax(0, 1fr) max-content;
     column-gap: var(--log-item-column-gap);
     row-gap: var(--space-sm);
     align-items: start;
+    line-height: 1.45;
     padding: var(--space-lg);
     border: var(--border-width) solid var(--color-border-default);
     border-radius: var(--radius-medium);
     background: var(--color-canvas-inset);
 }
 
-.log-item__row,
-.log-item__identity {
-    display: grid;
-    align-items: center;
-    column-gap: var(--log-item-column-gap);
-}
-
-.log-item__row {
-    grid-column: 1 / -1;
-    justify-content: space-between;
-    row-gap: var(--space-xl);
-}
-
-.log-item__identity,
-.log-item__meta {
-    min-width: 0;
-}
-
-.log-item__identity,
-.log-item__detail--addresses {
-    grid-column: 1 / 3;
-}
-
-.log-item .entity-identity {
-    grid-column: 2;
-    margin-bottom: 0;
-    line-height: 1.45;
-}
-
-.log-item__details-button {
-    grid-column: 1;
+#log-list button {
     width: 100%;
     padding: 0;
     border: 0;
@@ -60,149 +31,92 @@
     font: inherit;
     font-size: 0.9rem;
     font-weight: 600;
-    line-height: 1.45;
     text-align: start;
     white-space: nowrap;
 }
 
-.log-item__details-button:hover {
+#log-list button:hover {
     color: var(--color-accent-fg);
     text-decoration: underline;
     text-underline-offset: 0.15em;
 }
 
-.log-item__details-button:focus-visible {
+#log-list button:focus-visible {
     outline: var(--focus-width) solid var(--color-accent-emphasis);
     outline-offset: var(--focus-width);
 }
 
-.log-item__meta {
-    display: grid;
-    grid-column: 3 / 6;
-    grid-template-columns: subgrid;
-    align-items: center;
-    column-gap: var(--log-item-column-gap);
-    justify-content: stretch;
-    justify-items: normal;
-    row-gap: var(--space-xs);
-    font-size: 0.92rem;
-    line-height: 1.45;
+#log-list article>a {
+    justify-self: start;
+    min-width: 0;
 }
 
-.log-item__meta time {
-    grid-column: 3;
+#log-list time {
     justify-self: end;
+    font-size: 0.92rem;
     white-space: nowrap;
 }
 
-.log-item__meta-source {
+#log-list dl {
     display: grid;
-    grid-column: 1 / 3;
     grid-template-columns: subgrid;
     align-items: center;
-    column-gap: var(--log-item-column-gap);
     margin: 0;
     min-width: 0;
 }
 
-.log-item__meta-label {
-    grid-column: 1;
-    margin-right: 0;
-    line-height: inherit;
+#log-list dt {
+    color: var(--color-fg-subtle);
+    font-size: 0.9rem;
+    font-weight: 600;
 }
 
-.log-item__meta-value {
-    grid-column: 2;
-    min-width: 0;
-    line-height: inherit;
+.log-source {
+    grid-column: 3 / 5;
 }
 
-.log-item__details {
-    display: grid;
-    grid-column: 1 / -1;
-    gap: var(--space-sm);
-    column-gap: var(--log-item-column-gap);
-    color: var(--color-fg-default);
-    margin: 0;
-    row-gap: var(--space-xs);
+.log-addresses {
+    grid-column: 1 / 3;
 }
 
-.log-item__detail {
-    display: grid;
-    align-items: center;
-    column-gap: var(--log-item-column-gap);
-    line-height: 1.45;
-    min-width: 0;
+.log-message {
+    grid-column: 3 / -1;
 }
 
-.log-item__scroll-value {
-    display: block;
+.log-source dd,
+.log-addresses dd {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+}
+
+#log-list dd {
+    grid-column: 2 / -1;
     margin: 0;
     min-width: 0;
     overflow-x: auto;
     scrollbar-color: var(--color-border-default) transparent;
     scrollbar-width: thin;
     white-space: nowrap;
-    line-height: inherit;
 }
 
-.log-item__scroll-value::-webkit-scrollbar {
+#log-list dd::-webkit-scrollbar {
     width: 0.5rem;
     height: 0.5rem;
 }
 
-.log-item__scroll-value::-webkit-scrollbar-track {
+#log-list dd::-webkit-scrollbar-track {
     border-radius: 999px;
     background: var(--color-canvas-default);
 }
 
-.log-item__scroll-value::-webkit-scrollbar-thumb {
+#log-list dd::-webkit-scrollbar-thumb {
     border: 0.125rem solid var(--color-canvas-default);
     border-radius: 999px;
     background: var(--color-border-default);
 }
 
-.log-item__scroll-value:hover::-webkit-scrollbar-thumb {
+#log-list dd:hover::-webkit-scrollbar-thumb {
     background: var(--color-fg-subtle);
-}
-
-.log-item__meta-source .log-item__scroll-value,
-.log-item__detail--addresses .log-item__scroll-value {
-    font-family: var(--font-mono);
-    font-size: 0.9rem;
-}
-
-.log-item__detail--addresses .detail-label,
-.log-item__detail--message .detail-label {
-    grid-column: 1;
-}
-
-.log-item__detail--message {
-    grid-column: 3 / -1;
-}
-
-.log-item__detail--addresses .log-item__scroll-value {
-    grid-column: 2;
-}
-
-.log-item__detail--message .log-item__scroll-value {
-    grid-column: 2 / -1;
-}
-
-.log-item .detail-label {
-    margin-right: 0;
-    font-size: 0.9rem;
-    letter-spacing: 0;
-    line-height: inherit;
-    text-transform: none;
-}
-
-.log-item__row,
-.log-item__identity,
-.log-item__details,
-.log-item__detail--addresses,
-.log-item__detail--message {
-    grid-template-columns: subgrid;
 }
 
 .log-details {
@@ -333,38 +247,18 @@
 
 @media (max-width: 45em) {
 
-    .log-item,
-    .log-item__row {
+    #log-list article {
         grid-template-columns: var(--log-item-left-label-width) minmax(0, 1fr);
     }
 
-    .log-item__row {
-        row-gap: var(--space-sm);
-    }
-
-    .log-item__identity,
-    .log-item__detail--addresses,
-    .log-item__detail--message {
+    #log-list dl,
+    #log-list time {
         grid-column: 1 / -1;
     }
 
-    .log-item__meta {
-        /* 来源和时间直接参与条目头部的网格排列 */
-        display: contents;
-    }
-
-    .log-item__meta-source {
-        grid-column: 1 / -1;
-        font-size: 0.92rem;
-        line-height: 1.45;
-    }
-
-    .log-item__meta time {
-        grid-column: 1 / -1;
+    #log-list time {
         grid-row: 1;
         justify-self: start;
-        font-size: 0.92rem;
-        line-height: 1.45;
     }
 
     .log-details dl>div {

@@ -6,10 +6,31 @@
 	var session = Model.PageData.Session;
 	var pagination = Model.Pagination;
 	var canManageLogs = session.Role.CanManageDevices();
-	var canViewUsers = session.Role.IsAdministrator();
+	var deviceNameTitle = $"设备名称长度为 {IdentityNameRules.MinimumLength} 到 {IdentityNameRules.MaximumLength} 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字。";
 
 	// 使用满足 long 路由约束的负数作为日志 ID 占位符
 	var logRouteValues = new { onlineLogId = -1 };
+
+	// 按当前权限生成页面配置，仅为可管理日志的用户生成写操作地址和防伪令牌
+	var logOptions = new {
+		DeviceNameAttributes = new {
+			minlength = IdentityNameRules.MinimumLength,
+			maxlength = IdentityNameRules.MaximumLength,
+			pattern = IdentityNameRules.Pattern,
+			title = deviceNameTitle
+		},
+		LogDetailsUrlTemplate = Url.RouteUrl("GetOnlineLog", logRouteValues),
+		DeviceDetailsUrlTemplate = Url.Page("/Devices/Details", new { deviceName = "DeviceNamePlaceholder" }),
+		UserDetailsUrlTemplate = session.Role.IsAdministrator()
+			? Url.Page("/Admin/Users/Settings", new { userName = "UserNamePlaceholder" })
+			: null,
+		Management = canManageLogs ? new {
+			CreateLogUrlTemplate = Url.RouteUrl("CreateOnlineLogByDeviceName", new { deviceName = "DeviceNamePlaceholder" }),
+			UpdateMessageUrlTemplate = Url.RouteUrl("UpdateOnlineLogMessage", logRouteValues),
+			DeleteLogUrlTemplate = Url.RouteUrl("DeleteOnlineLog", logRouteValues),
+			RequestVerificationToken = Antiforgery.GetAndStoreTokens(HttpContext).RequestToken
+		} : null
+	};
 
 	// 设置空状态提示信息，仅在当前没查到日志时才显示
 	var emptyStateMessage = "没有找到符合条件的日志。";
@@ -37,28 +58,16 @@
 	<script type="module" src="~/js/pages/logs.js" asp-append-version="true"></script>
 }
 
-<div class="page"
-	 data-log-details-root
-	 data-log-details-url-template="@Url.RouteUrl("GetOnlineLog", logRouteValues)"
-	 data-update-message-url-template="@(canManageLogs ? Url.RouteUrl("UpdateOnlineLogMessage", logRouteValues) : null)"
-	 data-delete-log-url-template="@(canManageLogs ? Url.RouteUrl("DeleteOnlineLog", logRouteValues) : null)"
-	 data-create-log-url-template="@(canManageLogs ? Url.RouteUrl("CreateOnlineLogByDeviceName", new { deviceName = "DeviceNamePlaceholder" }) : null)"
-	 data-device-details-url-template="@Url.Page("/Devices/Details", new { deviceName = "DeviceNamePlaceholder" })"
-	 data-user-details-url-template="@(canViewUsers ? Url.Page("/Admin/Users/Settings", new { userName = "UserNamePlaceholder" }) : null)"
-	 data-request-verification-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken"
-	 data-can-manage-logs="@canManageLogs.ToLowerString()"
-	 data-can-view-users="@canViewUsers.ToLowerString()">
+<script id="log-options" type="application/json">@Json.Serialize(logOptions)</script>
+
+<div class="page">
 	<header class="page-header">
 		<div>
 			<h1 class="page-header__title">日志查询</h1>
 			<p class="page-header__subtitle">按设备关键字和时间范围筛选上报记录，快速确认最近活动和来源信息。</p>
 		</div>
 		@if (canManageLogs) {
-			<div class="button-row">
-				<button type="button"
-						class="button button--primary"
-						data-simulated-log-button>模拟提交日志</button>
-			</div>
+			<button id="simulate-log" type="button" class="button button--primary">模拟提交日志</button>
 		}
 	</header>
 
@@ -73,7 +82,7 @@
 				<div class="button-row">
 					<label for="log-device-filter" class="field__label">设备筛选</label>
 					<label class="field__label">
-						<input id="log-exact-filter" type="checkbox" name="exact" value="true" checked="@(Model.Exact)" />
+						<input type="checkbox" name="exact" value="true" checked="@(Model.Exact)" />
 						精确匹配设备名称
 					</label>
 				</div>
@@ -82,8 +91,8 @@
 					   value="@Model.DeviceKeyword"
 					   class="field__input select-on-first-focus"
 					   placeholder="@(Model.Exact ? "精确设备名称" : "设备名称或显示名称")"
-					   pattern="@(Model.Exact ? @"[A-Za-z\d][A-Za-z\d_\-]{2,62}[A-Za-z\d]" : null)"
-					   title="@(Model.Exact ? "设备名称长度为 4 到 64 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字。" : null)" />
+					   pattern="@(Model.Exact ? IdentityNameRules.Pattern : null)"
+					   title="@(Model.Exact ? deviceNameTitle : null)" />
 			</div>
 
 			<div class="field">
@@ -91,9 +100,8 @@
 				<input id="log-from-filter"
 					   type="datetime-local"
 					   step="60"
-					   class="field__input"
-					   data-log-time-filter="log-from-value" />
-				<input id="log-from-value" type="hidden" name="from" value="@Model.From?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)" />
+					   class="field__input" />
+				<input type="hidden" name="from" value="@Model.From?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)" />
 			</div>
 
 			<div class="field">
@@ -101,9 +109,8 @@
 				<input id="log-to-filter"
 					   type="datetime-local"
 					   step="60"
-					   class="field__input"
-					   data-log-time-filter="log-to-value" />
-				<input id="log-to-value" type="hidden" name="to" value="@Model.To?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)" />
+					   class="field__input" />
+				<input type="hidden" name="to" value="@Model.To?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)" />
 			</div>
 
 			<div class="field">
@@ -172,38 +179,27 @@
 		@if (Model.PageData.Logs.Count == 0) {
 			<div class="empty-state">@emptyStateMessage</div>
 		} else {
-			<div class="log-list">
+			<div id="log-list">
 				@foreach (var log in Model.PageData.Logs) {
-					<article class="log-item" data-log-item>
-						<div class="log-item__row">
-							<div class="log-item__identity">
-								<button type="button"
-										class="log-item__details-button"
-										data-log-id="@log.OnlineLogId"
-										aria-label="查看日志 @log.OnlineLogId 的详情">详情</button>
-								<div class="entity-identity">
-									<a asp-page="/Devices/Details"
-									   asp-route-deviceName="@log.DeviceName"
-									   class="entity-identity__name entity-identity__link">@log.DeviceName</a>
-								</div>
-							</div>
-							<div class="log-item__meta">
-								<dl class="log-item__meta-source">
-									<dt class="detail-label log-item__meta-label">来源</dt>
-									<dd class="log-item__scroll-value log-item__meta-value">@(log.ReporterRemoteAddress?.ToString() ?? "未知")</dd>
-								</dl>
-								@log.LogTime.ToTimeElement()
-							</div>
-						</div>
-						<dl class="log-item__details">
-							<div class="log-item__detail log-item__detail--addresses">
-								<dt class="detail-label">地址</dt>
-								<dd class="log-item__scroll-value">@string.Join(", ", log.ReportedAddresses)</dd>
-							</div>
-							<div class="log-item__detail log-item__detail--message">
-								<dt class="detail-label">消息</dt>
-								<dd class="log-item__scroll-value" data-log-message-value>@(string.IsNullOrWhiteSpace(log.Message) ? "暂无消息" : log.Message)</dd>
-							</div>
+					<article>
+						<button type="button"
+								value="@log.OnlineLogId"
+								aria-label="查看日志 @log.OnlineLogId 的详情">详情</button>
+						<a asp-page="/Devices/Details"
+						   asp-route-deviceName="@log.DeviceName"
+						   class="entity-identity__name entity-identity__link">@log.DeviceName</a>
+						<dl class="log-source">
+							<dt>来源</dt>
+							<dd>@(log.ReporterRemoteAddress?.ToString() ?? "未知")</dd>
+						</dl>
+						@log.LogTime.ToTimeElement()
+						<dl class="log-addresses">
+							<dt>地址</dt>
+							<dd>@string.Join(", ", log.ReportedAddresses)</dd>
+						</dl>
+						<dl class="log-message">
+							<dt>消息</dt>
+							<dd>@(string.IsNullOrWhiteSpace(log.Message) ? "暂无消息" : log.Message)</dd>
 						</dl>
 					</article>
 				}
