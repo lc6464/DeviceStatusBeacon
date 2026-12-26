@@ -19,6 +19,7 @@
 	<link rel="modulepreload" href="~/js/components/agent-settings.js" />
 	<link rel="modulepreload" href="~/js/components/agent-render.js" />
 	<link rel="modulepreload" href="~/js/components/agent-chat.js" />
+	<link rel="modulepreload" href="~/js/pages/agent/provider.js" />
 }
 
 @section HeadModules {
@@ -35,7 +36,7 @@
 	<header class="page-header">
 		<hgroup>
 			<h1>智能分析</h1>
-			<p>根据你可见的设备与日志回答问题。提问、历史消息和查询结果会发送给你指定的模型服务。</p>
+			<p>根据你可见的设备与日志回答问题、分析状态。提问、历史消息和查询结果会被发送到你指定的模型服务。</p>
 		</hgroup>
 	</header>
 
@@ -62,7 +63,7 @@
 						<label for="agent-api-key" class="field__label">API Key</label>
 						<input id="agent-api-key" class="field__input" type="password" autocomplete="off" required />
 					</div>
-					<div class="subtext">密钥仅保存在当前标签页，切换接口地址后清除。</div>
+					<div class="subtext">API Key 仅保存在当前标签页，更换接口地址不会清除 API Key，请在发送前核对密钥是否适用于新地址。</div>
 				</div>
 			</details>
 
@@ -74,7 +75,7 @@
 				</div>
 				<div id="agent-session-list"></div>
 				<p id="agent-limit" class="subtext" hidden>会话已满，请先删除一个会话再新建或分叉。</p>
-				<p class="subtext">历史和草稿保存在此浏览器，退出账号后仍可查看。共用设备上请及时删除。</p>
+				<p class="subtext">历史和草稿保存在此浏览器，退出账号后仍可查看，共用设备上请及时删除。</p>
 			</details>
 		</aside>
 

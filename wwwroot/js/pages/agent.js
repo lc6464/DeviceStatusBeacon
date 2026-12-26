@@ -7,6 +7,7 @@ import {
     renderHistory, renderRound, renderSessions, sessionTitle, toolProgress
 } from "../components/agent-render.js";
 import { AgentSettings } from "../components/agent-settings.js";
+import { AgentProviderForm } from "./agent/provider.js";
 
 // 读取当前用户的对话接口配置和防伪令牌
 const root = /** @type {HTMLElement} */ (document.querySelector(".agent-page"));
@@ -20,9 +21,7 @@ const historyLimits = {
 };
 
 // 绑定模型设置、会话列表和消息输入区的控件
-const settings = new AgentSettings(userId);
-const providerPanel = /** @type {HTMLDetailsElement} */ (document.getElementById("agent-provider"));
-const modelLabel = document.getElementById("agent-model-label");
+const providerForm = new AgentProviderForm(new AgentSettings(userId));
 const list = document.getElementById("agent-session-list");
 const sessionPanel = list.closest("details");
 const create = /** @type {HTMLButtonElement} */ (document.getElementById("agent-new-session"));
@@ -110,13 +109,12 @@ function updateControls() {
     create.disabled = busy || full || store == null;
     remove.disabled = busy || summary == null;
     list.inert = busy;
-    providerPanel.inert = busy;
+    providerForm.panel.inert = busy;
     document.getElementById("agent-count").textContent = `${sessions.length} / ${maxSessions}`;
     document.getElementById("agent-limit").hidden = !full;
     editBanner.hidden = !editing || requesting;
     document.getElementById("agent-round-count").textContent = summary == null ? "" : `${summary.lastRound} / ${maxRounds} 轮`;
     document.getElementById("agent-title").textContent = summary == null ? "请选择会话" : sessionTitle(summary);
-    modelLabel.textContent = settings.modelLabel(summary);
 
     // 等待回答时允许填写下一条草稿，提交结果或切换会话时暂停输入
     input.disabled = summary == null;
@@ -355,36 +353,6 @@ async function resolvePending(restore) {
 }
 
 /**
- * 校验模型设置，已有轮次只能使用会话绑定的接口和模型
- * @returns {import("../components/agent-settings.js").Provider|null} 可发送的配置，需要用户处理时返回 null
- */
-function prepareProvider() {
-    const { summary } = activeSession;
-    // 先保存设置再校验输入，确保接口地址变更后旧密钥已经清除
-    const provider = settings.save();
-    modelLabel.textContent = settings.modelLabel(summary);
-    const invalid = settings.firstInvalidField();
-    if (invalid != null) {
-        providerPanel.open = true;
-        report("请先填写接口地址、模型名称和 API Key。", true);
-        // 提前解除设置面板的交互限制，让首个无效控件能够获得焦点
-        providerPanel.inert = false;
-        invalid.focus();
-        return null;
-    }
-    // 阻止将已有会话的历史直接发往其他接口或模型
-    if (summary.lastRound > 0 && (summary.endpoint !== provider.endpoint || summary.model !== provider.model)) {
-        showNotice("此会话绑定了其他接口或模型。请新建会话，或恢复原配置后继续。",
-            createButton({ text: "恢复原配置", className: "agent-action" }, () => {
-                settings.restore(summary);
-                sessionNotice();
-            }));
-        return null;
-    }
-    return provider;
-}
-
-/**
  * 用预览替换空会话提示或原末轮，仅改变页面显示
  * @param {import("../components/agent-round.js").RoundPreview} round 待发送的轮次
  * @param {boolean} replaceLast 是否替换末轮预览
@@ -394,7 +362,7 @@ function startPreview(round, replaceLast) {
     input.value = "";
     editing = false;
     if (compact.matches) {
-        providerPanel.open = false;
+        providerForm.panel.open = false;
         sessionPanel.open = false;
     }
     showNotice();
@@ -494,8 +462,10 @@ async function finishRequest() {
 
 /** 发送当前问题并在收到完整回答后保存本轮记录 */
 async function send() {
-    const provider = prepareProvider();
+    // 使用发送时的表单配置，后续请求会将会话历史发送给当前模型服务
+    const provider = providerForm.prepare();
     if (provider == null) {
+        report("请先填写接口地址、模型名称和 API Key。", true);
         return;
     }
 
@@ -537,11 +507,6 @@ async function send() {
     await commitAnswer(completed, preview, pending.editing);
 }
 
-// 表单内的输入事件统一保存配置并更新当前模型说明
-providerPanel.addEventListener("input", () => {
-    settings.save();
-    modelLabel.textContent = settings.modelLabel(activeSession?.summary ?? null);
-});
 remove.addEventListener("click", () => run(deleteSession));
 create.addEventListener("click", () => run(() => newSession()));
 document.getElementById("agent-cancel-edit").addEventListener("click", () => setInput(""));
@@ -563,7 +528,7 @@ composer.addEventListener("submit", async event => {
     if (!submit.disabled) {
         await run(send);
         // 将焦点移回输入框，校验失败时保留设置面板内的焦点
-        if (!providerPanel.contains(document.activeElement)) {
+        if (!providerForm.panel.contains(document.activeElement)) {
             input.focus();
         }
     }
@@ -609,8 +574,7 @@ void run(async () => {
         document.getElementById("agent-lock-warning").hidden = false;
     }
     // 恢复模型设置，未填写密钥时展开面板
-    settings.load();
-    providerPanel.open = !settings.hasKey;
+    providerForm.load();
 
     // 打开数据库后恢复当前标签页的选择，尚无会话时创建空会话
     store = await AgentStore.open(databaseName, maxRounds);

@@ -50,7 +50,6 @@
 }
 
 .agent-controls,
-.agent-layout section>header,
 .agent-edit,
 .agent-session {
     display: flex;
@@ -106,11 +105,6 @@
     white-space: nowrap;
 }
 
-.agent-layout section>header>div {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-
 .agent-session__meta,
 #agent-round-count,
 #agent-composer .button {
@@ -153,7 +147,11 @@
     height: clamp(36rem, calc(100dvh - 12rem), 62rem);
 }
 
-.agent-layout section>header {
+.agent-layout>section>header {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-md);
+    margin-bottom: 0;
     border-bottom: var(--border-width) solid var(--color-border-muted);
     padding-bottom: var(--space-lg);
 }
