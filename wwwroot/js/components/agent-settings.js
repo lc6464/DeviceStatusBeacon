@@ -10,7 +10,7 @@ const secretKey = "deviceStatusBeacon.agent.apiKey";
  * @param {Storage} storage 浏览器存储区域
  * @param {string} name 配置键名
  */
-function storedConfig(storage, name) {
+function readStoredConfig(storage, name) {
     try {
         const value = storage.getItem(name);
         return value == null ? null : JSON.parse(value);
@@ -38,12 +38,12 @@ export class AgentSettings {
      */
     load() {
         // 从本地配置恢复接口和模型，缺少配置时使用默认值
-        const config = storedConfig(localStorage, providerKey);
+        const config = readStoredConfig(localStorage, providerKey);
         const endpoint = config?.endpoint ?? "https://api.deepseek.com";
         const model = config?.model ?? "deepseek-flash";
 
         // 仅恢复当前账号的密钥，切换账号后清除原有记录
-        const secret = storedConfig(sessionStorage, secretKey);
+        const secret = readStoredConfig(sessionStorage, secretKey);
         if (secret != null && secret.userId === this.#userId) {
             return { endpoint, model, apiKey: secret.apiKey };
         }

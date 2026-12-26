@@ -4,7 +4,7 @@ import { AgentStore, maxSessions, newId } from "../components/agent-store.js";
 import { getHistory } from "../components/agent-round.js";
 import { requestRound } from "../components/agent-chat.js";
 import {
-    renderHistory, renderRound, renderSessions, sessionTitle, toolProgress
+    renderHistory, createRoundElement, renderSessions, getSessionTitle, formatToolProgress
 } from "../components/agent-render.js";
 import { AgentSettings } from "../components/agent-settings.js";
 import { AgentProviderForm } from "./agent/provider.js";
@@ -114,7 +114,7 @@ function updateControls() {
     document.getElementById("agent-limit").hidden = !full;
     editBanner.hidden = !editing || requesting;
     document.getElementById("agent-round-count").textContent = summary == null ? "" : `${summary.lastRound} / ${maxRounds} 轮`;
-    document.getElementById("agent-title").textContent = summary == null ? "请选择会话" : sessionTitle(summary);
+    document.getElementById("agent-title").textContent = summary == null ? "请选择会话" : getSessionTitle(summary);
 
     // 等待回答时允许填写下一条草稿，提交结果或切换会话时暂停输入
     input.disabled = summary == null;
@@ -287,7 +287,7 @@ async function selectSession(id) {
 
 /** 确认后删除当前会话并重新选择会话 */
 async function deleteSession() {
-    if (!confirm(`删除「${sessionTitle(activeSession.summary)}」及其全部记录和草稿？此操作无法撤销。`)) {
+    if (!confirm(`删除「${getSessionTitle(activeSession.summary)}」及其全部记录和草稿？此操作无法撤销。`)) {
         return;
     }
     await store.removeSession(activeSession.summary);
@@ -372,7 +372,7 @@ function startPreview(round, replaceLast) {
     if (activeSession.rounds.length === 0 || replaceLast) {
         chat.lastElementChild?.remove();
     }
-    const preview = renderRound(round);
+    const preview = createRoundElement(round);
     chat.append(preview);
     chat.scrollTop = chat.scrollHeight;
     report("正在发送");
@@ -392,7 +392,7 @@ function startPreview(round, replaceLast) {
 function refreshPreview(preview, round) {
     // 在替换节点前记录用户是否停留在底部附近，避免打断向上翻阅
     const follow = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 64;
-    const next = renderRound(round);
+    const next = createRoundElement(round);
     preview.replaceWith(next);
     if (follow) {
         chat.scrollTop = chat.scrollHeight;
@@ -434,7 +434,7 @@ async function commitAnswer(round, preview, replaced) {
         saved = await store.saveRound(activeSession.summary, round);
     } catch (error) {
         // 用完整回答替换进度预览，保留复制和重新加载入口
-        preview.replaceWith(renderRound(round));
+        preview.replaceWith(createRoundElement(round));
         showNotice("回答未能保存，请在离开前复制内容。",
             createButton({ text: "重新加载", className: "agent-action" }, () => run(() => selectSession(activeSession.summary.id))));
         report(getErrorMessage(error, "请检查浏览器存储权限和剩余空间。"), true);
@@ -485,7 +485,7 @@ async function send() {
         // 按事件更新进度文字和工具记录，保留每次替换后的预览节点
         completed = await requestRound(api, provider, history, round, signal, (text, toolName) => {
             if (toolName != null) {
-                report(toolProgress(toolName));
+                report(formatToolProgress(toolName));
             } else if (text != null && text !== "") {
                 report(text);
             }

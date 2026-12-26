@@ -10,11 +10,11 @@ const toolNames = {
 };
 
 /**
- * 生成工具开始执行时的进度提示
+ * 格式化工具开始执行时的进度提示
  * @param {string} name 协议中的工具名
  * @returns {string} 包含查询对象的提示文字
  */
-export function toolProgress(name) {
+export function formatToolProgress(name) {
     return `正在查询${toolNames[name] ?? "设备信息"}`;
 }
 
@@ -26,34 +26,34 @@ export function toolProgress(name) {
  * @param {string} [model] 本轮请求指定的模型名称
  * @returns {HTMLElement} 带有消息头的容器
  */
-function message(role, name, dateTime, model) {
-    const node = createElement("article", { className: `agent-message agent-message--${role}` });
-    const meta = createElement("header", { text: name });
+function createMessageContainer(role, name, dateTime, model) {
+    const container = createElement("article", { className: `agent-message agent-message--${role}` });
+    const header = createElement("header", { text: name });
     if (dateTime != null && dateTime !== "") {
-        meta.append(createTime(dateTime, "compact"));
+        header.append(createTime(dateTime, "compact"));
     }
     // 在完整回答的完成时间旁展示本轮模型
     if (model != null) {
-        meta.append(createElement("small", { text: model }));
+        header.append(createElement("small", { text: model }));
     }
-    node.append(meta);
-    return node;
+    container.append(header);
+    return container;
 }
 
 /**
- * 展示工具调用摘要，回答完成后默认折叠
+ * 创建工具调用摘要和执行明细，回答完成后默认折叠
  * @param {import("./agent-round.js").ToolExecution[]} executions 按调用顺序排列的单次工具执行记录
- * @param {boolean} pending 是否仍在等待本轮回答
+ * @param {boolean} isPending 是否仍在等待本轮回答
  * @returns {HTMLDetailsElement} 可展开的工具调用记录
  */
-function toolSummary(executions, pending) {
+function createToolDetails(executions, isPending) {
     const details = createElement("details", {
         className: "agent-tools",
-        attributes: { open: pending }
+        attributes: { open: isPending }
     });
     // 只统计明确失败的调用，等待结果的记录仍显示为查询中
-    const failures = executions.filter(execution => execution.success === false).length;
-    const summary = `工具调用 · 共 ${executions.length} 次${failures > 0 ? `，${failures} 次失败` : ""}`;
+    const failureCount = executions.filter(execution => execution.success === false).length;
+    const summary = `工具调用 · 共 ${executions.length} 次${failureCount > 0 ? `，${failureCount} 次失败` : ""}`;
     details.append(createElement("summary", { text: summary }));
     for (const execution of executions) {
         const row = createElement("div", { className: "agent-tool-execution" });
@@ -68,25 +68,26 @@ function toolSummary(executions, pending) {
 }
 
 /**
- * 以同一结构展示请求进度和最终回答
+ * 创建展示请求进度或完整回答的轮次元素
  * @param {import("./agent-round.js").RoundPreview | import("./agent-round.js").CompletedRound} round
  * @param {HTMLButtonElement[]} [controls] 回答下方的可用操作
  * @returns {HTMLDivElement} 包含问题和回答的轮次容器
  */
-export function renderRound(round, controls = []) {
-    const pair = createElement("div", { className: "agent-round" });
-    const user = message("user", "你", round.receivedAt);
+export function createRoundElement(round, controls = []) {
+    // 将用户问题和助手回答放入同一个轮次容器
+    const roundElement = createElement("div", { className: "agent-round" });
+    const user = createMessageContainer("user", "你", round.receivedAt);
     user.append(createElement("div", { className: "agent-message__text", text: round.userText }));
     // 根据完成时间区分预览和完整回答，预览期间展开工具记录
-    const completed = "completedAt" in round;
-    const assistant = completed
-        ? message("assistant", "智能助手", round.completedAt, round.model)
-        : message("assistant", "智能助手");
+    const isCompleted = "completedAt" in round;
+    const assistant = isCompleted
+        ? createMessageContainer("assistant", "智能助手", round.completedAt, round.model)
+        : createMessageContainer("assistant", "智能助手");
     if (round.toolExecutions.length > 0) {
-        assistant.append(toolSummary(round.toolExecutions, !completed));
+        assistant.append(createToolDetails(round.toolExecutions, !isCompleted));
     }
     // 仅将最后一条助手消息作为回答正文，保留中间消息供后续请求使用
-    if (completed) {
+    if (isCompleted) {
         assistant.append(createElement("div", { className: "agent-message__text", text: round.modelMessages.at(-1).content }));
     } else {
         assistant.append(createElement("div", { className: "agent-progress", text: "正在分析" }));
@@ -96,17 +97,17 @@ export function renderRound(round, controls = []) {
         actions.append(...controls);
         assistant.append(actions);
     }
-    pair.append(user, assistant);
-    return pair;
+    roundElement.append(user, assistant);
+    return roundElement;
 }
 
 /**
- * 为列表、标题栏和删除提示生成一致的会话名称
- * @param {import("./agent-store.js").SessionSummary} item 会话摘要
+ * 获取列表、标题栏和删除提示共用的会话标题
+ * @param {import("./agent-store.js").SessionSummary} summary 会话摘要
  * @returns {string} 会话标题或空会话的默认名称
  */
-export function sessionTitle(item) {
-    return item.title === "" ? "新会话" : item.title;
+export function getSessionTitle(summary) {
+    return summary.title === "" ? "新会话" : summary.title;
 }
 
 /**
@@ -118,16 +119,16 @@ export function sessionTitle(item) {
  */
 export function renderSessions(list, sessions, active, select) {
     list.replaceChildren();
-    for (const item of sessions) {
-        const title = sessionTitle(item);
+    for (const summary of sessions) {
+        const title = getSessionTitle(summary);
         list.append(createButton({
             className: "agent-session",
-            attributes: { title, "aria-current": String(active === item.id) },
+            attributes: { title, "aria-current": String(active === summary.id) },
             children: [
                 createElement("span", { className: "agent-session__title", text: title }),
-                createElement("span", { className: "agent-session__meta", text: `${item.lastRound} 轮` })
+                createElement("span", { className: "agent-session__meta", text: `${summary.lastRound} 轮` })
             ]
-        }, () => select(item.id)));
+        }, () => select(summary.id)));
     }
     // 重新生成列表后滚动到当前会话，避免选中项落在可视区域下方
     const selected = /** @type {HTMLElement} */ (list.querySelector('[aria-current="true"]'));
@@ -183,7 +184,7 @@ export function renderHistory(chat, rounds, canEdit, { suggest, fork, edit, remo
             buttons.push(createButton({ text: "编辑问题", className: "agent-action" }, () => edit(round.userText)));
             buttons.push(createButton({ text: "删除本轮", className: "agent-action agent-delete" }, remove));
         }
-        chat.append(renderRound(round, buttons));
+        chat.append(createRoundElement(round, buttons));
     }
     // 长回答从开头展示，短回答与对应的用户问题一起留在视野内
     const answer = /** @type {HTMLElement} */ (chat.lastElementChild?.querySelector(".agent-message--assistant"));
