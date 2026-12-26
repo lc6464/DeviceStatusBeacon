@@ -17,7 +17,7 @@ public sealed class DisplayNameUserClaimsPrincipalFactory(
 		var identity = await base.GenerateClaimsAsync(user);
 
 		// 如果用户具有显示名称，则将其添加到当前登录主体的声明中，供后续查询会话使用
-		if (!string.IsNullOrWhiteSpace(user.DisplayName)) {
+		if (user.DisplayName is not null) {
 			// 先移除原有的显示名称声明，提前转为数组避免修改集合时枚举器失效
 			foreach (var claim in identity.FindAll(ClaimTypes.GivenName).ToArray()) {
 				identity.RemoveClaim(claim);

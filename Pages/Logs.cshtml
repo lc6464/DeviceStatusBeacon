@@ -187,7 +187,7 @@
 								aria-label="查看日志 @log.OnlineLogId 的详情">详情</button>
 						<a asp-page="/Devices/Details"
 						   asp-route-deviceName="@log.DeviceName"
-						   class="entity-identity__name entity-identity__link">@log.DeviceName</a>
+						   class="entity-link">@log.DeviceName</a>
 						<dl class="log-source">
 							<dt>来源</dt>
 							<dd>@(log.ReporterRemoteAddress?.ToString() ?? "未知")</dd>

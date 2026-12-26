@@ -29,7 +29,7 @@
 			</div>
 			<div>
 				<dt>显示名称</dt>
-				<dd>@(string.IsNullOrWhiteSpace(session.DisplayName) ? "未设置" : session.DisplayName)</dd>
+				<dd>@(session.DisplayName ?? "未设置")</dd>
 			</div>
 			<div>
 				<dt>角色</dt>

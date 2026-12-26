@@ -135,14 +135,7 @@
 
 							<tr>
 								<td>
-									<div class="entity-identity">
-										@if (!string.IsNullOrWhiteSpace(device.DisplayName)) {
-											<span class="entity-identity__display">@device.DisplayName</span>
-										}
-										<a asp-page="/Devices/Details"
-										   asp-route-deviceName="@device.DeviceName"
-										   class="entity-identity__name entity-identity__link">@device.DeviceName</a>
-									</div>
+									@device.ToIdentityElement(Url)
 								</td>
 								<td>
 									<span class="status-pill @(device.Enabled ? "status-pill--success" : "status-pill--muted")">@(device.Enabled ? "启用" : "停用")</span>

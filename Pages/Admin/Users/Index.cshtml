@@ -122,14 +122,7 @@
 						@foreach (var user in Model.PageData.Users) {
 							<tr>
 								<td>
-									<div class="entity-identity">
-										@if (!string.IsNullOrWhiteSpace(user.DisplayName)) {
-											<span class="entity-identity__display">@user.DisplayName</span>
-										}
-										<a asp-page="/Admin/Users/Settings"
-										   asp-route-userName="@user.UserName"
-										   class="entity-identity__name entity-identity__link">@user.UserName</a>
-									</div>
+									@user.ToIdentityElement(Url)
 								</td>
 								<td>@(user.Role?.ToString() ?? "未设置")</td>
 								<td>@user.AuthorizedDeviceCount</td>

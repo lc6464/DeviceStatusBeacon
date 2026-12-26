@@ -49,13 +49,7 @@
 
 	<section class="panel">
 		<div class="device-detail">
-			<div class="entity-identity entity-identity--detail">
-				<span class="entity-identity__id">@device.DeviceId</span>
-				@if (!string.IsNullOrWhiteSpace(device.DisplayName)) {
-					<span class="entity-identity__display">@device.DisplayName</span>
-				}
-				<span class="entity-identity__name">@device.DeviceName</span>
-			</div>
+			@device.ToIdentityElement(includeId: true)
 			<dl class="info-list">
 				<div>
 					<dt>最近上报时间</dt>

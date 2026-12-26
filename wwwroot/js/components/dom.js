@@ -105,12 +105,15 @@ export function createLabel(control, options) {
  */
 export function createEntityIdentity(name, displayName, href) {
     const identity = createElement("div", { className: "entity-identity" });
-    if (displayName != null && displayName !== "") {
-        identity.append(createElement("span", { className: "entity-identity__display", text: displayName }));
+    // 将已设置的显示名称放在原始名称之前，与 Razor Pages 保持一致
+    if (displayName != null) {
+        identity.append(createElement("strong", { text: displayName }));
     }
+
+    // 为原始名称添加链接，未提供地址时显示纯文本
     identity.append(href == null
-        ? createElement("span", { className: "entity-identity__name", text: name })
-        : createElement("a", { className: "entity-identity__name entity-identity__link", text: name, attributes: { href } }));
+        ? createElement("span", { text: name })
+        : createElement("a", { className: "entity-link", text: name, attributes: { href } }));
     return identity;
 }
 

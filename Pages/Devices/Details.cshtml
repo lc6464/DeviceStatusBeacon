@@ -2,7 +2,7 @@
 @model DeviceStatusBeacon.Pages.Devices.DetailsModel
 @{
 	var device = Model.Device;
-	var deviceNameToDisplay = string.IsNullOrWhiteSpace(device.DisplayName) ? device.DeviceName : device.DisplayName;
+	var deviceNameToDisplay = device.DisplayName ?? device.DeviceName;
 	ViewData["Title"] = $"{deviceNameToDisplay} - 设备详情";
 }
 
@@ -33,13 +33,7 @@
 	<section class="panel">
 		<div class="device-detail">
 			<header>
-				<div class="entity-identity entity-identity--detail">
-					<span class="entity-identity__id">@device.DeviceId</span>
-					@if (!string.IsNullOrWhiteSpace(device.DisplayName)) {
-						<span class="entity-identity__display">@device.DisplayName</span>
-					}
-					<span class="entity-identity__name">@device.DeviceName</span>
-				</div>
+				@device.ToIdentityElement(includeId: true)
 				<div class="meta-row">
 					<span class="status-pill @(device.Enabled ? "status-pill--success" : "status-pill--muted")">@(device.Enabled ? "启用" : "停用")</span>
 				</div>

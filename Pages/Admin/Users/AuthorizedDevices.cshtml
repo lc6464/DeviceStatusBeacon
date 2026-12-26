@@ -43,13 +43,7 @@
 
 	<section class="panel">
 		<div class="admin-detail">
-			<div class="entity-identity entity-identity--detail">
-				<span class="entity-identity__id">@user.UserId</span>
-				@if (!string.IsNullOrWhiteSpace(user.DisplayName)) {
-					<span class="entity-identity__display">@user.DisplayName</span>
-				}
-				<span class="entity-identity__name">@user.UserName</span>
-			</div>
+			@user.ToIdentityElement(includeId: true)
 			<dl class="info-list">
 				<div>
 					<dt>角色</dt>
