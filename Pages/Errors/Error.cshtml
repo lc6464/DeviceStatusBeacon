@@ -10,17 +10,17 @@
 		<p class="panel__text">@Model.Description</p>
 
 		<dl class="info-list">
-			<div class="info-list__row">
+			<div>
 				<dt>HTTP 状态码</dt>
 				<dd class="code-text">@Model.OriginalStatusCode</dd>
 			</div>
 			@if (!string.IsNullOrWhiteSpace(Model.OriginalPathAndQuery)) {
-				<div class="info-list__row">
+				<div>
 					<dt>原始目标</dt>
 					<dd class="code-text">@Model.OriginalPathAndQuery</dd>
 				</div>
 			}
-			<div class="info-list__row">
+			<div>
 				<dt>请求标识</dt>
 				<dd class="code-text">@Model.RequestId</dd>
 			</div>

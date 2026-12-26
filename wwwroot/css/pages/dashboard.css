@@ -3,7 +3,7 @@
     align-content: start;
 }
 
-.metric-card__label {
+.metric-card>span {
     display: block;
     color: var(--color-fg-subtle);
     font-size: 0.8rem;
@@ -12,7 +12,7 @@
     text-transform: uppercase;
 }
 
-.metric-card__value {
+.metric-card>strong {
     display: block;
     margin-top: var(--space-md);
     font-size: 1.85rem;
@@ -26,7 +26,7 @@
     align-items: stretch;
 }
 
-.dashboard-overview > .panel {
+.dashboard-overview>.panel {
     height: 100%;
 }
 
@@ -40,7 +40,7 @@
     gap: var(--space-lg);
 }
 
-.dashboard-metrics-panel > h2 {
+.dashboard-metrics-panel>h2 {
     margin-bottom: 0;
 }
 
@@ -56,7 +56,7 @@
     gap: var(--space-xl);
 }
 
-.dashboard-activity__note {
+#dashboard-activity>p {
     margin: 0;
     font-size: 0.9rem;
 }
@@ -66,65 +66,61 @@
     gap: var(--space-md);
 }
 
-.dashboard-activity-item {
+.dashboard-activity-list>article {
     display: grid;
-    gap: var(--space-lg);
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--space-lg) var(--space-xl);
     padding: var(--space-lg);
     border: var(--border-width) solid var(--color-border-default);
     border-radius: var(--radius-medium);
     background: var(--color-canvas-inset);
 }
 
-.dashboard-activity-item__main {
-    display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: var(--space-xl);
-}
-
-.dashboard-activity-item__identity {
+.dashboard-activity-list header {
     display: flex;
     align-items: center;
     gap: var(--space-lg);
     min-width: 0;
 }
 
-.dashboard-activity-item__identity .status-pill {
+.dashboard-activity-list header .status-pill {
     flex: 0 0 auto;
     white-space: nowrap;
 }
 
-.dashboard-activity-item__identity .entity-identity {
+.dashboard-activity-list header .entity-identity {
     flex: 1;
     margin-bottom: 0;
 }
 
-.dashboard-activity-item__summary {
+.activity-summary {
     display: grid;
     align-items: center;
     grid-template-columns: 8em 1fr;
     font-size: 0.9rem;
 }
 
-.dashboard-activity-item__summary > :last-child {
+.activity-summary>div {
     justify-self: end;
 }
 
-.dashboard-activity-item__summary > a:hover {
+.activity-summary>a:hover {
     text-decoration: underline;
     text-underline-offset: 0.15em;
 }
 
-.dashboard-activity-item__summary > a:focus-visible {
+.activity-summary>a:focus-visible {
     outline: var(--focus-width) solid var(--color-accent-emphasis);
     outline-offset: var(--focus-width);
 }
 
-.dashboard-activity-item__summary > *,
-.dashboard-activity-item__details > * {
+.activity-summary>*,
+.activity-addresses>* {
     min-width: 0;
 }
 
-.dashboard-activity-item__details {
+.activity-addresses {
+    grid-column: 1 / -1;
     display: grid;
     align-items: center;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -137,18 +133,18 @@
         grid-template-columns: 1fr;
     }
 
-    .dashboard-activity-item__details {
+    .activity-addresses {
         grid-template-columns: 1fr;
     }
 }
 
 @media (max-width: 40em) {
-    .dashboard-activity-item__main {
+    .dashboard-activity-list>article {
         grid-template-columns: 1fr;
         gap: var(--space-lg);
     }
 
-    .dashboard-activity-item__identity {
+    .dashboard-activity-list header {
         align-items: start;
     }
 
@@ -156,29 +152,29 @@
         grid-template-columns: 1fr;
     }
 
-    .dashboard-activity-item__summary {
+    .activity-summary {
         grid-template-columns: 1fr;
         justify-content: stretch;
         gap: var(--space-lg);
     }
 
-    .dashboard-activity-item__summary > :last-child {
+    .activity-summary>div {
         justify-self: stretch;
     }
 
-    .dashboard-activity-item__details {
+    .activity-addresses {
         gap: var(--space-lg);
     }
 
-    .dashboard-activity-item__summary > *,
-    .dashboard-activity-item__details > * {
+    .activity-summary>*,
+    .activity-addresses>* {
         display: grid;
         grid-template-columns: 6em minmax(0, 1fr);
         align-items: baseline;
         gap: var(--space-md);
     }
 
-    .dashboard-activity-item .detail-label {
+    .dashboard-activity-list .detail-label {
         margin-right: 0;
     }
 }

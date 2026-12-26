@@ -43,21 +43,19 @@
 
 	<section class="panel">
 		<div class="admin-detail">
-			<div class="admin-detail__summary">
-				<div class="entity-identity entity-identity--detail">
-					<span class="entity-identity__id">@user.UserId</span>
-					@if (!string.IsNullOrWhiteSpace(user.DisplayName)) {
-						<span class="entity-identity__display">@user.DisplayName</span>
-					}
-					<span class="entity-identity__name">@user.UserName</span>
-				</div>
+			<div class="entity-identity entity-identity--detail">
+				<span class="entity-identity__id">@user.UserId</span>
+				@if (!string.IsNullOrWhiteSpace(user.DisplayName)) {
+					<span class="entity-identity__display">@user.DisplayName</span>
+				}
+				<span class="entity-identity__name">@user.UserName</span>
 			</div>
-			<dl class="info-list admin-detail__info">
-				<div class="info-list__row">
+			<dl class="info-list">
+				<div>
 					<dt>角色</dt>
 					<dd>@(user.Role?.ToString() ?? "未设置")</dd>
 				</div>
-				<div class="info-list__row">
+				<div>
 					<dt>授权说明</dt>
 					<dd>
 						@if (isLimited) {

@@ -75,12 +75,12 @@
     align-items: start;
 }
 
-.device-detail__summary {
+.device-detail>header {
     display: grid;
     gap: var(--space-lg);
 }
 
-.device-detail__info {
+.device-detail>dl {
     min-width: 0;
 }
 
@@ -112,12 +112,12 @@
     background: var(--color-canvas-inset);
 }
 
-.settings-action-row__title {
+.settings-action-row strong {
     font-weight: 650;
 }
 
-.settings-action-row__text {
-    margin-top: var(--space-xs);
+.settings-action-row p {
+    margin: var(--space-xs) 0 0;
     color: var(--color-fg-muted);
     font-size: 0.92rem;
 }
@@ -131,11 +131,11 @@
     gap: var(--space-md);
 }
 
-.secret-key-notice__title {
+.secret-key-notice>strong {
     font-weight: 650;
 }
 
-.secret-key-notice__value {
+.secret-key-notice>code {
     display: block;
     overflow-wrap: anywhere;
     white-space: normal;
@@ -199,7 +199,7 @@
     justify-self: stretch;
 }
 
-.device-log-item__source > :not(.detail-label) {
+.device-log-item__source> :not(.detail-label) {
     color: var(--color-fg-default);
 }
 

@@ -42,25 +42,23 @@
 
 	<section class="panel">
 		<div class="admin-detail">
-			<div class="admin-detail__summary">
-				<div class="entity-identity entity-identity--detail">
-					<span class="entity-identity__id">@user.UserId</span>
-					@if (!string.IsNullOrWhiteSpace(user.DisplayName)) {
-						<span class="entity-identity__display">@user.DisplayName</span>
-					}
-					<span class="entity-identity__name">@user.UserName</span>
-				</div>
+			<div class="entity-identity entity-identity--detail">
+				<span class="entity-identity__id">@user.UserId</span>
+				@if (!string.IsNullOrWhiteSpace(user.DisplayName)) {
+					<span class="entity-identity__display">@user.DisplayName</span>
+				}
+				<span class="entity-identity__name">@user.UserName</span>
 			</div>
-			<dl class="info-list admin-detail__info">
-				<div class="info-list__row">
+			<dl class="info-list">
+				<div>
 					<dt>角色</dt>
 					<dd>@(user.Role?.ToString() ?? "未设置")</dd>
 				</div>
-				<div class="info-list__row">
+				<div>
 					<dt>授权设备</dt>
 					<dd>@user.AuthorizedDeviceCount</dd>
 				</div>
-				<div class="info-list__row">
+				<div>
 					<dt>API 凭据</dt>
 					<dd>@user.ApiCredentialCount</dd>
 				</div>
@@ -168,14 +166,8 @@
 			  data-confirm-button-text="继续删除"
 			  data-confirm-variant="danger">
 			<div>
-				<div class="settings-action-row__title">删除用户</div>
-				<div class="settings-action-row__text">
-					@if (isCurrentUser) {
-						<span>不能在当前管理会话中删除自己。</span>
-					} else {
-						<span>删除用户会同时移除其登录账户和关联数据，该操作无法撤销。</span>
-					}
-				</div>
+				<strong>删除用户</strong>
+				<p>@(isCurrentUser ? "不能在当前管理会话中删除自己。" : "删除用户会同时移除其登录账户和关联数据，该操作无法撤销。")</p>
 			</div>
 			<input type="hidden" name="DeleteConfirmationUserName" data-delete-confirmation-input />
 			<button type="submit"

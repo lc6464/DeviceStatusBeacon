@@ -23,15 +23,15 @@
 	<section class="panel">
 		<h2>当前账号</h2>
 		<dl class="info-list">
-			<div class="info-list__row">
+			<div>
 				<dt>用户名</dt>
 				<dd>@session.UserName</dd>
 			</div>
-			<div class="info-list__row">
+			<div>
 				<dt>显示名称</dt>
 				<dd>@(string.IsNullOrWhiteSpace(session.DisplayName) ? "未设置" : session.DisplayName)</dd>
 			</div>
-			<div class="info-list__row">
+			<div>
 				<dt>角色</dt>
 				<dd>@(session.Role?.ToString() ?? "未绑定角色")</dd>
 			</div>

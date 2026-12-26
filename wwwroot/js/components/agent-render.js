@@ -56,9 +56,9 @@ function createToolDetails(executions, isPending) {
     const summary = `工具调用 · 共 ${executions.length} 次${failureCount > 0 ? `，${failureCount} 次失败` : ""}`;
     details.append(createElement("summary", { text: summary }));
     for (const execution of executions) {
-        const row = createElement("div", { className: "agent-tool-execution" });
+        const row = createElement("div");
         const label = execution.success === null ? "查询中" : execution.success ? "完成" : "失败";
-        row.classList.toggle("agent-tool-execution--failed", execution.success === false);
+        row.classList.toggle("agent-error", execution.success === false);
         row.append(createElement("strong", { text: toolNames[execution.name] ?? execution.name }),
             createElement("span", { text: execution.summary == null || execution.summary === "" ? label : execution.summary }),
             createElement("small", { text: execution.success === null ? "" : `${execution.elapsedMs} ms` }));
@@ -77,7 +77,7 @@ export function createRoundElement(round, controls = []) {
     // 将用户问题和助手回答放入同一个轮次容器
     const roundElement = createElement("div", { className: "agent-round" });
     const user = createMessageContainer("user", "你", round.receivedAt);
-    user.append(createElement("div", { className: "agent-message__text", text: round.userText }));
+    user.append(createElement("p", { text: round.userText }));
     // 根据完成时间区分预览和完整回答，预览期间展开工具记录
     const isCompleted = "completedAt" in round;
     const assistant = isCompleted
@@ -88,9 +88,9 @@ export function createRoundElement(round, controls = []) {
     }
     // 仅将最后一条助手消息作为回答正文，保留中间消息供后续请求使用
     if (isCompleted) {
-        assistant.append(createElement("div", { className: "agent-message__text", text: round.modelMessages.at(-1).content }));
+        assistant.append(createElement("p", { text: round.modelMessages.at(-1).content }));
     } else {
-        assistant.append(createElement("div", { className: "agent-progress", text: "正在分析" }));
+        assistant.append(createElement("small", { text: "正在分析" }));
     }
     if (controls.length > 0) {
         const actions = createElement("footer");
@@ -125,8 +125,8 @@ export function renderSessions(list, sessions, active, select) {
             className: "agent-session",
             attributes: { title, "aria-current": String(active === summary.id) },
             children: [
-                createElement("span", { className: "agent-session__title", text: title }),
-                createElement("span", { className: "agent-session__meta", text: `${summary.lastRound} 轮` })
+                createElement("span", { text: title }),
+                createElement("small", { text: `${summary.lastRound} 轮` })
             ]
         }, () => select(summary.id)));
     }
@@ -155,7 +155,7 @@ export function renderHistory(chat, rounds, canEdit, { suggest, fork, edit, remo
         empty.append(createElement("h3", { text: "想了解哪些设备？" }),
             createElement("p", { className: "subtext", text: "选择一个问题开始，或在下方直接提问。" }));
         for (const question of ["最近有哪些设备上报了状态？", "汇总设备的启用和近期活跃情况。", "查看最近上报的设备及其日志。"]) {
-            empty.append(createButton({ text: question, className: "agent-suggestion" }, () => suggest(question)));
+            empty.append(createButton({ text: question }, () => suggest(question)));
         }
         chat.append(empty);
         return;

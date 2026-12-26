@@ -30,19 +30,19 @@
 		<article class="panel dashboard-account-panel">
 			<h2>账户信息</h2>
 			<dl class="info-list">
-				<div class="info-list__row">
+				<div>
 					<dt>用户名</dt>
 					<dd>@session.UserName</dd>
 				</div>
-				<div class="info-list__row">
+				<div>
 					<dt>显示名称</dt>
 					<dd>@(string.IsNullOrWhiteSpace(session.DisplayName) ? "未设置" : session.DisplayName)</dd>
 				</div>
-				<div class="info-list__row">
+				<div>
 					<dt>角色</dt>
 					<dd>@(session.Role?.ToString() ?? "未绑定角色")</dd>
 				</div>
-				<div class="info-list__row">
+				<div>
 					<dt>查询范围</dt>
 					<dd>@session.Role.GetDeviceQueryScopeText()</dd>
 				</div>
@@ -53,20 +53,20 @@
 			<h2>活动概览</h2>
 			<div class="dashboard-metric-grid">
 				<article class="panel metric-card">
-					<span class="metric-card__label">可见设备</span>
-					<strong class="metric-card__value">@Model.Overview.AccessibleDeviceCount</strong>
+					<span>可见设备</span>
+					<strong>@Model.Overview.AccessibleDeviceCount</strong>
 				</article>
 				<article class="panel metric-card">
-					<span class="metric-card__label">启用设备</span>
-					<strong class="metric-card__value">@Model.Overview.EnabledDeviceCount</strong>
+					<span>启用设备</span>
+					<strong>@Model.Overview.EnabledDeviceCount</strong>
 				</article>
 				<article class="panel metric-card">
-					<span class="metric-card__label">近期活跃设备</span>
-					<strong class="metric-card__value">@Model.Overview.RecentActiveDeviceCount</strong>
+					<span>近期活跃设备</span>
+					<strong>@Model.Overview.RecentActiveDeviceCount</strong>
 				</article>
 				<article class="panel metric-card">
-					<span class="metric-card__label">可见日志</span>
-					<strong class="metric-card__value" id="dashboard-total-log-count">-</strong>
+					<span>可见日志</span>
+					<strong id="dashboard-total-log-count">-</strong>
 				</article>
 			</div>
 		</article>

@@ -459,7 +459,7 @@ code {
     margin-top: var(--space-xl);
 }
 
-.info-list__row {
+.info-list>div {
     display: grid;
     align-items: center;
     grid-template-columns: var(--info-label-width) minmax(0, 1fr);
@@ -468,18 +468,18 @@ code {
     border-top: var(--border-width) solid var(--color-border-muted);
 }
 
-.info-list__row:first-child {
+.info-list>div:first-child {
     padding-top: 0;
     border-top: 0;
 }
 
-.info-list__row dt {
+.info-list>div>dt {
     color: var(--color-fg-subtle);
     font-size: 0.9rem;
     font-weight: 600;
 }
 
-.info-list__row dd {
+.info-list>div>dd {
     margin: 0;
     overflow-wrap: anywhere;
 }
@@ -590,7 +590,7 @@ code {
         align-items: flex-start;
     }
 
-    .info-list__row {
+    .info-list>div {
         grid-template-columns: 1fr;
         gap: var(--space-md);
     }

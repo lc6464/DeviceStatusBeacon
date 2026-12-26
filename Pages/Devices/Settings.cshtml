@@ -42,24 +42,22 @@
 	}
 	@if (!string.IsNullOrWhiteSpace(Model.ResetSecretKey)) {
 		<div class="notice notice--danger secret-key-notice">
-			<div class="secret-key-notice__title">操作密钥只会显示这一次，请妥善保存，避免泄露或遗失。</div>
-			<code class="secret-key-notice__value">@Model.ResetSecretKey</code>
+			<strong>操作密钥只会显示这一次，请妥善保存，避免泄露或遗失。</strong>
+			<code>@Model.ResetSecretKey</code>
 		</div>
 	}
 
 	<section class="panel">
 		<div class="device-detail">
-			<div class="device-detail__summary">
-				<div class="entity-identity entity-identity--detail">
-					<span class="entity-identity__id">@device.DeviceId</span>
-					@if (!string.IsNullOrWhiteSpace(device.DisplayName)) {
-						<span class="entity-identity__display">@device.DisplayName</span>
-					}
-					<span class="entity-identity__name">@device.DeviceName</span>
-				</div>
+			<div class="entity-identity entity-identity--detail">
+				<span class="entity-identity__id">@device.DeviceId</span>
+				@if (!string.IsNullOrWhiteSpace(device.DisplayName)) {
+					<span class="entity-identity__display">@device.DisplayName</span>
+				}
+				<span class="entity-identity__name">@device.DeviceName</span>
 			</div>
-			<dl class="info-list device-detail__info">
-				<div class="info-list__row">
+			<dl class="info-list">
+				<div>
 					<dt>最近上报时间</dt>
 					<dd>
 						@if (device.LatestLogTime is DateTime latestLogTime) {
@@ -69,7 +67,7 @@
 						}
 					</dd>
 				</div>
-				<div class="info-list__row">
+				<div>
 					<dt>启用状态</dt>
 					<dd>
 						<span class="status-pill @(device.Enabled ? "status-pill--success" : "status-pill--muted")">@(device.Enabled ? "启用" : "停用")</span>
@@ -133,8 +131,8 @@
 				  data-confirm-message="@(device.Enabled ? "停用后该设备不能继续提交日志。" : "启用后该设备可以继续提交日志。")"
 				  data-confirm-button-text="确认@(device.Enabled ? "停用" : "启用")">
 				<div>
-					<div class="settings-action-row__title">启用状态</div>
-					<div class="settings-action-row__text">当前状态为 @(device.Enabled ? "启用" : "停用")。</div>
+					<strong>启用状态</strong>
+					<p>当前状态为 @(device.Enabled ? "启用" : "停用")。</p>
 				</div>
 				<input type="hidden" name="Enabled" value="@((!device.Enabled).ToLowerString())" />
 				<button type="submit" class="button button--secondary">@(device.Enabled ? "停用设备" : "启用设备")</button>
@@ -161,8 +159,8 @@
 				  data-confirm-button-text="确认重置"
 				  data-confirm-variant="danger">
 				<div>
-					<div class="settings-action-row__title">重置操作密钥</div>
-					<div class="settings-action-row__text">生成新的设备操作密钥，并使旧密钥失效。</div>
+					<strong>重置操作密钥</strong>
+					<p>生成新的设备操作密钥，并使旧密钥失效。</p>
 				</div>
 				<button type="submit" class="button button--danger">重置密钥</button>
 			</form>
@@ -180,14 +178,8 @@
 				  data-confirm-button-text="继续删除"
 				  data-confirm-variant="danger">
 				<div>
-					<div class="settings-action-row__title">删除设备</div>
-					<div class="settings-action-row__text">
-						@if (canDelete) {
-							<span>删除设备会移除该设备、关联日志及所有相关数据，该操作无法撤销。</span>
-						} else {
-							<span>@deleteBlockingMessage</span>
-						}
-					</div>
+					<strong>删除设备</strong>
+					<p>@(canDelete ? "删除设备会移除该设备、关联日志及所有相关数据，该操作无法撤销。" : deleteBlockingMessage)</p>
 				</div>
 				<input type="hidden" name="DeleteConfirmationDeviceName" data-delete-confirmation-input />
 				<button type="submit"

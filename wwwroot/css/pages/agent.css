@@ -28,7 +28,7 @@
 
 .agent-page .subtext,
 #agent-round-count,
-.agent-session__meta,
+.agent-session>small,
 .agent-action,
 .agent-message>header {
     font-size: 0.875rem;
@@ -71,7 +71,7 @@
 
 .agent-session,
 .agent-action,
-.agent-suggestion {
+.agent-empty>button {
     border: 0;
     background: transparent;
     color: inherit;
@@ -81,14 +81,14 @@
 }
 
 .agent-session,
-.agent-suggestion {
+.agent-empty>button {
     font-size: 0.93rem;
     border-radius: var(--radius-medium);
     padding: var(--space-md) var(--space-lg);
 }
 
 .agent-session:hover,
-.agent-suggestion:hover {
+.agent-empty>button:hover {
     background: var(--color-canvas-inset);
 }
 
@@ -98,14 +98,14 @@
     font-weight: 600;
 }
 
-.agent-session__title,
+.agent-session>span,
 #agent-title {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 
-.agent-session__meta,
+.agent-session>small,
 #agent-round-count,
 #agent-composer .button {
     flex-shrink: 0;
@@ -122,8 +122,7 @@
 }
 
 .agent-action.agent-delete,
-.agent-page .agent-error,
-.agent-tool-execution--failed {
+.agent-page .agent-error {
     color: var(--color-danger-fg);
 }
 
@@ -186,7 +185,7 @@
     margin-bottom: var(--space-md);
 }
 
-.agent-suggestion {
+.agent-empty>button {
     border: var(--border-width) solid var(--color-border-default);
     color: var(--color-accent-fg);
     text-align: center;
@@ -222,13 +221,14 @@
 
 .agent-message>header>time,
 .agent-message>header>small,
-.agent-progress {
+.agent-message>small {
     color: var(--color-fg-muted);
     font-weight: 400;
     font-size: 0.84rem;
 }
 
-.agent-message__text {
+.agent-message>p {
+    margin: 0;
     white-space: pre-wrap;
     line-height: 1.7;
 }
@@ -243,7 +243,7 @@
     color: var(--color-fg-muted);
 }
 
-.agent-tool-execution {
+.agent-tools>div {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--space-md);
@@ -297,7 +297,7 @@
         max-width: 100%;
     }
 
-    .agent-tool-execution {
+    .agent-tools>div {
         grid-template-columns: minmax(0, 1fr);
         gap: var(--space-xs);
     }

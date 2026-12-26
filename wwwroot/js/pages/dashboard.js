@@ -1,5 +1,16 @@
 import { createElement, createEntityIdentity, createNotice, createTime } from "../components/dom.js";
 
+/**
+ * @typedef {object} DeviceActivitySummary 近期设备活动摘要
+ * @property {string} deviceName
+ * @property {string|null} displayName
+ * @property {boolean} enabled
+ * @property {string} latestLogTime
+ * @property {string[]} latestReportedAddresses
+ * @property {string|null} latestReporterRemoteAddress
+ * @property {number} recentLogCount
+ */
+
 const activityTarget = document.getElementById("dashboard-activity");
 const totalLogCountTarget = document.getElementById("dashboard-total-log-count");
 const pageHeader = document.querySelector(".page-header");
@@ -54,18 +65,23 @@ function renderDashboardActivity(data) {
 
     // 设备日志入口统一使用精确匹配，全局日志入口不附加设备筛选条件
     url.searchParams.set("exact", "true");
-    activityTarget.replaceChildren(renderRecentDeviceActivities(recentDeviceActivities, url.href));
+    activityTarget.replaceChildren(createRecentDeviceList(recentDeviceActivities, url.href));
     if (data.hasMoreDeviceActivities) {
         activityTarget.append(createElement("p", {
-            className: "dashboard-activity__note subtext",
+            className: "subtext",
             text: `此列表仅展示最近活动的 ${recentDeviceActivities.length} 台设备，可通过页面右上角按钮查询更多日志。`
         }));
     }
     pageHeader.append(logShortcut);
 }
 
-/** 创建近期活跃设备列表或空状态提示 */
-function renderRecentDeviceActivities(devices, recentLogsUrl) {
+/**
+ * 创建近期活跃设备列表或空状态提示
+ * @param {DeviceActivitySummary[]} devices 近期有活动的设备
+ * @param {string} recentLogsUrl 已限定时间范围和精确匹配的日志地址
+ * @returns {HTMLDivElement} 设备列表或空状态提示
+ */
+function createRecentDeviceList(devices, recentLogsUrl) {
     if (devices.length === 0) {
         return createElement("div", { className: "empty-state", text: "近期暂无设备活动。" });
     }
@@ -85,48 +101,35 @@ function renderRecentDeviceActivities(devices, recentLogsUrl) {
         const reportedAddresses = device.latestReportedAddresses;
         const latestReportedAddresses = reportedAddresses.slice(0, 2).join(", ");
 
-        // 使用 textContent 路径组装纯文本字段，避免依赖模板拼接和 HTML 转义
-        const article = createElement("article", {
-            className: "dashboard-activity-item",
+        // 将设备状态和名称放在卡片头部，与日志摘要并排显示
+        const header = createElement("header", {
             children: [
-                createElement("div", {
-                    className: "dashboard-activity-item__main",
-                    children: [
-                        createElement("div", {
-                            className: "dashboard-activity-item__identity",
-                            children: [
-                                createElement("span", {
-                                    className: `status-pill ${enabledClass}`,
-                                    text: enabledText
-                                }),
-                                createEntityIdentity(deviceName, device.displayName, deviceDetailsUrl)
-                            ]
-                        }),
-                        createElement("div", {
-                            className: "dashboard-activity-item__summary",
-                            children: [
-                                createLabeledDetail("近期日志", device.recentLogCount, { href: deviceLogsUrl.href }),
-                                createLabeledDetail("最近上报时间", createTime(device.latestLogTime))
-                            ]
-                        })
-                    ]
-                }),
-                createElement("div", {
-                    className: "dashboard-activity-item__details",
-                    children: [
-                        createLabeledDetail("最近地址", latestReportedAddresses, {
-                            valueClassName: "network-address",
-                            overflowText: reportedAddresses.length > 2 ? "..." : null
-                        }),
-                        createLabeledDetail("来源地址", latestReporterRemoteAddress, {
-                            valueClassName: "network-address"
-                        })
-                    ]
-                })
+                createElement("span", { className: `status-pill ${enabledClass}`, text: enabledText }),
+                createEntityIdentity(deviceName, device.displayName, deviceDetailsUrl)
+            ]
+        });
+        const summary = createElement("div", {
+            className: "activity-summary",
+            children: [
+                createLabeledDetail("近期日志", device.recentLogCount, { href: deviceLogsUrl.href }),
+                createLabeledDetail("最近上报时间", createTime(device.latestLogTime))
             ]
         });
 
-        list.append(article);
+        // 单独排列最近上报的地址和来源地址，窄屏时允许两项分行
+        const addresses = createElement("div", {
+            className: "activity-addresses",
+            children: [
+                createLabeledDetail("最近地址", latestReportedAddresses, {
+                    valueClassName: "network-address",
+                    overflowText: reportedAddresses.length > 2 ? "..." : null
+                }),
+                createLabeledDetail("来源地址", latestReporterRemoteAddress, {
+                    valueClassName: "network-address"
+                })
+            ]
+        });
+        list.append(createElement("article", { children: [header, summary, addresses] }));
     }
 
     return list;

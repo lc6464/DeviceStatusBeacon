@@ -10,50 +10,48 @@
 
 <div class="page">
 	<section class="hero-panel">
-		<div class="hero-panel__content">
-			<h1 class="hero-panel__title">设备状态信标</h1>
-			<p class="hero-panel__summary">记录设备最近上报、地址与运行状态，帮助在内网或多设备环境中快速确认设备是否在线。</p>
-			<div class="button-row">
-				<a asp-page="/Account/Login" class="button button--primary">登录系统</a>
-			</div>
-		</div>
-		<aside class="hero-panel__aside">
-			<dl class="hero-stat-list">
-				<div class="hero-stat">
-					<dt class="hero-stat__label">适用场景</dt>
-					<dd class="hero-stat__value">设备值守、状态确认、短期排障</dd>
+		<header>
+			<h1>设备状态信标</h1>
+			<p>记录设备最近上报、地址与运行状态，帮助在内网或多设备环境中快速确认设备是否在线。</p>
+			<a asp-page="/Account/Login" class="button button--primary">登录系统</a>
+		</header>
+		<aside>
+			<dl>
+				<div>
+					<dt>适用场景</dt>
+					<dd>设备值守、状态确认、短期排障</dd>
 				</div>
-				<div class="hero-stat">
-					<dt class="hero-stat__label">数据重点</dt>
-					<dd class="hero-stat__value">最近上报时间、地址、来源与消息</dd>
+				<div>
+					<dt>数据重点</dt>
+					<dd>最近上报时间、地址、来源与消息</dd>
 				</div>
-				<div class="hero-stat">
-					<dt class="hero-stat__label">访问方式</dt>
-					<dd class="hero-stat__value">登录后台查看受控范围内的数据</dd>
+				<div>
+					<dt>访问方式</dt>
+					<dd>登录后台查看受控范围内的数据</dd>
 				</div>
 			</dl>
 		</aside>
 	</section>
 
-	<section id="capabilities" class="panel section-block">
-		<div class="section-heading">
-			<h2 class="section-heading__title">核心能力</h2>
-			<p class="section-heading__summary">围绕设备当前状态、近期日志和可见范围组织信息。</p>
-		</div>
+	<section id="capabilities" class="panel">
+		<hgroup>
+			<h2>核心能力</h2>
+			<p>围绕设备当前状态、近期日志和可见范围组织信息。</p>
+		</hgroup>
 		<dl class="feature-list">
-			<div class="feature-row">
+			<div>
 				<dt>设备状态摘要</dt>
 				<dd>在列表中直接查看设备是否启用、最近上报时间和最新地址。</dd>
 			</div>
-			<div class="feature-row">
+			<div>
 				<dt>近期日志查询</dt>
 				<dd>按设备关键字筛选上报记录，快速定位来源地址和附加消息。</dd>
 			</div>
-			<div class="feature-row">
+			<div>
 				<dt>权限范围展示</dt>
 				<dd>后台只展示当前账户可读取的设备与日志，减少无关信息干扰。</dd>
 			</div>
-			<div class="feature-row">
+			<div>
 				<dt>清晰操作入口</dt>
 				<dd>仪表板、设备和日志页面按日常使用顺序组织。</dd>
 			</div>

@@ -32,7 +32,7 @@
 
 	<section class="panel">
 		<div class="device-detail">
-			<div class="device-detail__summary">
+			<header>
 				<div class="entity-identity entity-identity--detail">
 					<span class="entity-identity__id">@device.DeviceId</span>
 					@if (!string.IsNullOrWhiteSpace(device.DisplayName)) {
@@ -43,10 +43,10 @@
 				<div class="meta-row">
 					<span class="status-pill @(device.Enabled ? "status-pill--success" : "status-pill--muted")">@(device.Enabled ? "启用" : "停用")</span>
 				</div>
-			</div>
+			</header>
 
-			<dl class="info-list device-detail__info">
-				<div class="info-list__row">
+			<dl class="info-list">
+				<div>
 					<dt>最近上报时间</dt>
 					<dd>
 						@if (device.LatestLogTime is DateTime latestLogTime) {
@@ -56,7 +56,7 @@
 						}
 					</dd>
 				</div>
-				<div class="info-list__row">
+				<div>
 					<dt>来源地址</dt>
 					<dd>
 						@if (device.LatestReporterRemoteAddress is not null) {
@@ -66,7 +66,7 @@
 						}
 					</dd>
 				</div>
-				<div class="info-list__row">
+				<div>
 					<dt>最近地址</dt>
 					<dd>
 						@if (device.LatestReportedAddresses?.Count > 0) {
