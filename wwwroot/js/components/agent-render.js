@@ -1,5 +1,6 @@
 import { createButton, createElement, createTime } from "./dom.js";
 
+/** 工具协议名对应的查询对象名称 */
 const toolNames = {
     get_system_overview: "系统概览",
     list_devices: "设备列表",
@@ -45,6 +46,7 @@ function toolSummary(executions, pending) {
         className: "agent-tools",
         attributes: { open: pending }
     });
+    // 只统计明确失败的调用，等待结果的记录仍显示为查询中
     const failures = executions.filter(execution => execution.success === false).length;
     const summary = `工具调用 · 共 ${executions.length} 次${failures > 0 ? `，${failures} 次失败` : ""}`;
     details.append(createElement("summary", { text: summary }));
@@ -70,11 +72,13 @@ export function renderRound(round, controls = []) {
     const pair = createElement("div", { className: "agent-round" });
     const user = message("user", "你", round.receivedAt);
     user.append(createElement("div", { className: "agent-message__text", text: round.userText }));
+    // 根据完成时间区分预览和完整回答，预览期间展开工具记录
     const completed = "completedAt" in round;
     const assistant = message("assistant", "智能助手", completed ? round.completedAt : null);
     if (round.toolExecutions.length > 0) {
         assistant.append(toolSummary(round.toolExecutions, !completed));
     }
+    // 仅将最后一条助手消息作为回答正文，保留中间消息供后续请求使用
     if (completed) {
         assistant.append(createElement("div", { className: "agent-message__text", text: round.modelMessages.at(-1).content }));
     } else {
@@ -91,7 +95,7 @@ export function renderRound(round, controls = []) {
 
 /**
  * 为列表、标题栏和删除提示生成一致的会话名称
- * @param {import("./agent-store.js").Session} item 会话摘要
+ * @param {import("./agent-store.js").SessionSummary} item 会话摘要
  * @returns {string} 会话标题或空会话的默认名称
  */
 export function sessionTitle(item) {
@@ -101,7 +105,7 @@ export function sessionTitle(item) {
 /**
  * 刷新会话列表并保持当前选中项可见
  * @param {HTMLElement} list 列表容器
- * @param {import("./agent-store.js").Session[]} sessions 已排序的会话摘要
+ * @param {import("./agent-store.js").SessionSummary[]} sessions 已排序的会话摘要
  * @param {string|undefined} active 当前会话 ID
  * @param {(id: string) => void} select 选中会话时执行的操作
  */
@@ -118,6 +122,7 @@ export function renderSessions(list, sessions, active, select) {
             ]
         }, () => select(item.id)));
     }
+    // 重新生成列表后滚动到当前会话，避免选中项落在可视区域下方
     const selected = /** @type {HTMLElement} */ (list.querySelector('[aria-current="true"]'));
     if (selected != null) {
         list.scrollTop = Math.max(0, selected.offsetTop - list.clientHeight + selected.offsetHeight);
@@ -148,7 +153,8 @@ export function renderHistory(chat, rounds, canEdit, { suggest, fork, edit, remo
         return;
     }
 
-    // 首个损坏轮次之后的内容仍可查看，分叉只允许复制连续完好的前缀
+    // 逐轮显示历史记录，遇到首个缺口后停止提供分叉操作
+    // 后续完好的轮次仍可查看，但不能单独构成完整的历史前缀
     let intact = true;
     for (const [index, round] of rounds.entries()) {
         if (round == null) {
@@ -165,6 +171,7 @@ export function renderHistory(chat, rounds, canEdit, { suggest, fork, edit, remo
                 attributes: { "data-action": "fork" }
             }, () => fork(round.number)));
         }
+        // 仅在可编辑会话的末轮显示编辑和删除按钮
         if (canEdit && index === rounds.length - 1) {
             buttons.push(createButton({ text: "编辑问题", className: "agent-action" }, () => edit(round.userText)));
             buttons.push(createButton({ text: "删除本轮", className: "agent-action agent-delete" }, remove));

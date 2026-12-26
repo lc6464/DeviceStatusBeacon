@@ -27,11 +27,13 @@
  * @throws {Error} 完整历史超过消息条数或 JSON 字符数上限
  */
 export function getHistory(rounds, limits) {
+    // 按轮次保留完整的原始消息，超限时终止构造，避免截断历史前缀
     const history = [];
     let characters = 0;
     for (const round of rounds) {
         const messages = round.modelMessages;
-        // 服务端只统计每条消息的 JSON 长度，排除外层数组的括号和逗号
+        // 从数组的 JSON 长度中扣除两个方括号和消息之间的逗号
+        // 服务端按各条消息的 JSON 长度之和检查历史上限
         characters += JSON.stringify(messages).length - messages.length - 1;
         if (history.length + messages.length > limits.maxHistoryMessages || characters > limits.maxHistoryCharacters) {
             throw new Error("历史过长，请新建会话或从较早的回答分叉。");
@@ -47,7 +49,8 @@ export function getHistory(rounds, limits) {
  * @param {Partial<CompletedRound>|null|undefined} round 待检查的轮次
  * @returns {boolean} 是否有完整的问答及与工具结果匹配的进度记录
  */
-export function validRound(round) {
+export function isValidRound(round) {
+    // 先检查首条用户消息、展示原文、服务端时间和工具执行记录的基本结构
     const messages = round?.modelMessages;
     if (!Array.isArray(messages) || messages.length < 2 || messages[0]?.role !== "user"
         || !hasText(messages[0].content) || !hasText(round.userText)
@@ -90,6 +93,7 @@ export function validRound(round) {
             pendingToolCallIds.add(call.id);
         }
 
+        // 逐条匹配工具结果并从本批待处理集合中移除相应 ID
         // 工具结果可以乱序返回，但下一条助手消息前必须全部配对
         while (pendingToolCallIds.size > 0) {
             const tool = messages[++i];
@@ -98,6 +102,8 @@ export function validRound(round) {
             }
         }
     }
+
+    // 拒绝以工具结果结束且缺少最终回答的轮次
     return false;
 }
 

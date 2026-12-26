@@ -1,5 +1,5 @@
 import { hasContentType, readProblemMessage } from "./problem-details.js";
-import { validRound } from "./agent-round.js";
+import { isValidRound } from "./agent-round.js";
 
 /**
  * 发送问题并逐步填充预览，收到完整轮次后才允许保存
@@ -9,7 +9,7 @@ import { validRound } from "./agent-round.js";
  * @param {import("./agent-round.js").RoundPreview} round
  * @param {AbortSignal} signal
  * @param {(text?: string, toolName?: string) => void} onProgress 更新状态或工具进度，无参数时只刷新预览
- * @returns {Promise<import("./agent-round.js").CompletedRound>}
+ * @returns {Promise<import("./agent-round.js").CompletedRound>} 已通过消息顺序和工具配对校验的完整轮次
  */
 export async function requestRound(api, provider, history, round, signal, onProgress) {
     // 向服务端发送请求，预期按 NDJSON 流式返回状态、工具调用和最终回答
@@ -33,7 +33,7 @@ export async function requestRound(api, provider, history, round, signal, onProg
     // 逐行解析 NDJSON，更新轮次预览并在完成时返回完整记录
     let result = null;
     for await (const line of readLines(response.body)) {
-        // result 只会在收到 done 事件后被赋值，之后的任何消息都是异常情况
+        // result 只会在收到 done 事件后被赋值，之后的任何消息都是异常情况，包括重复的 done
         if (result != null) {
             throw new Error("对话结束后收到了额外的消息。");
         }
@@ -41,15 +41,18 @@ export async function requestRound(api, provider, history, round, signal, onProg
         const { type, payload } = JSON.parse(line);
         switch (type) {
             case "status":
+                // 只在首次收到接收时间时填写，后续状态更新沿用该时间
                 round.receivedAt ??= payload.receivedAt;
                 onProgress(payload.text);
                 break;
             case "tool_started":
+                // 按调用顺序追加执行记录，用 null 标记尚未收到结果
                 round.toolExecutions.push({ toolCallId: payload.toolCallId, name: payload.name, success: null });
                 onProgress(undefined, payload.name);
                 break;
             case "tool_finished": {
-                // 同一 ID 可在不同批次复用，只填写尚未完成的调用
+                // 从后向前查找同一 ID 下尚未完成的调用
+                // 不同批次可能复用调用 ID，已完成的记录必须保留
                 const execution = round.toolExecutions.findLast(item => item.toolCallId === payload.toolCallId && item.success === null);
                 if (execution == null || typeof payload.success !== "boolean") {
                     throw new Error("工具调用与查询结果不匹配。");
@@ -61,6 +64,7 @@ export async function requestRound(api, provider, history, round, signal, onProg
                 break;
             }
             case "done":
+                // 暂存结束事件并继续读取到流末尾，以便检查多余消息
                 result = payload ?? {};
                 break;
             case "error":
@@ -75,7 +79,7 @@ export async function requestRound(api, provider, history, round, signal, onProg
         receivedAt: result?.receivedAt,
         completedAt: result?.completedAt
     };
-    if (!validRound(completed)) {
+    if (!isValidRound(completed)) {
         throw new Error("未收到完整回答，请重试。");
     }
     return completed;
@@ -93,6 +97,7 @@ async function* readLines(body) {
     for await (const chunk of stream) {
         // 只在新到达的片段内查找换行，避免反复扫描较长的结束事件
         const lines = chunk.split("\n");
+        // 将上一块未结束的内容接到首行，保留末段等待下一块
         lines[0] = buffer + lines[0];
         buffer = lines.pop();
         for (const line of lines) {
@@ -102,7 +107,7 @@ async function* readLines(body) {
         }
     }
 
-    // 服务端的每个事件均以换行结束，断流留下的半行不能作为完整结果
+    // 拒绝流末尾缺少换行符的非空事件，避免接受截断的结果
     if (buffer.trim() !== "") {
         throw new Error("未收到完整回答，请重试。");
     }

@@ -1,9 +1,6 @@
 import { createButton, createElement } from "../components/dom.js";
 import { getErrorMessage } from "../components/problem-details.js";
-import {
-    maxSessions, newId, openDatabase, listSessions, lockSession, loadSession,
-    createSession, removeSession, removeLastRound, updateInput, saveRound
-} from "../components/agent-store.js";
+import { AgentStore, maxSessions, newId } from "../components/agent-store.js";
 import { getHistory } from "../components/agent-round.js";
 import { requestRound } from "../components/agent-chat.js";
 import {
@@ -11,6 +8,7 @@ import {
 } from "../components/agent-render.js";
 import { AgentSettings } from "../components/agent-settings.js";
 
+// 读取当前用户的对话接口配置和防伪令牌
 const root = /** @type {HTMLElement} */ (document.querySelector(".agent-page"));
 const { userId, agentApiUrl, requestVerificationToken } = root.dataset;
 const api = { agentApiUrl, requestVerificationToken };
@@ -21,6 +19,7 @@ const historyLimits = {
     maxHistoryCharacters: Number(root.dataset.maxHistoryCharacters)
 };
 
+// 绑定模型设置、会话列表和消息输入区的控件
 const settings = new AgentSettings(userId);
 const providerPanel = /** @type {HTMLDetailsElement} */ (document.getElementById("agent-provider"));
 const modelLabel = document.getElementById("agent-model-label");
@@ -38,26 +37,30 @@ const editBanner = /** @type {HTMLElement} */ (composer.querySelector(".agent-ed
 const status = composer.querySelector('[role="status"]');
 
 const compact = matchMedia("(max-width: 52em)");
-const canLockSession = window.isSecureContext && navigator.locks != null;
+/** 当前页面是否能通过 Web Locks 独占会话 */
+const canLockSession = navigator.locks != null;
+/** 按页面路径区分的会话数据库名称 */
+const databaseName = `deviceStatusBeacon.agent:${location.pathname.toLowerCase().replace(/\/$/, "")}`;
+/** 当前标签页上次选中会话的存储键 */
 const activeKey = "deviceStatusBeacon.agent.activeSession";
 
-/** @type {import("../components/agent-store.js").Session[]} */
+/** @type {AgentStore|null} 本地会话存储，数据库打开成功后才可使用 */
+let store = null;
+/** @type {import("../components/agent-store.js").SessionSummary[]} 按最近更新时间倒序排列的会话摘要 */
 let sessions = [];
-/** @type {import("../components/agent-store.js").Session|null} */
-let session = null;
-/** @type {(import("../components/agent-round.js").StoredRound|null)[]} */
-let rounds = [];
+/** @type {import("../components/agent-store.js").LoadedSession|null} 当前会话，尚未加载或已被占用时为 null */
+let activeSession = null;
 
-/** @type {(() => void)|null} 切换会话或离开页面时释放独占锁 */
+/** @type {(() => void)|null} 切换会话或导航离开当前文档时调用的独占锁释放函数 */
 let releaseLock = null;
 /** @type {AbortController|null} 仅在本轮请求期间有效 */
 let controller = null;
+/** 是否正在执行会话操作，包括等待模型回答和保存结果 */
 let busy = false;
+/** 当前输入是否用于替换最后一轮提问 */
 let editing = false;
-let damaged = false;
-/** @type {Promise<unknown>} 只等待最近一次草稿写入结束，忽略返回的会话摘要 */
+/** @type {Promise<unknown>} 最近一次草稿写入的完成信号 */
 let draftWrite = Promise.resolve();
-let storageReady = false;
 
 /**
  * 更新输入区状态文字及错误样式
@@ -70,7 +73,7 @@ function report(text = "", error = false) {
 }
 
 /**
- * 串行处理会话操作，发送期间仍允许独立保存草稿
+ * 执行会话操作，忙碌时跳过新操作
  * @param {() => Promise<void>} operation 页面空闲时执行的操作
  * @returns {Promise<void>} 操作结束或因忙碌跳过时完成
  */
@@ -78,6 +81,8 @@ async function run(operation) {
     if (busy) {
         return;
     }
+    // 先暂停会话切换和输入，再等待上一次草稿写入结束
+    // 请求期间允许继续输入，草稿写入独立于会话操作
     busy = true;
     updateControls();
     try {
@@ -91,33 +96,39 @@ async function run(operation) {
     }
 }
 
-// 发送期间仍可输入新草稿，切换会话及提交结果时暂停编辑
+/** 根据会话容量、完整性和请求进度更新页面控件 */
 function updateControls() {
+    const summary = activeSession?.summary ?? null;
+    const damaged = activeSession?.damaged ?? false;
     const full = sessions.length >= maxSessions;
     const requesting = controller != null;
-    const limit = session != null && session.lastRound >= maxRounds && !editing;
-    const unresolved = session?.pending != null && !requesting;
+    // 达到上限时仅限制追加，编辑末轮仍可重新发送
+    const limit = summary != null && summary.lastRound >= maxRounds && !editing;
+    // 区分正在等待的请求和需要用户处理的遗留问题
+    const unresolved = summary?.pending != null && !requesting;
 
-    create.disabled = busy || full || !storageReady;
-    remove.disabled = busy || session == null;
+    create.disabled = busy || full || store == null;
+    remove.disabled = busy || summary == null;
     list.inert = busy;
     providerPanel.inert = busy;
     document.getElementById("agent-count").textContent = `${sessions.length} / ${maxSessions}`;
     document.getElementById("agent-limit").hidden = !full;
     editBanner.hidden = !editing || requesting;
-    document.getElementById("agent-round-count").textContent = session == null ? "" : `${session.lastRound} / ${maxRounds} 轮`;
-    document.getElementById("agent-title").textContent = session == null ? "请选择会话" : sessionTitle(session);
-    modelLabel.textContent = settings.modelLabel(session);
+    document.getElementById("agent-round-count").textContent = summary == null ? "" : `${summary.lastRound} / ${maxRounds} 轮`;
+    document.getElementById("agent-title").textContent = summary == null ? "请选择会话" : sessionTitle(summary);
+    modelLabel.textContent = settings.modelLabel(summary);
 
-    input.disabled = session == null;
+    // 等待回答时允许填写下一条草稿，提交结果或切换会话时暂停输入
+    input.disabled = summary == null;
     input.inert = busy && !requesting;
     input.readOnly = damaged || limit;
-    submit.disabled = busy || session == null || damaged || limit || unresolved || input.value.trim() === "";
+    submit.disabled = busy || summary == null || damaged || limit || unresolved || input.value.trim() === "";
     submit.textContent = editing ? "重新发送" : "发送";
     submit.hidden = requesting;
     stop.hidden = !requesting;
     stop.disabled = controller?.signal.aborted === true;
     notice.inert = busy;
+    // 禁用忙碌期间的轮次操作，会话名额用尽时额外禁用分叉
     for (const button of chat.querySelectorAll("button")) {
         button.disabled = busy || (button.dataset.action === "fork" && full);
     }
@@ -131,9 +142,17 @@ function renderList(active) {
     renderSessions(list, sessions, active, id => run(() => selectSession(id)));
 }
 
-// 已损坏的会话或仍有待处理问题的会话不能修改末轮
+/** 渲染当前会话并绑定示例提问、分叉及末轮操作 */
 function renderChat() {
-    const canEdit = !damaged && session.pending == null;
+    const { summary, rounds, damaged } = activeSession;
+    // 损坏会话没有可展示的轮次时仅保留只读提示，避免空会话的示例操作写入草稿
+    if (damaged && rounds.length === 0) {
+        chat.replaceChildren();
+        return;
+    }
+
+    // 仅为完整且没有待处理问题的会话提供末轮编辑与删除操作
+    const canEdit = !damaged && summary.pending == null;
     renderHistory(chat, rounds, canEdit, {
         suggest: question => {
             if (input.value === "" || confirm("用示例问题替换当前草稿？")) {
@@ -160,15 +179,16 @@ function showNotice(text = "", ...actions) {
     notice.replaceChildren(text, ...actions);
 }
 
-// 优先提示损坏和未完成的问题，处理后再提示轮次限制
+/** 按损坏、待处理问题和轮次上限的优先级显示会话提示 */
 function sessionNotice() {
+    const { summary, damaged } = activeSession;
     if (damaged) {
         showNotice("会话存在缺失或损坏的轮次，已设为只读。可从损坏前的回答分叉，或删除整个会话。");
-    } else if (session.pending != null) {
+    } else if (summary.pending != null) {
         showNotice("上次请求未完成，请选择恢复或丢弃上次的问题。",
             createButton({ text: "恢复上次问题", className: "agent-action" }, () => run(() => resolvePending(true))),
             createButton({ text: "丢弃上次问题", className: "agent-action" }, () => run(() => resolvePending(false))));
-    } else if (session.lastRound >= maxRounds && !editing) {
+    } else if (summary.lastRound >= maxRounds && !editing) {
         showNotice(`本会话已满 ${maxRounds} 轮。可编辑或删除最后一轮，也可以新建会话。`);
     } else {
         showNotice();
@@ -180,14 +200,23 @@ function sessionNotice() {
  * @param {number} [last] 分叉时包含的最后一轮序号，零表示创建空会话
  */
 async function newSession(last = 0) {
+    // 先按列表检查剩余名额，写入时再以数据库中的实际数量为准
     if (sessions.length >= maxSessions) {
         throw new Error("已达会话数量上限，请先删除一个会话。");
     }
-    const id = await createSession(last > 0 ? session : null, last);
+    const id = await store.createSession(last > 0 ? activeSession.summary : null, last);
     await selectSession(id);
     if (last > 0) {
         report(`已复制前 ${last} 轮，对原会话的修改不会影响此分支。`);
     }
+}
+
+/** 释放会话锁并清除当前会话及编辑状态 */
+function closeSession() {
+    releaseLock?.();
+    releaseLock = null;
+    activeSession = null;
+    editing = false;
 }
 
 /**
@@ -195,16 +224,15 @@ async function newSession(last = 0) {
  * @param {string|null} id 优先打开的会话 ID
  */
 async function selectSession(id) {
-    releaseLock?.();
-    releaseLock = null;
-    session = null;
-    rounds = [];
-    damaged = editing = false;
+    // 释放原会话的锁并清空显示内容
+    // 打开目标会话失败时也不能继续操作原会话
+    closeSession();
     input.value = "";
     report();
     showNotice();
     chat.replaceChildren();
-    sessions = await listSessions();
+    sessions = await store.listSessions();
+    // 优先选择指定会话，找不到时改选最近更新的会话
     if (!sessions.some(item => item.id === id)) {
         id = sessions[0]?.id;
     }
@@ -216,8 +244,10 @@ async function selectSession(id) {
     }
 
     renderList(id);
+    // 在支持 Web Locks 的环境中先尝试独占会话
+    // 被其他标签页占用时只显示重试入口，不加载会话内容
     if (canLockSession) {
-        releaseLock = await lockSession(id);
+        releaseLock = await store.tryLockSession(id);
         if (releaseLock == null) {
             sessionPanel.open = true;
             showNotice("此会话已在其他标签页打开。关闭或切换该页面的会话后重试。",
@@ -226,48 +256,58 @@ async function selectSession(id) {
         }
     }
 
-    // 读取失败时重试一次，避免把短暂的存储故障判作记录损坏
-    const loaded = await loadSession(id).catch(() => loadSession(id));
-    session = loaded.session;
-    rounds = loaded.rounds;
-    sessionStorage.setItem(activeKey, id);
-    damaged = rounds.includes(null) || session.lastRound !== rounds.length;
-    // 仅在独占会话后自动恢复未完成的问题
-    // 未持有锁时，其他标签页可能仍在等待回答
-    if (session.pending != null && !damaged && releaseLock != null) {
-        await recoverQuestion();
-        report("上次请求中断，未保存回答。模型可能已计费，请确认后再发送。", true);
+    try {
+        activeSession = await store.loadSession(id);
+        sessionStorage.setItem(activeKey, id);
+
+        // 仅在独占会话后自动恢复未完成的问题
+        // 未持有锁时，其他标签页可能仍在等待回答
+        if (activeSession.summary.pending != null && !activeSession.damaged && releaseLock != null) {
+            await recoverQuestion();
+            report("上次请求中断，未保存回答。模型可能已计费，请确认后再发送。", true);
+        }
+    } catch (error) {
+        // 打开会话失败时立即释放已取得的锁，交由外层显示原始错误
+        closeSession();
+        throw error;
     }
-    input.value = session.draft?.text ?? "";
-    editing = session.draft?.editing === true && session.draft.revision === session.revision && !damaged;
+
+    // 恢复草稿原文，仅在轮次版本一致时恢复末轮编辑状态
+    // 末轮变动后直接重发旧草稿可能覆盖另一条回答
+    const { draft, revision } = activeSession.summary;
+    input.value = draft?.text ?? "";
+    editing = draft?.editing === true && draft.revision === revision && !activeSession.damaged;
     sessionPanel.open = !compact.matches;
     renderList(id);
     renderChat();
     sessionNotice();
 }
 
-// 确认后删除整个会话，再选择最近更新的剩余会话
+/** 确认后删除当前会话并重新选择会话 */
 async function deleteSession() {
-    if (!confirm(`删除「${sessionTitle(session)}」及其全部记录和草稿？此操作无法撤销。`)) {
+    if (!confirm(`删除「${sessionTitle(activeSession.summary)}」及其全部记录和草稿？此操作无法撤销。`)) {
         return;
     }
-    await removeSession(session);
+    await store.removeSession(activeSession.summary);
     await selectSession(null);
 }
 
-// 删除末轮后重新加载会话，按新版本判断草稿能否继续编辑
+/** 确认后删除最后一轮并重新加载会话 */
 async function deleteRound() {
     if (!confirm("删除最后一个问题、回答和相关工具记录？此操作无法撤销。")) {
         return;
     }
-    await removeLastRound(session);
-    await selectSession(session.id);
+    // 删除整轮后重新读取摘要，按新的轮次版本判断草稿能否继续编辑
+    await store.removeLastRound(activeSession.summary);
+    await selectSession(activeSession.summary.id);
 }
 
-// 逐次排队写入输入框原文，保留空白和换行，清空输入框时一并移除草稿
+/** 保存当前输入原文和编辑状态，输入清空时移除草稿 */
 function saveDraft() {
-    const draft = input.value !== "" ? { text: input.value, editing, revision: session.revision } : null;
-    draftWrite = updateInput(session, { draft }).catch(() => report("草稿保存失败，请检查浏览器存储空间。", true));
+    const draft = input.value !== "" ? { text: input.value, editing, revision: activeSession.summary.revision } : null;
+    // 记录最近一次写入的完成状态，供切换会话和提交回答前等待
+    // 不使用异步返回的摘要替换页面上的当前会话
+    draftWrite = store.updateSessionInput(activeSession.summary, { draft }).catch(() => report("草稿保存失败，请检查浏览器存储空间。", true));
 }
 
 /**
@@ -285,11 +325,12 @@ function setInput(text, edit = false) {
     input.setSelectionRange(text.length, text.length);
 }
 
-// 输入框没有新草稿时自动恢复旧问题，否则保留两份输入供用户选择
+/** 在草稿为空时将上次未完成的问题恢复为草稿 */
 async function recoverQuestion() {
-    const pending = session.pending;
-    if (session.draft == null || session.draft.text === "") {
-        session = await updateInput(session, { draft: pending, pending: null });
+    const { summary } = activeSession;
+    const pending = summary.pending;
+    if (summary.draft == null || summary.draft.text === "") {
+        activeSession.summary = await store.updateSessionInput(summary, { draft: pending, pending: null });
     }
 }
 
@@ -301,9 +342,10 @@ async function resolvePending(restore) {
     if (!confirm(restore ? "用上次未完成的问题替换当前草稿？" : "丢弃上次未完成的问题？")) {
         return;
     }
-    const changes = restore ? { draft: session.pending, pending: null } : { pending: null };
-    await updateInput(session, changes);
-    await selectSession(session.id);
+    // 在同一次写入中处理旧问题和草稿，选择丢弃时保留现有草稿
+    const changes = restore ? { draft: activeSession.summary.pending, pending: null } : { pending: null };
+    await store.updateSessionInput(activeSession.summary, changes);
+    await selectSession(activeSession.summary.id);
 }
 
 /**
@@ -311,20 +353,24 @@ async function resolvePending(restore) {
  * @returns {import("../components/agent-settings.js").Provider|null} 可发送的配置，需要用户处理时返回 null
  */
 function prepareProvider() {
+    const { summary } = activeSession;
+    // 先保存设置再校验输入，确保接口地址变更后旧密钥已经清除
     const provider = settings.save();
-    modelLabel.textContent = settings.modelLabel(session);
+    modelLabel.textContent = settings.modelLabel(summary);
     const invalid = settings.firstInvalidField();
     if (invalid != null) {
         providerPanel.open = true;
         report("请先填写接口地址、模型名称和 API Key。", true);
+        // 提前解除设置面板的交互限制，让首个无效控件能够获得焦点
         providerPanel.inert = false;
         invalid.focus();
         return null;
     }
-    if (session.lastRound > 0 && (session.endpoint !== provider.endpoint || session.model !== provider.model)) {
+    // 阻止将已有会话的历史直接发往其他接口或模型
+    if (summary.lastRound > 0 && (summary.endpoint !== provider.endpoint || summary.model !== provider.model)) {
         showNotice("此会话绑定了其他接口或模型。请新建会话，或恢复原配置后继续。",
             createButton({ text: "恢复原配置", className: "agent-action" }, () => {
-                settings.restore(session);
+                settings.restore(summary);
                 sessionNotice();
             }));
         return null;
@@ -347,7 +393,9 @@ function startPreview(round, replaceLast) {
     }
     showNotice();
     updateControls();
-    if (rounds.length === 0 || replaceLast) {
+    // 只移除空会话提示或被替换的末轮节点
+    // 请求失败时仍可从已保存的轮次重建对话
+    if (activeSession.rounds.length === 0 || replaceLast) {
         chat.lastElementChild?.remove();
     }
     const preview = renderRound(round);
@@ -368,6 +416,7 @@ function startPreview(round, replaceLast) {
  * @returns {HTMLElement} 新预览节点
  */
 function refreshPreview(preview, round) {
+    // 在替换节点前记录用户是否停留在底部附近，避免打断向上翻阅
     const follow = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 64;
     const next = renderRound(round);
     preview.replaceWith(next);
@@ -384,10 +433,12 @@ function refreshPreview(preview, round) {
  * @param {unknown} error 请求失败原因
  */
 async function restoreInput(pending, stopped, error) {
+    // 输入框为空时恢复原问题和编辑状态
+    // 已有新输入时保留待处理问题，由用户决定是否覆盖草稿
     if (input.value === "") {
         input.value = pending.text;
         editing = pending.editing;
-        session = await updateInput(session, { pending: null, draft: pending });
+        activeSession.summary = await store.updateSessionInput(activeSession.summary, { pending: null, draft: pending });
     }
     renderChat();
     sessionNotice();
@@ -403,31 +454,36 @@ async function restoreInput(pending, stopped, error) {
 async function commitAnswer(round, preview, replaced) {
     let saved;
     try {
-        saved = await saveRound(session, round, maxRounds);
+        saved = await store.saveRound(activeSession.summary, round);
     } catch (error) {
+        // 用完整回答替换进度预览，保留复制和重新加载入口
         preview.replaceWith(renderRound(round));
         showNotice("回答未能保存，请在离开前复制内容。",
-            createButton({ text: "重新加载", className: "agent-action" }, () => run(() => selectSession(session.id))));
+            createButton({ text: "重新加载", className: "agent-action" }, () => run(() => selectSession(activeSession.summary.id))));
         report(getErrorMessage(error, "请检查浏览器存储权限和剩余空间。"), true);
         return;
     }
-    session = saved.session;
-    rounds[saved.record.number - 1] = saved.record;
-    sessions = [session, ...sessions.filter(item => item.id !== session.id)];
-    renderList(session.id);
+
+    // 仅在事务提交后更新对应轮次，并将会话移至列表首位
+    // 存储序号从 1 开始，数组下标从 0 开始
+    activeSession.summary = saved.summary;
+    activeSession.rounds[saved.record.number - 1] = saved.record;
+    sessions = [saved.summary, ...sessions.filter(item => item.id !== saved.summary.id)];
+    renderList(saved.summary.id);
     renderChat();
     sessionNotice();
     report(replaced ? "已替换最后一轮。" : "回答已保存。");
 }
 
-// 在提交回答或恢复问题之前等待最后一次草稿写入，防止覆盖新输入
+/** 结束请求并等待输入区的草稿保存完成 */
 async function finishRequest() {
+    // 退出请求状态并暂停输入，防止等待草稿写入时又产生新草稿
     controller = null;
     updateControls();
     await draftWrite;
 }
 
-// 按提问、预览和整轮提交的顺序处理一次发送
+/** 发送当前问题并在收到完整回答后保存本轮记录 */
 async function send() {
     const provider = prepareProvider();
     if (provider == null) {
@@ -435,19 +491,22 @@ async function send() {
     }
 
     // 编辑重发时排除原末轮，历史超限时保留输入并停止发送
+    const { rounds } = activeSession;
     const history = getHistory(editing ? rounds.slice(0, -1) : rounds, historyLimits);
+    // 记录发送时的轮次版本和独立请求标识，供保存回答时核对
     const pending = {
-        id: newId(), text: input.value, editing, revision: session.revision,
+        id: newId(), text: input.value, editing, revision: activeSession.summary.revision,
         endpoint: provider.endpoint, model: provider.model
     };
     // 先保存待处理问题，成功后再清空输入框并发起请求
-    session = await updateInput(session, { pending, draft: null });
+    activeSession.summary = await store.updateSessionInput(activeSession.summary, { pending, draft: null });
     const round = { userText: pending.text, toolExecutions: [] };
     controller = new AbortController();
     const { signal } = controller;
     let preview = startPreview(round, pending.editing);
     let completed;
     try {
+        // 按事件更新进度文字和工具记录，保留每次替换后的预览节点
         completed = await requestRound(api, provider, history, round, signal, (text, toolName) => {
             if (toolName != null) {
                 report(toolProgress(toolName));
@@ -456,6 +515,7 @@ async function send() {
             }
             preview = refreshPreview(preview, round);
         });
+        // 在请求返回后再次检查停止信号，避免提交已取消的回答
         signal.throwIfAborted();
     } catch (error) {
         await finishRequest();
@@ -464,13 +524,14 @@ async function send() {
     }
 
     await finishRequest();
+    // 单独处理完整回答的保存结果，避免把写入失败当成请求中断
     await commitAnswer(completed, preview, pending.editing);
 }
 
 // 表单内的输入事件统一保存配置并更新当前模型说明
 providerPanel.addEventListener("input", () => {
     settings.save();
-    modelLabel.textContent = settings.modelLabel(session);
+    modelLabel.textContent = settings.modelLabel(activeSession?.summary ?? null);
 });
 remove.addEventListener("click", () => run(deleteSession));
 create.addEventListener("click", () => run(() => newSession()));
@@ -479,6 +540,7 @@ input.addEventListener("input", () => {
     saveDraft();
     updateControls();
 });
+// 通过表单处理回车发送，保留 Shift 换行和输入法选词操作
 input.addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
@@ -491,6 +553,7 @@ composer.addEventListener("submit", async event => {
     event.preventDefault();
     if (!submit.disabled) {
         await run(send);
+        // 将焦点移回输入框，校验失败时保留设置面板内的焦点
         if (!providerPanel.contains(document.activeElement)) {
             input.focus();
         }
@@ -501,25 +564,28 @@ stop.addEventListener("click", () => {
     stop.disabled = true;
 });
 
-// 离开页面时释放会话，浏览器从往返缓存恢复后重新获取锁及最新记录
+// 导航离开当前文档时取消请求并释放锁，切换标签页或窗口失焦时继续持锁
 window.addEventListener("pagehide", () => {
     controller?.abort();
     releaseLock?.();
 });
+// 从往返缓存恢复时重新加载页面，重新申请锁并读取最新会话
 window.addEventListener("pageshow", event => {
     if (event.persisted) {
         location.reload();
     }
 });
+// 回到标签页时刷新其他页面可能已修改的会话列表
 window.addEventListener("focus", async () => {
-    if (busy || !storageReady) {
+    if (busy || store == null) {
         return;
     }
     try {
-        const latest = await listSessions();
+        const latest = await store.listSessions();
+        // 读取期间若已开始会话操作，放弃本次刷新结果
         if (!busy) {
             sessions = latest;
-            renderList(session?.id);
+            renderList(activeSession?.summary.id);
             updateControls();
         }
     } catch {
@@ -533,11 +599,13 @@ void run(async () => {
         document.getElementById("agent-insecure").hidden = window.isSecureContext;
         document.getElementById("agent-lock-warning").hidden = false;
     }
+    // 恢复模型设置，未填写密钥时展开面板
     settings.load();
     providerPanel.open = !settings.hasKey;
-    await openDatabase();
-    storageReady = true;
-    sessions = await listSessions();
+
+    // 打开数据库后恢复当前标签页的选择，尚无会话时创建空会话
+    store = await AgentStore.open(databaseName, maxRounds);
+    sessions = await store.listSessions();
     if (sessions.length > 0) {
         await selectSession(sessionStorage.getItem(activeKey));
     } else {
