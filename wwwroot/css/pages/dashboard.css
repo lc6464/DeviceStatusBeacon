@@ -40,7 +40,7 @@
     gap: var(--space-lg);
 }
 
-.dashboard-metrics-panel .panel__header {
+.dashboard-metrics-panel > h2 {
     margin-bottom: 0;
 }
 

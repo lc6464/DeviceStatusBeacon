@@ -80,9 +80,7 @@
 	</section>
 
 	<section class="panel">
-		<div class="panel__header">
-			<h2 class="panel__title">基础设置</h2>
-		</div>
+		<h2>基础设置</h2>
 
 		<div class="device-settings-grid">
 			<form method="post"
@@ -145,18 +143,14 @@
 	</section>
 
 	@* <section class="panel">
-		<div class="panel__header">
-			<h2 class="panel__title">授权用户</h2>
-		</div>
+		<h2>授权用户</h2>
 		<div class="empty-state empty-state--left">
 			授权用户列表 API 暂未实现。后续可以在这里展示有权访问该设备的用户；非 LimitedQuery 用户即使被授权，当前也不会改变其查询范围，但如实落库后可在未来用户权限降级时直接生效，并应在列表中加特殊标记。
 		</div>
 	</section> *@
 
 	<section class="panel panel--danger">
-		<div class="panel__header">
-			<h2 class="panel__title">危险操作</h2>
-		</div>
+		<h2>危险操作</h2>
 		<div class="device-settings-grid">
 			<form method="post"
 				  asp-page-handler="ResetSecretKey"

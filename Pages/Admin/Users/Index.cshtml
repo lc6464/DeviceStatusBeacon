@@ -72,8 +72,8 @@
 	</section>
 
 	<section class="panel">
-		<div class="panel__header">
-			<h2 class="panel__title">用户列表</h2>
+		<header>
+			<h2>用户列表</h2>
 			<nav class="pager pager--inline" aria-label="用户分页">
 				@if (pagination.HasPreviousPage) {
 					<a asp-page="/Admin/Users/Index"
@@ -97,7 +97,7 @@
 					<span class="button button--secondary button--disabled" aria-disabled="true">下一页</span>
 				}
 			</nav>
-		</div>
+		</header>
 
 		@if (Model.PageData.Users.Count == 0) {
 			<div class="empty-state">@emptyStateMessage</div>

@@ -28,9 +28,7 @@
 
 	<section class="dashboard-overview">
 		<article class="panel dashboard-account-panel">
-			<div class="panel__header">
-				<h2 class="panel__title">账户信息</h2>
-			</div>
+			<h2>账户信息</h2>
 			<dl class="info-list">
 				<div class="info-list__row">
 					<dt>用户名</dt>
@@ -52,9 +50,7 @@
 		</article>
 
 		<article class="panel dashboard-metrics-panel">
-			<div class="panel__header">
-				<h2 class="panel__title">活动概览</h2>
-			</div>
+			<h2>活动概览</h2>
 			<div class="dashboard-metric-grid">
 				<article class="panel metric-card">
 					<span class="metric-card__label">可见设备</span>
@@ -77,11 +73,7 @@
 	</section>
 
 	<section class="panel">
-		<div class="panel__header">
-			<div>
-				<h2 class="panel__title">最近活动（近 @Model.Overview.RecentActiveWindowHours 小时）</h2>
-			</div>
-		</div>
+		<h2>最近活动（近 @Model.Overview.RecentActiveWindowHours 小时）</h2>
 
 		<div id="dashboard-activity"
 			 data-activity-url="@Url.RouteUrl("GetDashboardActivity")"

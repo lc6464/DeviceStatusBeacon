@@ -80,8 +80,8 @@
 	</section>
 
 	<section class="panel">
-		<div class="panel__header">
-			<h2 class="panel__title">设备列表</h2>
+		<header>
+			<h2>设备列表</h2>
 			<nav class="pager pager--inline" aria-label="设备分页">
 				@if (pagination.HasPreviousPage) {
 					<a asp-page="/Devices/Index"
@@ -105,7 +105,7 @@
 					<span class="button button--secondary button--disabled" aria-disabled="true">下一页</span>
 				}
 			</nav>
-		</div>
+		</header>
 
 		@if (Model.PageData.Devices.Count == 0) {
 			<div class="empty-state">@emptyStateMessage</div>
