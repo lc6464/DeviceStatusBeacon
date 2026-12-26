@@ -291,7 +291,7 @@ export class AgentStore {
 
     /**
      * 更新指定的输入字段，保留请求期间输入的下一条草稿
-     * @param {SessionSummary} summary 提供会话 ID 和预期版本的摘要
+     * @param {SessionSummary} summary 提供会话 ID、预期版本及待清除请求标识的摘要
      * @param {{draft?: Draft|null, pending?: PendingQuestion|null}} changes 省略字段保留原值，传入 null 清空字段
      * @returns {Promise<SessionSummary>} 合并输入变更后的最新摘要
      */
@@ -301,6 +301,11 @@ export class AgentStore {
             // 拒绝用新请求覆盖尚未处理的问题，仍允许单独更新草稿
             if (changes.pending != null && stored.pending != null) {
                 throw new Error("上一次请求尚未处理，请重新打开会话。");
+            }
+            // 清除待处理问题前核对请求标识，冲突时一并拒绝草稿变更
+            // 其他标签页丢弃旧问题并重新发送时，会话版本可能保持不变
+            if (changes.pending === null && stored.pending?.id !== summary.pending?.id) {
+                throw new Error("待处理的问题已变更，请重新打开会话。");
             }
             // 只合并调用方提供的字段，保留同时存在的另一份输入
             Object.assign(stored, changes);

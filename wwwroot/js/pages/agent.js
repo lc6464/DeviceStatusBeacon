@@ -263,7 +263,11 @@ async function selectSession(id) {
         // 仅在独占会话后自动恢复未完成的问题
         // 未持有锁时，其他标签页可能仍在等待回答
         if (activeSession.summary.pending != null && !activeSession.damaged && releaseLock != null) {
-            await recoverQuestion();
+            // 仅在草稿为空时自动恢复，否则保留两份输入供用户选择
+            const { draft } = activeSession.summary;
+            if (draft == null || draft.text === "") {
+                await restoreQuestion();
+            }
             report("上次请求中断，未保存回答。模型可能已计费，请确认后再发送。", true);
         }
     } catch (error) {
@@ -325,13 +329,12 @@ function setInput(text, edit = false) {
     input.setSelectionRange(text.length, text.length);
 }
 
-/** 在草稿为空时将上次未完成的问题恢复为草稿 */
-async function recoverQuestion() {
+/** 将待处理问题恢复为草稿并清除请求记录 */
+async function restoreQuestion() {
     const { summary } = activeSession;
-    const pending = summary.pending;
-    if (summary.draft == null || summary.draft.text === "") {
-        activeSession.summary = await store.updateSessionInput(summary, { draft: pending, pending: null });
-    }
+    // 恢复原始输入及其编辑状态
+    const { text, editing, revision } = summary.pending;
+    activeSession.summary = await store.updateSessionInput(summary, { draft: { text, editing, revision }, pending: null });
 }
 
 /**
@@ -342,9 +345,12 @@ async function resolvePending(restore) {
     if (!confirm(restore ? "用上次未完成的问题替换当前草稿？" : "丢弃上次未完成的问题？")) {
         return;
     }
-    // 在同一次写入中处理旧问题和草稿，选择丢弃时保留现有草稿
-    const changes = restore ? { draft: activeSession.summary.pending, pending: null } : { pending: null };
-    await store.updateSessionInput(activeSession.summary, changes);
+    // 恢复时替换当前草稿，丢弃时仅清除待处理问题
+    if (restore) {
+        await restoreQuestion();
+    } else {
+        await store.updateSessionInput(activeSession.summary, { pending: null });
+    }
     await selectSession(activeSession.summary.id);
 }
 
@@ -428,19 +434,22 @@ function refreshPreview(preview, round) {
 
 /**
  * 恢复中断的问题，已有新草稿时保留两份输入供用户选择
- * @param {import("../components/agent-store.js").PendingQuestion} pending 尚未提交的提问
  * @param {boolean} stopped 是否主动停止
  * @param {unknown} error 请求失败原因
  */
-async function restoreInput(pending, stopped, error) {
-    // 输入框为空时恢复原问题和编辑状态
-    // 已有新输入时保留待处理问题，由用户决定是否覆盖草稿
-    if (input.value === "") {
-        input.value = pending.text;
-        editing = pending.editing;
-        activeSession.summary = await store.updateSessionInput(activeSession.summary, { pending: null, draft: pending });
+async function restoreInput(stopped, error) {
+    try {
+        // 输入框为空时先保存草稿，再将原问题和编辑状态回填到页面
+        // 已有新输入时保留待处理问题，由用户决定是否覆盖草稿
+        if (input.value === "") {
+            await restoreQuestion();
+            input.value = activeSession.summary.draft.text;
+            editing = activeSession.summary.draft.editing;
+        }
+    } finally {
+        // 移除中断的回答预览，恢复草稿时发生冲突也要显示原有历史
+        renderChat();
     }
-    renderChat();
     sessionNotice();
     report(stopped ? "已停止，本轮未保存。" : getErrorMessage(error, "本轮未保存，请检查网络连接和模型配置。"), true);
 }
@@ -519,7 +528,7 @@ async function send() {
         signal.throwIfAborted();
     } catch (error) {
         await finishRequest();
-        await restoreInput(pending, signal.aborted, error);
+        await restoreInput(signal.aborted, error);
         return;
     }
 
