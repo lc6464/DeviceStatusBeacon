@@ -14,7 +14,7 @@
  * @property {string} [receivedAt]
  */
 
-/** @typedef {RoundPreview & {receivedAt: string, completedAt: string, modelMessages: object[]}} CompletedRound 完整轮次 */
+/** @typedef {RoundPreview & {receivedAt: string, completedAt: string, model: string, modelMessages: object[]}} CompletedRound 完整轮次，model 为发送时指定的模型名称 */
 /** @typedef {CompletedRound & {sessionId: string, number: number}} StoredRound 已保存的轮次 */
 
 /** @typedef {{maxHistoryMessages: number, maxHistoryCharacters: number}} HistoryLimits 服务端接受的历史消息上限 */
@@ -50,10 +50,10 @@ export function getHistory(rounds, limits) {
  * @returns {boolean} 是否有完整的问答及与工具结果匹配的进度记录
  */
 export function isValidRound(round) {
-    // 先检查首条用户消息、展示原文、服务端时间和工具执行记录的基本结构
+    // 先检查模型名称、首条用户消息、展示原文、服务端时间和工具执行记录的基本结构
     const messages = round?.modelMessages;
     if (!Array.isArray(messages) || messages.length < 2 || messages[0]?.role !== "user"
-        || !hasText(messages[0].content) || !hasText(round.userText)
+        || !hasText(messages[0].content) || !hasText(round.userText) || !hasText(round.model)
         || !Number.isFinite(Date.parse(round.receivedAt)) || !Number.isFinite(Date.parse(round.completedAt))
         || !Array.isArray(round.toolExecutions)) {
         return false;

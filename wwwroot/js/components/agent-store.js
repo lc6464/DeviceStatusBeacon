@@ -1,7 +1,7 @@
 import { isValidRound } from "./agent-round.js";
 
 /** @typedef {{text: string, editing: boolean, revision: number}} Draft 输入草稿 */
-/** @typedef {Draft & {id: string, endpoint: string, model: string}} PendingQuestion 已发送但尚未保存回答的问题 */
+/** @typedef {Draft & {id: string}} PendingQuestion 已发送但尚未保存回答的问题 */
 
 /**
  * @typedef {object} SessionSummary 会话摘要
@@ -10,8 +10,6 @@ import { isValidRound } from "./agent-round.js";
  * @property {number} lastRound 预期的末轮序号，空会话为 0
  * @property {number} revision 仅在追加、替换或删除轮次时递增
  * @property {number} updatedAt 最近一次创建或变更轮次的时间戳，单位为毫秒
- * @property {string} [endpoint] 最近一次保存回答时使用的接口地址
- * @property {string} [model] 最近一次保存回答时使用的模型名称
  * @property {Draft|null} [draft] 输入框中的草稿，可与待处理问题同时存在
  * @property {PendingQuestion|null} [pending] 已发起但尚未保存完整回答的问题
  */
@@ -262,10 +260,9 @@ export class AgentStore {
                     throw new Error("所选范围包含损坏的轮次，请从更早的回答分叉。");
                 }
 
-                // 沿用原会话的模型配置，复制轮次时只替换所属会话 ID
+                // 复制分叉范围内的完整轮次，只替换所属会话 ID
                 summary.title = `分支 · ${original.title}`;
-                summary.endpoint = original.endpoint;
-                summary.model = original.model;
+
                 for (const record of prefix) {
                     rounds.add({ ...record, sessionId: id });
                 }
@@ -344,11 +341,10 @@ export class AgentStore {
                 rounds.add(record);
             }
 
-            // 更新末轮序号并记录本轮使用的接口和模型
+            // 更新末轮序号
             stored.lastRound = number;
-            stored.endpoint = pending.endpoint;
-            stored.model = pending.model;
-            // 仅在会话还没有标题时使用问题摘要，保留分支名称
+
+            // 仅在会话还没有标题时使用问题摘要作为会话标题
             if (stored.title === "") {
                 stored.title = round.userText.trim().replace(/\s+/g, " ").slice(0, 32);
             }

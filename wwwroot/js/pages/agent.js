@@ -473,10 +473,7 @@ async function send() {
     const { rounds } = activeSession;
     const history = getHistory(editing ? rounds.slice(0, -1) : rounds, historyLimits);
     // 记录发送时的轮次版本和独立请求标识，供保存回答时核对
-    const pending = {
-        id: newId(), text: input.value, editing, revision: activeSession.summary.revision,
-        endpoint: provider.endpoint, model: provider.model
-    };
+    const pending = { id: newId(), text: input.value, editing, revision: activeSession.summary.revision };
     // 先保存待处理问题，成功后再清空输入框并发起请求
     activeSession.summary = await store.updateSessionInput(activeSession.summary, { pending, draft: null });
     const round = { userText: pending.text, toolExecutions: [] };

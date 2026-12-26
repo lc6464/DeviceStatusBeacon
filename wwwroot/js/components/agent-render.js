@@ -19,17 +19,22 @@ export function toolProgress(name) {
 }
 
 /**
- * 创建消息容器并按本地时间展示服务端时间
+ * 创建消息容器并展示本地时间及回答所用的模型
  * @param {"user"|"assistant"} role 消息角色
  * @param {string} name 显示名称
  * @param {string|null} [dateTime] 用户问题接收时间或回答完成时间
+ * @param {string} [model] 本轮请求指定的模型名称
  * @returns {HTMLElement} 带有消息头的容器
  */
-function message(role, name, dateTime) {
+function message(role, name, dateTime, model) {
     const node = createElement("article", { className: `agent-message agent-message--${role}` });
     const meta = createElement("header", { text: name });
     if (dateTime != null && dateTime !== "") {
         meta.append(createTime(dateTime, "compact"));
+    }
+    // 在完整回答的完成时间旁展示本轮模型
+    if (model != null) {
+        meta.append(createElement("small", { text: model }));
     }
     node.append(meta);
     return node;
@@ -74,7 +79,9 @@ export function renderRound(round, controls = []) {
     user.append(createElement("div", { className: "agent-message__text", text: round.userText }));
     // 根据完成时间区分预览和完整回答，预览期间展开工具记录
     const completed = "completedAt" in round;
-    const assistant = message("assistant", "智能助手", completed ? round.completedAt : null);
+    const assistant = completed
+        ? message("assistant", "智能助手", round.completedAt, round.model)
+        : message("assistant", "智能助手");
     if (round.toolExecutions.length > 0) {
         assistant.append(toolSummary(round.toolExecutions, !completed));
     }

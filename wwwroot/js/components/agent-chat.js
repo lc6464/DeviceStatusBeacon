@@ -75,6 +75,7 @@ export async function requestRound(api, provider, history, round, signal, onProg
     // 使用服务端的完整消息和时间，保留下一轮需要的原始上下文
     const completed = {
         ...round,
+        model: provider.model, // 记录本次请求指定的模型名称
         modelMessages: result?.messages,
         receivedAt: result?.receivedAt,
         completedAt: result?.completedAt

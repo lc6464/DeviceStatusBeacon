@@ -220,7 +220,8 @@
     font-weight: 650;
 }
 
-.agent-message time,
+.agent-message>header>time,
+.agent-message>header>small,
 .agent-progress {
     color: var(--color-fg-muted);
     font-weight: 400;
