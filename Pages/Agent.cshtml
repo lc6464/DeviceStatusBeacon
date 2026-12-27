@@ -78,7 +78,7 @@
 					<button type="button" id="agent-delete-session" class="agent-action agent-delete" disabled>删除当前会话</button>
 				</div>
 				<div id="agent-session-list"></div>
-				<p id="agent-limit" class="subtext" hidden>会话已满，请先删除一个会话再新建或分叉。</p>
+				<p id="agent-limit" class="subtext" hidden></p>
 				<p class="subtext">历史和草稿保存在此浏览器，退出账号后仍可查看，共用设备上请及时删除。</p>
 			</details>
 		</aside>
@@ -90,9 +90,9 @@
 			</header>
 			<div id="agent-chat" aria-label="对话记录" tabindex="0"></div>
 			<form id="agent-composer">
-				<div id="agent-session-notice" class="agent-notice" hidden></div>
+				<div id="agent-session-notice" hidden></div>
 				<div id="agent-edit" hidden>
-					<span>正在编辑最后一轮，回答完成后替换原记录</span>
+					<span>正在编辑最后一轮，回答保存成功后将替换原记录。</span>
 					<button type="button" id="agent-cancel-edit" class="agent-action">取消编辑</button>
 				</div>
 				<label for="agent-message" class="field__label">消息</label>

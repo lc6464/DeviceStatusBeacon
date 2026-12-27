@@ -146,11 +146,17 @@ export class AgentSessionManager {
      * @param {import("./round.js").CompletedRound} completedRound 已接收的有效轮次，外部应当保证其有效
      */
     async saveCompletedRound(completedRound) {
-        const { summary, record: savedRound } = await this.#store.saveRound(this.activeSession.summary, completedRound);
-        // 仅在事务提交后更新对应轮次，并将会话移至列表首位
-        // 存储序号从 1 开始，数组下标从 0 开始
+        const { rounds, summary: currentSummary } = this.activeSession;
+        const { summary, savedRound } = await this.#store.saveRound(currentSummary, completedRound);
+        // 事务提交后才替换末轮或追加新轮次，随后将会话移至列表首位
+        if (currentSummary.pending.editing) {
+            rounds[rounds.length - 1] = savedRound;
+        } else {
+            rounds.push(savedRound);
+        }
+        // 只有完整会话能保存回答，写入事务已确认末轮在分叉容量内
+        this.activeSession.lastForkableRound = savedRound.number;
         this.activeSession.summary = summary;
-        this.activeSession.rounds[savedRound.number - 1] = savedRound;
         this.sessionSummaries = [summary, ...this.sessionSummaries.filter(session => session.id !== summary.id)];
     }
 }

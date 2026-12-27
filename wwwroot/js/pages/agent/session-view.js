@@ -1,6 +1,6 @@
 import { createButton, createElement } from "../../components/dom.js";
-import { maxSessions } from "./store.js";
-import { getSessionTitle, renderHistory, renderSessions } from "./render.js";
+import { getRoundLimitMessage, getSessionLimitMessage, isValidRoundNumber, maxSessions } from "./store.js";
+import { createChatPlaceholder, getSessionTitle, renderHistory, renderSessions } from "./render.js";
 
 /** 管理会话列表、对话记录和会话操作提示 */
 export class AgentSessionView {
@@ -57,8 +57,9 @@ export class AgentSessionView {
      */
     showSessionInUseNotice(sessionId) {
         this.sessionPanel.open = true;
-        this.#composer.showNotice("此会话已在其他标签页打开，请在关闭或切换该页面的会话后重试。",
-            createButton({ text: "重新打开", className: "agent-action" }, () => this.#callbacks.onSelectSession(sessionId)));
+        const notice = createChatPlaceholder("会话已在其他标签页打开", "请先在该标签页切换会话或关闭标签页，然后重试。");
+        notice.append(createButton({ text: "重新打开" }, () => this.#callbacks.onSelectSession(sessionId)));
+        this.chatContainer.replaceChildren(notice);
     }
 
     /**
@@ -66,16 +67,8 @@ export class AgentSessionView {
      * @param {import("./store.js").LoadedSession} activeSession 已加载的会话
      */
     renderSessionHistory(activeSession) {
-        const { summary, rounds, damaged: isDamaged } = activeSession;
-        // 损坏会话没有可展示的轮次时仅保留只读提示，避免空会话的示例操作写入草稿
-        if (isDamaged && rounds.length === 0) {
-            this.chatContainer.replaceChildren();
-            return;
-        }
-
-        // 仅为完整且没有待处理问题的会话提供末轮编辑与删除操作
-        const canModifyLastRound = !isDamaged && summary.pending == null;
-        renderHistory(this.chatContainer, rounds, canModifyLastRound, {
+        renderHistory(this.chatContainer, activeSession, this.#maxRounds, {
+            onResolvePendingQuestion: this.#callbacks.onResolvePendingQuestion,
             onSelectExampleQuestion: question => {
                 if (this.#composer.text === "" || confirm("用示例问题替换当前草稿？")) {
                     this.#callbacks.onReplaceDraft(question, false);
@@ -101,13 +94,20 @@ export class AgentSessionView {
         // 读取当前会话状态，管理器不可用时按无选中会话和零个会话更新控件
         // IndexedDB 尚未打开或打开失败时，sessionManager 为 null
         // 初始化成功后，未打开会话时仅 sessionManager.activeSession 为 null
-        const summary = sessionManager?.activeSession?.summary ?? null;
-        const hasActiveSession = summary != null;
-        const isDamaged = sessionManager?.activeSession?.damaged ?? false;
+        const activeSession = sessionManager?.activeSession;
+        const hasActiveSession = activeSession != null;
+        const summary = activeSession?.summary;
+        const isDamaged = activeSession?.damaged ?? false;
+
         const sessionCount = sessionManager?.sessionSummaries.length ?? 0;
-        const hasReachedSessionLimit = sessionCount >= maxSessions;
-        // 达到上限时仅限制追加，编辑末轮仍可重新发送
-        const hasReachedRoundLimit = hasActiveSession && summary.lastRound >= this.#maxRounds && !this.#composer.isEditingLastRound;
+        const sessionLimitMessage = getSessionLimitMessage(sessionCount);
+        const hasReachedSessionLimit = sessionLimitMessage != null;
+
+        // 用完整会话的轮数判断能否写入，损坏会话单独说明只读原因
+        const roundLimitMessage = hasActiveSession && !isDamaged
+            ? getRoundLimitMessage(summary.lastRound, this.#maxRounds, this.#composer.isEditingLastRound)
+            : null;
+
         // 区分正在等待的请求和需要用户处理的遗留问题
         const hasUnresolvedQuestion = summary?.pending != null && requestSignal == null;
 
@@ -118,12 +118,21 @@ export class AgentSessionView {
 
         // 刷新会话数量、上限提示和当前会话的标题及轮次
         document.getElementById("agent-count").textContent = `${sessionCount} / ${maxSessions}`;
-        document.getElementById("agent-limit").hidden = !hasReachedSessionLimit;
-        document.getElementById("agent-round-count").textContent = !hasActiveSession ? "" : `${summary.lastRound} / ${this.#maxRounds} 轮`;
+        const sessionLimitNotice = document.getElementById("agent-limit");
+        sessionLimitNotice.hidden = !hasReachedSessionLimit;
+        sessionLimitNotice.textContent = sessionLimitMessage;
+
+        // 损坏会话的末轮序号可能无效，改为显示只读状态
+        const roundCount = document.getElementById("agent-round-count");
+        if (hasActiveSession) {
+            roundCount.textContent = isDamaged ? "会话损坏" : `${summary.lastRound} / ${this.#maxRounds} 轮`;
+        } else {
+            roundCount.textContent = "";
+        }
         document.getElementById("agent-title").textContent = !hasActiveSession ? "请选择会话" : getSessionTitle(summary);
 
         // 将会话限制和当前请求的取消信号传给输入区
-        const isInputReadOnly = isDamaged || hasReachedRoundLimit;
+        const isInputReadOnly = isDamaged || roundLimitMessage != null;
         this.#composer.updateControls(
             hasActiveSession,
             isBusy,
@@ -131,6 +140,12 @@ export class AgentSessionView {
             hasUnresolvedQuestion,
             requestSignal
         );
+
+        // 会话列表可能在标签页重新获得焦点后变化，提示和按钮使用相同的名额判断
+        // 等待回答或处理遗留问题时保留请求提示，尤其是保存失败后的重新加载入口
+        if (!isBusy && hasActiveSession && (isDamaged || summary.pending == null)) {
+            this.#updateSessionNotice(activeSession, hasReachedSessionLimit, roundLimitMessage);
+        }
 
         // 禁用忙碌期间的轮次操作，会话名额用尽时额外禁用分叉
         for (const button of this.chatContainer.querySelectorAll("button")) {
@@ -145,28 +160,45 @@ export class AgentSessionView {
     }
 
     /**
-     * 根据当前会话状态更新输入区提示及可用操作
+     * 说明当前会话的只读原因、容量及可用操作
      * @param {import("./store.js").LoadedSession} activeSession 已加载的会话
+     * @param {boolean} hasReachedSessionLimit 是否已用完新建和分叉名额
+     * @param {string|null} roundLimitMessage 当前操作的轮次限制提示
      */
-    updateSessionNotice(activeSession) {
-        const { summary, damaged: isDamaged } = activeSession;
-        if (isDamaged) {
-            this.#composer.showNotice("当前会话存在缺失或损坏的轮次，已设为只读状态。可从损坏轮次前的回答分叉，或删除整个会话。");
+    #updateSessionNotice(activeSession, hasReachedSessionLimit, roundLimitMessage) {
+        const { summary, rounds, lastForkableRound } = activeSession;
+        if (activeSession.damaged) {
+            // 没有可展示的记录和缺失区间时，对话区已单独说明损坏情况
+            if (rounds.length === 0 && !isValidRoundNumber(summary.lastRound)) {
+                this.#composer.showNotice();
+                return;
+            }
+
+            // 沿用分叉按钮的轮次范围，区分历史不完整和本地会话名额不足
+            if (lastForkableRound === 0) {
+                this.#composer.showNotice("会话已损坏，仅供查看。当前会话没有可供分叉的历史，请在备份相关信息后删除整个会话。");
+            } else if (hasReachedSessionLimit) {
+                this.#composer.showNotice("会话已损坏，仅供查看。本地会话数量已达到或超过上限，当前无法分叉。");
+            } else {
+                const forkRange = lastForkableRound === 1 ? "第 1 轮的回答" : `前 ${lastForkableRound} 轮中的任一回答`;
+                this.#composer.showNotice(`会话已损坏，仅供查看。可从${forkRange}分叉，或删除整个会话。`);
+            }
             return;
         }
 
-        if (summary.pending != null) {
-            this.#composer.showNotice("上次请求未完成，请选择恢复或丢弃上次的问题。",
-                createButton({ text: "恢复上次问题", className: "agent-action" }, () => this.#callbacks.onResolvePendingQuestion(true)),
-                createButton({ text: "丢弃上次问题", className: "agent-action" }, () => this.#callbacks.onResolvePendingQuestion(false)));
+        if (roundLimitMessage == null) {
+            this.#composer.showNotice();
             return;
         }
 
-        if (summary.lastRound >= this.#maxRounds && !this.#composer.isEditingLastRound) {
-            this.#composer.showNotice(`当前会话共有 ${summary.lastRound} 个轮次，达到最大轮次 ${this.#maxRounds} 轮，请新建对话，也可编辑、删除最后一轮。`);
-            return;
+        // 满额时可编辑末轮，超限时需要先删除末轮或从较早的回答分叉
+        roundLimitMessage = roundLimitMessage.replace(/。$/, "");
+        if (summary.lastRound === this.#maxRounds) {
+            const actions = hasReachedSessionLimit ? "，可编辑或删除最后一轮。" : "，请新建会话，或编辑、删除最后一轮。";
+            this.#composer.showNotice(roundLimitMessage + actions);
+        } else {
+            const actions = hasReachedSessionLimit ? "，可从最后一轮开始逐轮删除。" : `，可从前 ${lastForkableRound} 轮分叉，或从最后一轮开始逐轮删除。`;
+            this.#composer.showNotice(roundLimitMessage + actions);
         }
-
-        this.#composer.showNotice();
     }
 }

@@ -3,10 +3,7 @@ import { getErrorMessage } from "../components/problem-details.js";
 import { AgentStore } from "./agent/store.js";
 import { getHistory } from "./agent/round.js";
 import { requestRound } from "./agent/chat.js";
-import {
-    createRoundElement, getSessionTitle, formatToolProgress,
-    insertRoundPreview, updateRoundPreview
-} from "./agent/render.js";
+import { getSessionTitle, formatToolProgress, insertRoundPreview, updateRoundPreview } from "./agent/render.js";
 import { AgentSettings } from "./agent/settings.js";
 import { AgentComposer } from "./agent/composer.js";
 import { AgentDraftWriter } from "./agent/drafts.js";
@@ -132,15 +129,15 @@ async function selectSession(sessionId) {
         composer.showStatus("上次请求中断，未保存回答。模型可能已计费，请确认后再发送。", true);
     }
 
-    // 恢复草稿原文，仅在轮次版本一致时恢复末轮编辑状态
+    // 恢复草稿原文，仅在末轮仍可编辑且版本一致时恢复编辑状态
     // 末轮变动后直接重发旧草稿可能覆盖另一条回答
     const { activeSession } = sessionManager;
-    const { draft, revision } = activeSession.summary;
-    const isEditingLastRound = draft?.editing === true && draft.revision === revision && !activeSession.damaged;
+    const { draft, revision, lastRound } = activeSession.summary;
+    const isEditingLastRound = draft?.editing === true && draft.revision === revision
+        && !activeSession.damaged && lastRound <= maxRounds;
     composer.setInput(draft?.text ?? "", isEditingLastRound);
     sessionView.sessionPanel.open = !compactLayout.matches;
     sessionView.renderSessionHistory(activeSession);
-    sessionView.updateSessionNotice(activeSession);
 }
 
 /** 确认后删除当前会话并重新选择会话 */
@@ -170,7 +167,6 @@ async function deleteLastRound() {
 function replaceDraft(text, isEditingLastRound = false) {
     composer.setInput(text, isEditingLastRound);
     draftWriter.saveNow(sessionManager.activeSession.summary, composer.text, isEditingLastRound);
-    sessionView.updateSessionNotice(sessionManager.activeSession);
     updateControls();
     composer.focus();
 }
@@ -180,10 +176,8 @@ function replaceDraft(text, isEditingLastRound = false) {
  * @param {boolean} shouldRestore 是否用旧问题覆盖当前草稿，否则仅丢弃旧问题
  */
 async function resolvePendingQuestion(shouldRestore) {
-    // 先说明对当前草稿的影响，再展示待处理的问题
-    // 取消确认时保留两份输入，用户可通过原提示再次选择
-    const confirmationText = shouldRestore ? "用以下问题替换当前草稿？" : "丢弃以下问题并保留当前草稿？";
-    if (!confirm(`${confirmationText}\n\n${sessionManager.activeSession.summary.pending.text}`)) {
+    // 确认操作对草稿的影响，取消时保留两份输入和原有操作入口
+    if (!confirm(shouldRestore ? "用上次的问题替换当前草稿？" : "丢弃上次的问题并保留当前草稿？")) {
         return;
     }
     // 恢复时替换当前草稿，丢弃时仅清除待处理问题
@@ -234,7 +228,6 @@ async function handleRequestInterruption(wasStopped, error) {
         // 移除中断的回答预览，恢复草稿时发生冲突也要显示原有历史
         sessionView.renderSessionHistory(sessionManager.activeSession);
     }
-    sessionView.updateSessionNotice(sessionManager.activeSession);
     composer.showStatus(wasStopped ? "已停止，本轮未保存。" : getErrorMessage(error, "本轮未保存，请检查网络连接和模型配置。"), true);
 }
 
@@ -249,7 +242,7 @@ async function saveCompletedRound(round, preview, replacedLastRound) {
         await sessionManager.saveCompletedRound(round);
     } catch (error) {
         // 用完整回答替换进度预览，保留复制和重新加载入口
-        preview.replaceWith(createRoundElement(round));
+        updateRoundPreview(preview, round);
         composer.showNotice("回答未能保存，请在离开前复制内容。",
             createButton({ text: "重新加载", className: "agent-action" }, () => runSessionOperation(() => selectSession(sessionManager.activeSession.summary.id))));
         composer.showStatus(getErrorMessage(error, "请检查浏览器存储权限和剩余空间。"), true);
@@ -258,7 +251,6 @@ async function saveCompletedRound(round, preview, replacedLastRound) {
 
     sessionView.renderSessionList(sessionManager.sessionSummaries, sessionManager.activeSession.summary.id);
     sessionView.renderSessionHistory(sessionManager.activeSession);
-    sessionView.updateSessionNotice(sessionManager.activeSession);
     composer.showStatus(replacedLastRound ? "已替换最后一轮。" : "回答已保存。");
 }
 

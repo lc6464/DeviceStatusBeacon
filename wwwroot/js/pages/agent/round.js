@@ -17,26 +17,36 @@
 /** @typedef {RoundPreview & {receivedAt: string, completedAt: string, model: string, modelMessages: object[]}} CompletedRound 完整轮次，model 为发送时指定的模型名称 */
 /** @typedef {CompletedRound & {sessionId: string, number: number}} StoredRound 已保存的轮次 */
 
+/** @typedef {{number: number, userText: string|null}} DamagedRound 损坏轮次的序号及可供复制的提问原文 */
+/** @typedef {StoredRound | DamagedRound} LoadedRound 从本地读取的完整轮次或损坏记录 */
+
 /** @typedef {{maxHistoryMessages: number, maxHistoryCharacters: number}} HistoryLimits 服务端接受的历史消息上限 */
 
 /**
  * 按轮次构建本次请求的完整历史消息并校验容量限制
- * @param {StoredRound[]} rounds 按轮次排列的完整记录，编辑重发时排除原末轮
+ * @param {LoadedRound[]} rounds 按序号排列的实际记录，编辑重发时排除原末轮
  * @param {HistoryLimits} limits 页面加载时取得的请求限制
  * @returns {object[]} 保留原始顺序和模型扩展字段的消息
- * @throws {Error} 完整历史超过消息条数或 JSON 字符数上限
+ * @throws {Error} 历史不连续、轮次损坏或完整历史超过消息条数或 JSON 字符数上限
  */
 export function getHistory(rounds, limits) {
     // 按轮次保留完整的原始消息，超限时终止构造，避免截断历史前缀
     const history = [];
     let characters = 0;
-    for (const round of rounds) {
+    for (const [index, round] of rounds.entries()) {
+        // 只发送从首轮开始的连续完整记录，不能跳过缺失或损坏的轮次
+        if (round.number !== index + 1 || !("modelMessages" in round)) {
+            throw new Error("会话历史不完整，无法发送问题。");
+        }
         const messages = round.modelMessages;
         // 从数组的 JSON 长度中扣除两个方括号和消息之间的逗号
         // 服务端按各条消息的 JSON 长度之和检查历史上限
         characters += JSON.stringify(messages).length - messages.length - 1;
-        if (history.length + messages.length > limits.maxHistoryMessages || characters > limits.maxHistoryCharacters) {
-            throw new Error("历史过长，请新建会话或从较早的回答分叉。");
+        if (history.length + messages.length > limits.maxHistoryMessages) {
+            throw new Error(`历史消息至少有 ${history.length + messages.length} 条，超过了 ${limits.maxHistoryMessages} 条的上限。`);
+        }
+        if (characters > limits.maxHistoryCharacters) {
+            throw new Error(`历史消息序列化后至少有 ${characters} 个字符，超过了 ${limits.maxHistoryCharacters} 个字符的上限。`);
         }
         history.push(...messages);
     }
@@ -112,6 +122,6 @@ export function isValidRound(round) {
  * @param {unknown} value 待检查的字段值
  * @returns {value is string} 是否包含非空白文本
  */
-function hasText(value) {
+export function hasText(value) {
     return typeof value === "string" && value.trim().length > 0;
 }
