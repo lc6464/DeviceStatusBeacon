@@ -20,6 +20,7 @@
 	<link rel="modulepreload" href="~/js/components/agent-render.js" />
 	<link rel="modulepreload" href="~/js/components/agent-chat.js" />
 	<link rel="modulepreload" href="~/js/pages/agent/provider.js" />
+	<link rel="modulepreload" href="~/js/pages/agent/composer.js" />
 }
 
 @section HeadModules {
@@ -86,8 +87,8 @@
 			</header>
 			<div id="agent-chat" aria-label="对话记录" tabindex="0"></div>
 			<form id="agent-composer">
-				<div class="agent-notice" hidden></div>
-				<div class="agent-edit" hidden>
+				<div id="agent-session-notice" class="agent-notice" hidden></div>
+				<div id="agent-edit" hidden>
 					<span>正在编辑最后一轮，回答完成后替换原记录</span>
 					<button type="button" id="agent-cancel-edit" class="agent-action">取消编辑</button>
 				</div>
