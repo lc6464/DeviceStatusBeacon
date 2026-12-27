@@ -20,7 +20,7 @@
 /** @typedef {{maxHistoryMessages: number, maxHistoryCharacters: number}} HistoryLimits 服务端接受的历史消息上限 */
 
 /**
- * 保持历史前缀完整，超限时由用户选择新建会话或从较早的回答分叉
+ * 按轮次构建本次请求的完整历史消息并校验容量限制
  * @param {StoredRound[]} rounds 按轮次排列的完整记录，编辑重发时排除原末轮
  * @param {HistoryLimits} limits 页面加载时取得的请求限制
  * @returns {object[]} 保留原始顺序和模型扩展字段的消息

@@ -2,12 +2,12 @@ import { hasContentType, readProblemMessage } from "./problem-details.js";
 import { isValidRound } from "./agent-round.js";
 
 /**
- * 发送问题并逐步填充预览，收到完整轮次后才允许保存
- * @param {{agentApiUrl: string, requestVerificationToken: string}} api
- * @param {import("./agent-settings.js").Provider} provider
- * @param {object[]} history
- * @param {import("./agent-round.js").RoundPreview} round
- * @param {AbortSignal} signal
+ * 发送对话请求并从响应流中解析工具进度和完整问答
+ * @param {{agentApiUrl: string, requestVerificationToken: string}} api 对话接口地址和防伪令牌
+ * @param {import("./agent-settings.js").Provider} provider 本次请求使用的模型配置
+ * @param {object[]} history 按原始顺序排列的历史消息
+ * @param {import("./agent-round.js").RoundPreview} round 包含用户提问并随响应更新的轮次预览
+ * @param {AbortSignal} signal 本次请求的取消信号
  * @param {(text?: string, toolName?: string) => void} onProgress 更新状态或工具进度，无参数时只刷新预览
  * @returns {Promise<import("./agent-round.js").CompletedRound>} 已通过消息顺序和工具配对校验的完整轮次
  */

@@ -190,3 +190,40 @@ export function renderHistory(chatContainer, rounds, canModifyLastRound, callbac
     const lastAnswer = /** @type {HTMLElement} */ (chatContainer.lastElementChild?.querySelector(".agent-message--assistant"));
     chatContainer.scrollTop = lastAnswer?.offsetTop ?? chatContainer.scrollHeight;
 }
+
+/**
+ * 插入本轮预览并滚动到最新问题
+ * @param {HTMLElement} chatContainer 对话容器
+ * @param {import("./agent-round.js").RoundPreview} round 待发送的轮次
+ * @param {boolean} replaceLastElement 是否替换空会话提示或原末轮
+ * @returns {HTMLElement} 当前预览节点
+ */
+export function insertRoundPreview(chatContainer, round, replaceLastElement) {
+    // 只移除空会话提示或被替换的末轮节点
+    // 请求失败时仍可从已保存的轮次重建对话
+    if (replaceLastElement) {
+        chatContainer.lastElementChild?.remove();
+    }
+    const preview = createRoundElement(round);
+    chatContainer.append(preview);
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+    return preview;
+}
+
+/**
+ * 替换预览，在用户接近底部时跟随最新进度
+ * @param {HTMLElement} preview 旧预览节点
+ * @param {import("./agent-round.js").RoundPreview} round 最新进度
+ * @returns {HTMLElement} 新预览节点
+ */
+export function updateRoundPreview(preview, round) {
+    const chatContainer = preview.parentElement;
+    // 在替换节点前记录用户是否停留在底部附近，避免打断向上翻阅
+    const follow = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 64;
+    const next = createRoundElement(round);
+    preview.replaceWith(next);
+    if (follow) {
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+    return next;
+}

@@ -69,7 +69,7 @@ function getRoundKeyRange(sessionId, lastRoundNumber = Infinity) {
 }
 
 /**
- * 在写事务内核对轮次版本，保留其他操作刚写入的输入内容
+ * 读取待修改会话的最新摘要并核对轮次版本
  * @param {IDBObjectStore} sessions 会话摘要仓库
  * @param {SessionSummary} summary 操作开始时的会话摘要
  * @returns {Promise<SessionSummary>} 最新会话摘要
@@ -191,7 +191,7 @@ export class AgentStore {
     }
 
     /**
-     * 在同一只读事务内获取会话摘要和所有轮次
+     * 加载会话摘要和历史轮次并标记缺失或损坏的记录
      * @param {string} sessionId 会话 ID
      * @returns {Promise<LoadedSession>} 已加载的会话
      */
@@ -273,7 +273,7 @@ export class AgentStore {
     }
 
     /**
-     * 在同一事务内删除摘要、草稿和全部轮次
+     * 删除指定会话的摘要、输入记录及全部轮次
      * @param {SessionSummary} summary 要删除的会话
      * @returns {Promise<void>} 删除提交后完成
      */
@@ -287,7 +287,7 @@ export class AgentStore {
     }
 
     /**
-     * 更新指定的输入字段，保留请求期间输入的下一条草稿
+     * 按需更新会话草稿和待处理问题
      * @param {SessionSummary} summary 提供会话 ID、预期版本及待清除请求标识的摘要
      * @param {{draft?: Draft|null, pending?: PendingQuestion|null}} changes 省略字段保留原值，传入 null 清空字段
      * @returns {Promise<SessionSummary>} 合并输入变更后的最新摘要
@@ -312,19 +312,19 @@ export class AgentStore {
     }
 
     /**
-     * 在同一事务内追加或替换末轮并清除待处理问题
+     * 保存完整问答并同步更新会话摘要和待处理状态
      * @param {SessionSummary} summary 提供会话 ID 和预期版本的摘要
-     * @param {import("./agent-round.js").CompletedRound} round 已通过协议校验的完整回答
+     * @param {import("./agent-round.js").CompletedRound} round 已通过协议校验的完整回答，外部应当保证其有效
      * @returns {Promise<{summary: SessionSummary, record: import("./agent-round.js").StoredRound}>} 提交后的摘要和记录
      */
     saveRound(summary, round) {
         return this.#runWriteTransaction(async (sessions, rounds) => {
             const stored = await getSessionForUpdate(sessions, summary);
-            // 核对待处理问题的请求标识和完整回答
+            // 核对数据库中的待处理请求标识
             // 取消后重新提问可能沿用同一轮次版本，仅比较版本无法区分两次请求
             const pending = stored.pending;
-            if (pending == null || pending.id !== summary.pending?.id || !isValidRound(round)) {
-                throw new Error("本轮记录不完整或已更改。");
+            if (pending == null || pending.id !== summary.pending?.id) {
+                throw new Error("待处理的问题已变更，请重新打开会话。");
             }
 
             // 编辑时沿用末轮序号，追加时才占用新的轮次名额
