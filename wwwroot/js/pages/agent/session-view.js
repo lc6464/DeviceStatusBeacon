@@ -1,6 +1,6 @@
 import { createButton, createElement } from "../../components/dom.js";
-import { maxSessions } from "../../components/agent-store.js";
-import { getSessionTitle, renderHistory, renderSessions } from "../../components/agent-render.js";
+import { maxSessions } from "./store.js";
+import { getSessionTitle, renderHistory, renderSessions } from "./render.js";
 
 /** 管理会话列表、对话记录和会话操作提示 */
 export class AgentSessionView {
@@ -44,7 +44,7 @@ export class AgentSessionView {
 
     /**
      * 刷新会话列表并保持选中项可见
-     * @param {import("../../components/agent-store.js").SessionSummary[]} sessionSummaries 会话摘要
+     * @param {import("./store.js").SessionSummary[]} sessionSummaries 会话摘要
      * @param {string} [activeSessionId] 选中的会话 ID
      */
     renderSessionList(sessionSummaries, activeSessionId) {
@@ -63,7 +63,7 @@ export class AgentSessionView {
 
     /**
      * 渲染当前会话并绑定示例提问、分叉及末轮操作
-     * @param {import("../../components/agent-store.js").LoadedSession} activeSession 已加载的会话
+     * @param {import("./store.js").LoadedSession} activeSession 已加载的会话
      */
     renderSessionHistory(activeSession) {
         const { summary, rounds, damaged: isDamaged } = activeSession;
@@ -146,7 +146,7 @@ export class AgentSessionView {
 
     /**
      * 根据当前会话状态更新输入区提示及可用操作
-     * @param {import("../../components/agent-store.js").LoadedSession} activeSession 已加载的会话
+     * @param {import("./store.js").LoadedSession} activeSession 已加载的会话
      */
     updateSessionNotice(activeSession) {
         const { summary, damaged: isDamaged } = activeSession;

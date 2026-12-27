@@ -1,4 +1,4 @@
-import { createButton, createElement, createTime } from "./dom.js";
+import { createButton, createElement, createTime } from "../../components/dom.js";
 
 /** 工具协议名对应的查询对象名称 */
 const toolNames = {
@@ -42,7 +42,7 @@ function createMessageContainer(role, displayName, dateTime, modelName) {
 
 /**
  * 创建工具调用摘要和执行明细，回答完成后默认折叠
- * @param {import("./agent-round.js").ToolExecution[]} toolExecutions 按调用顺序排列的单次工具执行记录
+ * @param {import("./round.js").ToolExecution[]} toolExecutions 按调用顺序排列的单次工具执行记录
  * @param {boolean} isRoundPending 是否仍在等待本轮回答
  * @returns {HTMLDetailsElement} 可展开的工具调用记录
  */
@@ -69,7 +69,7 @@ function createToolDetails(toolExecutions, isRoundPending) {
 
 /**
  * 创建展示请求进度或完整回答的轮次元素
- * @param {import("./agent-round.js").RoundPreview | import("./agent-round.js").CompletedRound} round 预览中的轮次或已完成的轮次
+ * @param {import("./round.js").RoundPreview | import("./round.js").CompletedRound} round 预览中的轮次或已完成的轮次
  * @param {HTMLButtonElement[]} [actionButtons] 回答下方的可用操作
  * @returns {HTMLDivElement} 包含问题和回答的轮次容器
  */
@@ -103,7 +103,7 @@ export function createRoundElement(round, actionButtons = []) {
 
 /**
  * 获取列表、标题栏和删除提示共用的会话标题
- * @param {import("./agent-store.js").SessionSummary} sessionSummary 会话摘要
+ * @param {import("./store.js").SessionSummary} sessionSummary 会话摘要
  * @returns {string} 会话标题或空会话的默认名称
  */
 export function getSessionTitle(sessionSummary) {
@@ -113,7 +113,7 @@ export function getSessionTitle(sessionSummary) {
 /**
  * 刷新会话列表并保持当前选中项可见
  * @param {HTMLElement} sessionList 列表容器
- * @param {import("./agent-store.js").SessionSummary[]} sessionSummaries 已排序的会话摘要
+ * @param {import("./store.js").SessionSummary[]} sessionSummaries 已排序的会话摘要
  * @param {string|undefined} activeSessionId 当前会话 ID
  * @param {(sessionId: string) => void} onSelectSession 选中会话时执行的操作
  */
@@ -140,7 +140,7 @@ export function renderSessions(sessionList, sessionSummaries, activeSessionId, o
 /**
  * 展示会话记录，缺失轮次以占位提示保留原位置
  * @param {HTMLElement} chatContainer 对话容器
- * @param {(import("./agent-round.js").StoredRound|null)[]} rounds 会话的全部轮次
+ * @param {(import("./round.js").StoredRound|null)[]} rounds 会话的全部轮次
  * @param {boolean} canModifyLastRound 是否允许编辑或删除末轮
  * @param {object} callbacks 会话记录的交互回调
  * @param {(question: string) => void} callbacks.onSelectExampleQuestion 填入示例问题
@@ -194,7 +194,7 @@ export function renderHistory(chatContainer, rounds, canModifyLastRound, callbac
 /**
  * 插入本轮预览并滚动到最新问题
  * @param {HTMLElement} chatContainer 对话容器
- * @param {import("./agent-round.js").RoundPreview} round 待发送的轮次
+ * @param {import("./round.js").RoundPreview} round 待发送的轮次
  * @param {boolean} replaceLastElement 是否替换空会话提示或原末轮
  * @returns {HTMLElement} 当前预览节点
  */
@@ -213,7 +213,7 @@ export function insertRoundPreview(chatContainer, round, replaceLastElement) {
 /**
  * 替换预览，在用户接近底部时跟随最新进度
  * @param {HTMLElement} preview 旧预览节点
- * @param {import("./agent-round.js").RoundPreview} round 最新进度
+ * @param {import("./round.js").RoundPreview} round 最新进度
  * @returns {HTMLElement} 新预览节点
  */
 export function updateRoundPreview(preview, round) {

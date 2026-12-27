@@ -1,15 +1,15 @@
-import { hasContentType, readProblemMessage } from "./problem-details.js";
-import { isValidRound } from "./agent-round.js";
+import { hasContentType, readProblemMessage } from "../../components/problem-details.js";
+import { isValidRound } from "./round.js";
 
 /**
  * 发送对话请求并从响应流中解析工具进度和完整问答
  * @param {{agentApiUrl: string, requestVerificationToken: string}} api 对话接口地址和防伪令牌
- * @param {import("./agent-settings.js").Provider} provider 本次请求使用的模型配置
+ * @param {import("./settings.js").Provider} provider 本次请求使用的模型配置
  * @param {object[]} history 按原始顺序排列的历史消息
- * @param {import("./agent-round.js").RoundPreview} round 包含用户提问并随响应更新的轮次预览
+ * @param {import("./round.js").RoundPreview} round 包含用户提问并随响应更新的轮次预览
  * @param {AbortSignal} signal 本次请求的取消信号
  * @param {(text?: string, toolName?: string) => void} onProgress 更新状态或工具进度，无参数时只刷新预览
- * @returns {Promise<import("./agent-round.js").CompletedRound>} 已通过消息顺序和工具配对校验的完整轮次
+ * @returns {Promise<import("./round.js").CompletedRound>} 已通过消息顺序和工具配对校验的完整轮次
  */
 export async function requestRound(api, provider, history, round, signal, onProgress) {
     // 向服务端发送请求，预期按 NDJSON 流式返回状态、工具调用和最终回答

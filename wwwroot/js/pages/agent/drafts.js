@@ -16,7 +16,7 @@ export class AgentDraftWriter {
 
     /**
      * 绑定会话存储和写入失败提示
-     * @param {import("../../components/agent-store.js").AgentStore} store 会话存储
+     * @param {import("./store.js").AgentStore} store 会话存储
      * @param {() => void} onSaveError 保存失败时通知页面
      */
     constructor(store, onSaveError) {
@@ -26,7 +26,7 @@ export class AgentDraftWriter {
 
     /**
      * 安排当前草稿的延迟保存，清空输入时立即删除草稿
-     * @param {import("../../components/agent-store.js").SessionSummary} sessionSummary 输入所属的会话摘要
+     * @param {import("./store.js").SessionSummary} sessionSummary 输入所属的会话摘要
      * @param {string} draftText 已确认的输入原文
      * @param {boolean} isEditingLastRound 是否编辑最后一轮
      */
@@ -48,7 +48,7 @@ export class AgentDraftWriter {
 
     /**
      * 取消延迟保存并立即写入草稿
-     * @param {import("../../components/agent-store.js").SessionSummary} sessionSummary 输入所属的会话摘要
+     * @param {import("./store.js").SessionSummary} sessionSummary 输入所属的会话摘要
      * @param {string} draftText 输入原文，空字符串表示清除草稿
      * @param {boolean} isEditingLastRound 是否编辑最后一轮
      */

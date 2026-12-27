@@ -1,13 +1,13 @@
 import { createButton } from "../components/dom.js";
 import { getErrorMessage } from "../components/problem-details.js";
-import { AgentStore } from "../components/agent-store.js";
-import { getHistory } from "../components/agent-round.js";
-import { requestRound } from "../components/agent-chat.js";
+import { AgentStore } from "./agent/store.js";
+import { getHistory } from "./agent/round.js";
+import { requestRound } from "./agent/chat.js";
 import {
     createRoundElement, getSessionTitle, formatToolProgress,
     insertRoundPreview, updateRoundPreview
-} from "../components/agent-render.js";
-import { AgentSettings } from "../components/agent-settings.js";
+} from "./agent/render.js";
+import { AgentSettings } from "./agent/settings.js";
 import { AgentComposer } from "./agent/composer.js";
 import { AgentDraftWriter } from "./agent/drafts.js";
 import { AgentSessionManager, activeSessionStorageKey, supportsSessionLocks } from "./agent/sessions.js";
@@ -197,7 +197,7 @@ async function resolvePendingQuestion(shouldRestore) {
 
 /**
  * 显示本轮提问和回答预览并重新聚焦输入框
- * @param {import("../components/agent-round.js").RoundPreview} round 待发送的轮次
+ * @param {import("./agent/round.js").RoundPreview} round 待发送的轮次
  * @param {boolean} isEditingLastRound 是否替换末轮预览
  * @returns {HTMLElement} 当前预览节点
  */
@@ -240,7 +240,7 @@ async function handleRequestInterruption(wasStopped, error) {
 
 /**
  * 保存本轮问答并在页面上展示保存结果
- * @param {import("../components/agent-round.js").CompletedRound} round 已接收的轮次
+ * @param {import("./agent/round.js").CompletedRound} round 已接收的轮次
  * @param {HTMLElement} preview 当前预览节点
  * @param {boolean} replacedLastRound 是否编辑重发
  */

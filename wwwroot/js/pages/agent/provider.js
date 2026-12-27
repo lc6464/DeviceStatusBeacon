@@ -13,7 +13,7 @@ export class AgentProviderForm {
 
     /**
      * 绑定模型配置存储
-     * @param {import("../../components/agent-settings.js").AgentSettings} settings 当前账号的模型设置
+     * @param {import("./settings.js").AgentSettings} settings 当前账号的模型设置
      */
     constructor(settings) {
         this.#settings = settings;
@@ -32,7 +32,7 @@ export class AgentProviderForm {
 
     /**
      * 保存表单中的模型配置
-     * @returns {import("../../components/agent-settings.js").Provider} 实际生效的模型配置
+     * @returns {import("./settings.js").Provider} 实际生效的模型配置
      */
     #save() {
         // 直接返回标准化后的配置，避免回写控件干扰连续输入
@@ -45,7 +45,7 @@ export class AgentProviderForm {
 
     /**
      * 保存并校验发送请求所需的模型配置
-     * @returns {import("../../components/agent-settings.js").Provider|null} 校验成功的配置，失败时聚焦首个无效字段并返回 null
+     * @returns {import("./settings.js").Provider|null} 校验成功的配置，失败时聚焦首个无效字段并返回 null
      */
     prepare() {
         // 先保存当前输入，再按表单顺序定位首个无效字段

@@ -1,4 +1,4 @@
-import { isValidRound } from "./agent-round.js";
+import { isValidRound } from "./round.js";
 
 /** @typedef {{text: string, editing: boolean, revision: number}} Draft 输入草稿 */
 /** @typedef {Draft & {id: string}} PendingQuestion 已发送但尚未保存回答的问题 */
@@ -17,7 +17,7 @@ import { isValidRound } from "./agent-round.js";
 /**
  * @typedef {object} LoadedSession 已加载的会话
  * @property {SessionSummary} summary 会话摘要
- * @property {(import("./agent-round.js").StoredRound|null)[]} rounds 按序号排列的轮次，缺失或损坏的位置保留 null
+ * @property {(import("./round.js").StoredRound|null)[]} rounds 按序号排列的轮次，缺失或损坏的位置保留 null
  * @property {boolean} damaged 是否因摘要末轮序号异常或轮次损坏而只读
  */
 
@@ -314,8 +314,8 @@ export class AgentStore {
     /**
      * 保存完整问答并同步更新会话摘要和待处理状态
      * @param {SessionSummary} summary 提供会话 ID 和预期版本的摘要
-     * @param {import("./agent-round.js").CompletedRound} round 已通过协议校验的完整回答，外部应当保证其有效
-     * @returns {Promise<{summary: SessionSummary, record: import("./agent-round.js").StoredRound}>} 提交后的摘要和记录
+     * @param {import("./round.js").CompletedRound} round 已通过协议校验的完整回答，外部应当保证其有效
+     * @returns {Promise<{summary: SessionSummary, record: import("./round.js").StoredRound}>} 提交后的摘要和记录
      */
     saveRound(summary, round) {
         return this.#runWriteTransaction(async (sessions, rounds) => {

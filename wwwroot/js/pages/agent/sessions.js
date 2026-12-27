@@ -1,4 +1,4 @@
-import { newId } from "../../components/agent-store.js";
+import { newId } from "./store.js";
 
 /** 当前页面是否能通过 Web Locks 独占会话 */
 export const supportsSessionLocks = navigator.locks != null;
@@ -9,16 +9,16 @@ export const activeSessionStorageKey = "deviceStatusBeacon.agent.activeSession";
 export class AgentSessionManager {
     /** 会话存储 */
     #store;
-    /** @type {import("../../components/agent-store.js").SessionSummary[]} 按最近更新时间倒序排列的会话摘要 */
+    /** @type {import("./store.js").SessionSummary[]} 按最近更新时间倒序排列的会话摘要 */
     sessionSummaries = [];
-    /** @type {import("../../components/agent-store.js").LoadedSession|null} 已打开的会话，未加载或被占用时为空 */
+    /** @type {import("./store.js").LoadedSession|null} 已打开的会话，未加载或被占用时为空 */
     activeSession = null;
     /** @type {(() => void)|null} 当前会话的独占锁释放函数 */
     #releaseHeldLock = null;
 
     /**
      * 绑定当前页面使用的会话存储
-     * @param {import("../../components/agent-store.js").AgentStore} store 会话存储
+     * @param {import("./store.js").AgentStore} store 会话存储
      */
     constructor(store) {
         this.#store = store;
@@ -108,7 +108,7 @@ export class AgentSessionManager {
      * 保存本次请求的待处理问题并清空原草稿
      * @param {string} questionText 提问原文
      * @param {boolean} isEditingLastRound 是否替换最后一轮
-     * @returns {Promise<import("../../components/agent-store.js").PendingQuestion>} 本次请求的待处理问题
+     * @returns {Promise<import("./store.js").PendingQuestion>} 本次请求的待处理问题
      */
     async savePendingQuestion(questionText, isEditingLastRound) {
         // 记录发送时的轮次版本和独立请求标识，供保存回答时核对
@@ -143,7 +143,7 @@ export class AgentSessionManager {
 
     /**
      * 保存已完成的轮次并同步当前会话和摘要列表
-     * @param {import("../../components/agent-round.js").CompletedRound} completedRound 已接收的有效轮次，外部应当保证其有效
+     * @param {import("./round.js").CompletedRound} completedRound 已接收的有效轮次，外部应当保证其有效
      */
     async saveCompletedRound(completedRound) {
         const { summary, record: savedRound } = await this.#store.saveRound(this.activeSession.summary, completedRound);
