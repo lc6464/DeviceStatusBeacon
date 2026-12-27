@@ -2,42 +2,66 @@ import { showConfirmDialog } from "../components/confirm-dialog.js";
 import { createButton, createElement, createEntityIdentity, createNotice } from "../components/dom.js";
 import { getErrorMessage, hasContentType, readProblemMessage } from "../components/problem-details.js";
 
-const root = document.querySelector("[data-device-authorization-root]");
+/**
+ * @typedef {object} AccessDeviceSummary 授权列表与候选列表共用的设备摘要
+ * @property {string} deviceId 设备 ID
+ * @property {string} deviceName 设备名称
+ * @property {string|null} displayName 设备显示名称
+ */
+
+/**
+ * @typedef {object} DeviceSearchResult 当前候选设备页
+ * @property {string} q 本次搜索的关键字
+ * @property {AccessDeviceSummary[]} devices 服务端返回的候选设备
+ * @property {{pageNumber: number, totalPages: number}} pagination 服务端分页信息
+ */
+
+const root = /** @type {HTMLElement} */ (document.querySelector("[data-device-authorization-root]"));
 const editor = root?.querySelector("[data-editor]");
 
 if (editor instanceof HTMLElement) {
     initializeAuthorizationEditor(root, editor);
 }
 
+/**
+ * 绑定授权编辑操作并初始化已选设备和搜索结果
+ * @param {HTMLElement} root 提供接口地址和初始授权的页面容器
+ * @param {HTMLElement} editor 提交期间暂停交互的编辑区域
+ */
 function initializeAuthorizationEditor(root, editor) {
     const scope = root.querySelector("[data-scope]");
     const results = root.querySelector("[data-results]");
-    const searchForm = root.querySelector("[data-search]");
-    const saveButton = root.querySelector("[data-save]");
-    const discardButton = root.querySelector("[data-discard]");
-    const clearButton = root.querySelector("[data-clear]");
+    const searchForm = /** @type {HTMLFormElement} */ (root.querySelector("[data-search]"));
+    const saveButton = /** @type {HTMLButtonElement} */ (root.querySelector("[data-save]"));
+    const discardButton = /** @type {HTMLButtonElement} */ (root.querySelector("[data-discard]"));
+    const clearButton = /** @type {HTMLButtonElement} */ (root.querySelector("[data-clear]"));
     const summary = root.querySelector("[data-change-summary]");
     const saveStatus = root.querySelector("[data-save-status]");
     const pageSize = 10;
 
     // 分别保留开始编辑时和当前的完整授权范围，翻页只改变展示内容
+    /** @type {AccessDeviceSummary[]} */
     const devices = JSON.parse(root.querySelector("[data-authorized-devices]").textContent);
     let original = new Map(devices.map(device => [device.deviceId, device]));
     let draft = new Map(original);
     let scopePage = 1;
+    /** @type {DeviceSearchResult|null} 最近一次成功加载的候选设备页 */
     let searchResult = null;
+    /** @type {AbortController|null} 当前搜索的取消控制器 */
     let searchController = null;
     let removedCount = 0;
 
     searchForm.addEventListener("submit", event => {
         event.preventDefault();
-        void search(searchForm.elements.q.value.trim(), 1);
+        const keywordInput = /** @type {HTMLInputElement} */ (searchForm.elements.namedItem("q"));
+        void search(keywordInput.value.trim(), 1);
     });
     clearButton.addEventListener("click", clearScope);
     discardButton.addEventListener("click", discardChanges);
     saveButton.addEventListener("click", saveChanges);
     renderEditor();
 
+    /** 刷新授权草稿、变更统计及分页控件 */
     function renderEditor() {
         // 将新增设备排在前面，保留待移除的设备供用户撤销
         const added = [...draft.values()].filter(device => !original.has(device.deviceId)).reverse();
@@ -70,6 +94,11 @@ function initializeAuthorizationEditor(root, editor) {
         renderResults();
     }
 
+    /**
+     * 修改草稿中单个设备的授权状态
+     * @param {AccessDeviceSummary} device 目标设备
+     * @param {boolean} include 是否将设备保留在授权范围内
+     */
     function edit(device, include) {
         if (include) {
             draft.set(device.deviceId, device);
@@ -84,6 +113,12 @@ function initializeAuthorizationEditor(root, editor) {
         renderEditor();
     }
 
+    /**
+     * 查询指定页的候选设备
+     * @param {string} q 搜索关键字
+     * @param {number} pageNumber 从 1 开始的页码
+     * @returns {Promise<void>} 查询结束或取消后完成
+     */
     async function search(q, pageNumber) {
         // 取消上一次查询，防止较早的响应覆盖当前页
         searchController?.abort();
@@ -92,7 +127,7 @@ function initializeAuthorizationEditor(root, editor) {
         searchResult = null;
         results.textContent = "正在搜索";
         const url = new URL(root.dataset.searchUrl, location.href);
-        url.search = new URLSearchParams({ q, pageNumber, pageSize });
+        url.search = new URLSearchParams({ q, pageNumber: String(pageNumber), pageSize: String(pageSize) }).toString();
         try {
             const response = await fetch(url, {
                 headers: { Accept: "application/json" },
@@ -122,6 +157,7 @@ function initializeAuthorizationEditor(root, editor) {
         }
     }
 
+    /** 显示当前候选设备页和翻页入口 */
     function renderResults() {
         if (!searchResult) {
             if (!searchController) {
@@ -139,6 +175,7 @@ function initializeAuthorizationEditor(root, editor) {
         renderPage(results, rows, emptyText, pagination.pageNumber, pagination.totalPages, page => search(q, page));
     }
 
+    /** 确认后清空草稿中的全部授权 */
     async function clearScope() {
         const result = await showConfirmDialog({
             title: "清空授权",
@@ -154,6 +191,7 @@ function initializeAuthorizationEditor(root, editor) {
         }
     }
 
+    /** 确认后恢复上次保存的授权集合 */
     async function discardChanges() {
         const result = await showConfirmDialog({
             title: "放弃修改",
@@ -168,8 +206,9 @@ function initializeAuthorizationEditor(root, editor) {
         }
     }
 
-    // 仅在撤销已生效的授权时提醒管理员确认凭据权限的变化
+    /** 提交授权变更并在成功后更新草稿基准 */
     async function saveChanges() {
+        // 在收回有限查询用户的设备授权前，提示管理员确认对 API 凭据的影响
         if (root.dataset.limited === "true" && removedCount > 0) {
             const result = await showConfirmDialog({
                 title: "确认收回设备授权",
@@ -222,6 +261,14 @@ function initializeAuthorizationEditor(root, editor) {
     }
 }
 
+/**
+ * 创建设备标识及对应的授权操作按钮
+ * @param {AccessDeviceSummary} device 当前设备
+ * @param {string} action 按钮文字
+ * @param {() => void} onClick 点击按钮时执行的授权操作
+ * @param {""|"added"|"removed"} [state] 草稿相对原授权的变化
+ * @returns {HTMLDivElement} 设备行
+ */
 function deviceRow(device, action, onClick, state = "") {
     const identity = createEntityIdentity(device.deviceName, device.displayName);
     const row = createElement("div", { className: "device-row", children: [identity] });
@@ -237,6 +284,15 @@ function deviceRow(device, action, onClick, state = "") {
     return row;
 }
 
+/**
+ * 显示本页设备和翻页按钮
+ * @param {Element} container 列表容器
+ * @param {HTMLDivElement[]} rows 当前页的设备行
+ * @param {string} emptyText 当前页没有可展示设备时的提示
+ * @param {number} page 当前页码
+ * @param {number} pages 总页数
+ * @param {(pageNumber: number) => void} navigate 切换到指定页
+ */
 function renderPage(container, rows, emptyText, page, pages, navigate) {
     container.replaceChildren(...rows);
     if (rows.length === 0) {
@@ -247,7 +303,9 @@ function renderPage(container, rows, emptyText, page, pages, navigate) {
     }
 
     const pager = createElement("div", { className: "pager" });
-    for (const [label, target] of [["上一页", page - 1], ["下一页", page + 1]]) {
+    /** @type {[string, number][]} 翻页按钮的文字和目标页码 */
+    const pageActions = [["上一页", page - 1], ["下一页", page + 1]];
+    for (const [label, target] of pageActions) {
         pager.append(createButton({
             text: label,
             className: "button button--secondary",
@@ -258,6 +316,10 @@ function renderPage(container, rows, emptyText, page, pages, navigate) {
     container.append(pager);
 }
 
+/**
+ * 在存在未保存的授权变更时请求浏览器提示用户
+ * @param {BeforeUnloadEvent} event 页面卸载前的事件
+ */
 function warnBeforeLeaving(event) {
     event.preventDefault();
     event.returnValue = true;

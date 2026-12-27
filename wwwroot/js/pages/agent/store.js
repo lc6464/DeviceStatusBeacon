@@ -1,3 +1,5 @@
+/** @import { CompletedRound, LoadedRound, StoredRound } from "./round.js" */
+
 import { hasText, isValidRound, isValidRoundNumber } from "./round.js";
 
 /** @typedef {{text: string, isEditingLastRound: boolean}} Draft 输入草稿 */
@@ -15,7 +17,7 @@ import { hasText, isValidRound, isValidRoundNumber } from "./round.js";
 /**
  * @typedef {object} LoadedSession 已加载的会话
  * @property {SessionSummary} sessionSummary 会话摘要
- * @property {import("./round.js").LoadedRound[]} loadedRounds 按序号升序排列的实际记录，不为缺失轮次分配空间
+ * @property {LoadedRound[]} loadedRounds 按序号升序排列的实际记录，不为缺失轮次分配空间
  * @property {number} lastForkableRoundNumber 可分叉的最大轮次序号，0 表示没有可分叉的轮次
  * @property {boolean} isDamaged 是否因摘要末轮序号异常或轮次损坏而只读
  */
@@ -58,8 +60,8 @@ export function getRoundLimitMessage(roundCount, maxRounds, isEditingLastRound) 
 /**
  * 等待单个数据库请求的结果
  * @template T
- * @param {IDBRequest<T>} request
- * @returns {Promise<T>}
+ * @param {IDBRequest<T>} request 当前事务中的数据库请求
+ * @returns {Promise<T>} 当前请求的执行结果
  */
 function getRequestResult(request) {
     // 将单个请求的成功和失败事件转换为 Promise
@@ -90,12 +92,12 @@ function getRoundKeyRange(sessionId, lastRoundNumber = Infinity) {
 
 /**
  * 校验实际轮次并统计从首轮开始的连续完整轮数
- * @param {import("./round.js").StoredRound[]} storedRounds 按复合主键升序读取的待校验记录
+ * @param {StoredRound[]} storedRounds 按复合主键升序读取的待校验记录
  * @param {boolean} [stopOnDamage] 是否在首个缺失或损坏的轮次处停止校验
- * @returns {{loadedRounds: import("./round.js").LoadedRound[], intactRoundCount: number}} 可展示的轮次及连续完整轮数
+ * @returns {{loadedRounds: LoadedRound[], intactRoundCount: number}} 可展示的轮次及连续完整轮数
  */
 function validateRoundRecords(storedRounds, stopOnDamage = false) {
-    /** @type {import("./round.js").LoadedRound[]} */
+    /** @type {LoadedRound[]} */
     const loadedRounds = [];
     let intactRoundCount = 0;
     for (const storedRound of storedRounds) {
@@ -273,7 +275,7 @@ export class AgentStore {
 
         // 按实际记录恢复历史，现行轮次上限不限制旧会话的展示范围
         const { loadedRounds, intactRoundCount } = validateRoundRecords(storedRounds);
-        // 完整会话的连续轮数应同时匹配实际记录数和摘要预期轮数
+        // 将连续完整轮数与实际记录数、摘要预期轮数比较，标记不一致的会话
         // 分叉只受连续完整轮数和新会话容量限制，摘要偏小也能恢复后续完整轮次
         const isDamaged = intactRoundCount !== storedRounds.length || intactRoundCount !== sessionSummary.lastRoundNumber;
         const lastForkableRoundNumber = Math.min(intactRoundCount, this.#maxRounds);
@@ -362,8 +364,8 @@ export class AgentStore {
     /**
      * 保存完整问答并同步更新会话摘要和待处理状态
      * @param {SessionSummary} sessionSummary 当前会话摘要
-     * @param {import("./round.js").CompletedRound} completedRound 已通过协议校验的完整回答，外部应当保证其有效
-     * @returns {Promise<{updatedSummary: SessionSummary, savedRound: import("./round.js").StoredRound}>} 提交后的会话摘要和已保存轮次
+     * @param {CompletedRound} completedRound 已通过协议校验的完整回答，外部应当保证其有效
+     * @returns {Promise<{updatedSummary: SessionSummary, savedRound: StoredRound}>} 提交后的会话摘要和已保存轮次
      */
     saveRound(sessionSummary, completedRound) {
         return this.#runWriteTransaction(async (sessionStore, roundStore) => {

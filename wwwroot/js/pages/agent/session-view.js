@@ -1,8 +1,12 @@
+/** @import { AgentComposer } from "./composer.js" */
+/** @import { AgentSessionManager } from "./sessions.js" */
+/** @import { LoadedSession, SessionSummary } from "./store.js" */
+
 import { createButton, createElement } from "../../components/dom.js";
-import { getRoundLimitMessage, getSessionLimitMessage, maxSessions } from "./store.js";
+import { createChatPlaceholder, renderHistory } from "./render.js";
 import { isValidRoundNumber } from "./round.js";
 import { getSessionTitle } from "./sessions.js";
-import { createChatPlaceholder, renderHistory } from "./render.js";
+import { getRoundLimitMessage, getSessionLimitMessage, maxSessions } from "./store.js";
 
 /** 管理会话列表、对话记录和会话操作提示 */
 export class AgentSessionView {
@@ -29,7 +33,7 @@ export class AgentSessionView {
 
     /**
      * 绑定会话操作，列表与历史重新渲染时复用相同的回调
-     * @param {import("./composer.js").AgentComposer} composer 消息输入区
+     * @param {AgentComposer} composer 消息输入区
      * @param {number} maxRounds 单个会话的轮次上限
      * @param {object} callbacks 页面提供的会话操作
      * @param {() => void} callbacks.onCreateSession 新建空会话
@@ -50,7 +54,7 @@ export class AgentSessionView {
 
     /**
      * 刷新会话列表并保持选中项可见
-     * @param {import("./store.js").SessionSummary[]} sessionSummaries 会话摘要
+     * @param {SessionSummary[]} sessionSummaries 会话摘要
      * @param {string} [activeSessionId] 选中的会话 ID
      */
     renderSessionList(sessionSummaries, activeSessionId) {
@@ -88,7 +92,7 @@ export class AgentSessionView {
 
     /**
      * 渲染当前会话并绑定示例提问、分叉及末轮操作
-     * @param {import("./store.js").LoadedSession} activeSession 已加载的会话
+     * @param {LoadedSession} activeSession 已加载的会话
      */
     renderSessionHistory(activeSession) {
         renderHistory(this.chatContainer, activeSession, this.#maxRounds, {
@@ -119,7 +123,7 @@ export class AgentSessionView {
 
     /**
      * 根据会话容量、完整性和请求进度更新页面控件
-     * @param {import("./sessions.js").AgentSessionManager|null} sessionManager 当前页面的会话管理器
+     * @param {AgentSessionManager|null} sessionManager 当前页面的会话管理器
      * @param {boolean} isBusy 是否正在执行会话操作
      * @param {AbortSignal|undefined} requestSignal 当前请求的取消信号
      */
@@ -145,7 +149,7 @@ export class AgentSessionView {
         sessionLimitNotice.hidden = !hasReachedSessionLimit;
         sessionLimitNotice.textContent = sessionLimitMessage;
 
-        // 损坏会话的末轮序号可能无效，标题栏显示损坏状态
+        // 更新标题栏中的轮次统计，摘要不可靠时显示会话损坏状态
         const roundCountLabel = document.getElementById("agent-round-count");
         if (hasActiveSession) {
             roundCountLabel.textContent = activeSession.isDamaged ? "会话损坏" : `${activeSession.sessionSummary.lastRoundNumber} / ${this.#maxRounds} 轮`;
@@ -154,7 +158,8 @@ export class AgentSessionView {
         }
         document.getElementById("agent-title").textContent = hasActiveSession ? getSessionTitle(activeSession.sessionSummary) : "请选择会话";
 
-        // 损坏或满额时只允许复制输入，待处理问题仅阻止再次提交
+        // 根据会话完整性、轮次上限和待处理问题设置输入与发送权限
+        // 损坏或满额时仍允许复制输入，待处理问题仅阻止再次提交
         const roundLimitMessage = hasActiveSession && !activeSession.isDamaged
             ? getRoundLimitMessage(activeSession.sessionSummary.lastRoundNumber, this.#maxRounds, this.#composer.isEditingLastRound)
             : null;
@@ -183,7 +188,7 @@ export class AgentSessionView {
 
     /**
      * 说明当前会话的只读原因、容量及可用操作
-     * @param {import("./store.js").LoadedSession} activeSession 已加载的会话
+     * @param {LoadedSession} activeSession 已加载的会话
      * @param {boolean} hasReachedSessionLimit 是否已用完新建和分叉名额
      * @param {string|null} roundLimitMessage 当前操作的轮次限制提示
      * @returns {string} 当前会话的操作说明，无需提示时返回空字符串

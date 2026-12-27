@@ -5,7 +5,7 @@ for (const input of document.querySelectorAll("input.select-on-first-focus")) {
     }
 }
 
-// 仅处理页面初始化时已有的时间元素，动态时间由创建方负责
+// 将页面初始时间转换为本地时间，动态时间由创建方负责
 void localizePageTimes();
 
 /** 按浏览器时区显示页面中的时间点，无法转换时保留服务端文本 */
@@ -15,7 +15,7 @@ async function localizePageTimes() {
         return;
     }
 
-    const { parseDateTimeWithOffset, formatLocalDateTime } = await import("./components/date-time.js");
+    const { formatLocalDateTime, parseDateTimeWithOffset } = await import("./components/date-time.js");
     for (const time of timeElements) {
         if (time instanceof HTMLTimeElement) {
             const date = parseDateTimeWithOffset(time.dateTime);

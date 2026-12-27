@@ -2,13 +2,13 @@ import { createElement, createEntityIdentity, createNotice, createTime } from ".
 
 /**
  * @typedef {object} DeviceActivitySummary 近期设备活动摘要
- * @property {string} deviceName
- * @property {string|null} displayName
- * @property {boolean} enabled
- * @property {string} latestLogTime
- * @property {string[]} latestReportedAddresses
- * @property {string|null} latestReporterRemoteAddress
- * @property {number} recentLogCount
+ * @property {string} deviceName 设备名称
+ * @property {string|null} displayName 显示名称
+ * @property {boolean} enabled 是否启用
+ * @property {string} latestLogTime 最近上报时间
+ * @property {string[]} latestReportedAddresses 最近上报的地址
+ * @property {string|null} latestReporterRemoteAddress 最近上报的来源地址
+ * @property {number} recentLogCount 统计窗口内的日志数
  */
 
 const activityTarget = document.getElementById("dashboard-activity");
@@ -47,10 +47,17 @@ async function loadDashboardActivity() {
     }
 }
 
-/** 更新日志总数、最近活动列表及页头日志入口 */
+/**
+ * 更新日志总数、最近活动列表及页头日志入口
+ * @param {object} data 仪表板活动统计
+ * @param {number} data.accessibleLogCount 可读取的日志总数
+ * @param {string} data.recentActiveCutoff 统计窗口的起始时间
+ * @param {DeviceActivitySummary[]} data.recentDeviceActivities 近期有活动的设备
+ * @param {boolean} data.hasMoreDeviceActivities 是否还有未展示的设备
+ */
 function renderDashboardActivity(data) {
     const recentDeviceActivities = data.recentDeviceActivities;
-    totalLogCountTarget.textContent = data.accessibleLogCount;
+    totalLogCountTarget.textContent = String(data.accessibleLogCount);
 
     // 使用服务端统计起点和页面提供的窗口长度推算范围，不依赖浏览器当前时间
     const recentActiveCutoff = Date.parse(data.recentActiveCutoff);

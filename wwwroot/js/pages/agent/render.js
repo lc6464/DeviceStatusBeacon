@@ -1,14 +1,9 @@
-import { createButton, createElement, createTime } from "../../components/dom.js";
-import { isValidRoundNumber } from "./round.js";
+/** @import { StoredRound, ToolExecution } from "./round.js" */
+/** @import { Draft, LoadedSession } from "./store.js" */
 
-/** 工具协议名对应的查询对象名称 */
-const toolDisplayNames = {
-    get_system_overview: "系统概览",
-    list_devices: "设备列表",
-    get_device_details: "设备详情",
-    get_device_logs: "设备日志",
-    get_log_details: "日志详情"
-};
+import { createButton, createElement, createTime } from "../../components/dom.js";
+import { toolDisplayNames } from "./options.js";
+import { isValidRoundNumber } from "./round.js";
 
 /** 新会话中可直接填入输入框的示例问题 */
 const exampleQuestions = [
@@ -18,12 +13,19 @@ const exampleQuestions = [
 ];
 
 /**
+ * @typedef {object} MessageElements 消息及其头部元素
+ * @property {HTMLElement} container 消息容器
+ * @property {HTMLElement} header 消息头
+ * @property {HTMLElement|null} descriptionLabel 提问状态或回答使用的模型名称
+ */
+
+/**
  * 创建消息容器并展示本地时间和消息说明
  * @param {"user"|"assistant"} role 消息角色
  * @param {string} displayName 显示名称
  * @param {string|null} [dateTime] 用户问题接收时间或回答完成时间
  * @param {string} [description] 提问状态或回答所用的模型名称
- * @returns 消息容器、消息头和可选的说明元素
+ * @returns {MessageElements} 消息容器、消息头和可选的说明元素
  */
 export function createMessageContainer(role, displayName, dateTime, description) {
     const container = createElement("article", { className: `agent-message agent-message--${role}` });
@@ -41,16 +43,18 @@ export function createMessageContainer(role, displayName, dateTime, description)
 }
 
 /**
- * 创建单次工具调用的进度或执行结果
- * @param {import("./round.js").ToolExecution} toolExecution 工具调用记录
+ * 创建显示单次工具调用进度或结果的明细行
+ * @param {ToolExecution} toolExecution 工具调用记录
  * @returns {HTMLDivElement} 工具名称、摘要和耗时
  */
 export function createToolRow(toolExecution) {
     const toolRow = createElement("div");
+    // 查找工具显示名称，未收录的工具沿用协议名
+    const displayName = Object.hasOwn(toolDisplayNames, toolExecution.name) ? toolDisplayNames[toolExecution.name] : toolExecution.name;
     const statusText = toolExecution.success === null ? "查询中" : toolExecution.success ? "完成" : "失败";
     const summaryText = toolExecution.summary == null || toolExecution.summary === "" ? statusText : toolExecution.summary;
     toolRow.classList.toggle("agent-error", toolExecution.success === false);
-    toolRow.append(createElement("strong", { text: toolDisplayNames[toolExecution.name] ?? toolExecution.name }),
+    toolRow.append(createElement("strong", { text: displayName }),
         createElement("span", { text: summaryText }),
         createElement("small", { text: toolExecution.success === null ? "" : `${toolExecution.elapsedMs} ms` }));
     return toolRow;
@@ -69,8 +73,8 @@ export function formatToolSummary(toolExecutionCount, failedToolExecutionCount) 
 
 /**
  * 创建工具调用明细，完整回答默认折叠
- * @param {import("./round.js").ToolExecution[]} toolExecutions 已收到的工具记录
- * @returns 工具调用列表和汇总标题
+ * @param {ToolExecution[]} toolExecutions 已收到的工具记录
+ * @returns {{detailsElement: HTMLDetailsElement, summaryElement: HTMLElement}} 工具调用列表和汇总标题
  */
 export function createToolDetails(toolExecutions) {
     const detailsElement = createElement("details", { className: "agent-tools" });
@@ -90,7 +94,7 @@ export function createToolDetails(toolExecutions) {
  * @param {string} questionText 用户输入的原文
  * @param {string|null} statusText 未写入轮次历史时的状态说明
  * @param {string} [receivedAt] 服务端收到问题的时间
- * @returns 用户消息及其时间和状态的更新位置
+ * @returns {MessageElements} 用户消息及其时间和状态的更新位置
  */
 export function createUserMessage(questionText, statusText, receivedAt) {
     const userMessage = createMessageContainer("user", "你", receivedAt, statusText);
@@ -101,21 +105,21 @@ export function createUserMessage(questionText, statusText, receivedAt) {
 
 /**
  * 创建待处理问题的消息及可用操作
- * @param {import("./store.js").Draft} pendingQuestion 当前页面需要用户处理或只读查看的问题
+ * @param {Draft} pendingQuestion 当前页面需要用户处理或只读查看的问题
  * @param {((shouldRestore: boolean) => void)|null} onResolvePendingQuestion 恢复或丢弃问题，损坏会话传入 null
  * @returns {HTMLElement} 不计入历史轮次的用户消息
  */
 function createUnresolvedQuestionMessage(pendingQuestion, onResolvePendingQuestion) {
     let pendingStatusText = pendingQuestion.isEditingLastRound ? "编辑最后一轮 · 待处理" : "待处理";
-    let noticeElement;
+    let noticeElements;
 
     if (onResolvePendingQuestion == null) {
         // 损坏会话仅保留问题原文供复制，不能恢复或丢弃问题
         pendingStatusText += " · 会话已损坏";
-        noticeElement = [createElement("small", { text: "可复制问题原文，在其他会话中继续提问。" })];
+        noticeElements = [createElement("small", { text: "可复制问题原文，在其他会话中继续提问。" })];
     } else {
         // 将操作放在问题下方，长问题滚动到底部时仍能直接选择
-        noticeElement = [
+        noticeElements = [
             createElement("small", { text: "请先恢复或丢弃这个问题。" }),
             createElement("footer", {
                 children: [
@@ -127,7 +131,7 @@ function createUnresolvedQuestionMessage(pendingQuestion, onResolvePendingQuesti
     }
 
     const pendingQuestionElement = createUserMessage(pendingQuestion.text, pendingStatusText).container;
-    pendingQuestionElement.append(...noticeElement);
+    pendingQuestionElement.append(...noticeElements);
     return pendingQuestionElement;
 }
 
@@ -152,7 +156,7 @@ function createDamagedRoundElement(displayRoundNumber, recoveredQuestionText) {
 
 /**
  * 创建已保存的问答及其可用操作
- * @param {import("./round.js").StoredRound} storedRound 已保存的完整轮次
+ * @param {StoredRound} storedRound 已保存的完整轮次
  * @param {HTMLButtonElement[]} actionButtons 回答下方的操作
  * @returns {HTMLDivElement} 包含问题和回答的轮次容器
  */
@@ -212,7 +216,7 @@ function createMissingRoundsNotice(firstRoundNumber, lastRoundNumber) {
 
 /**
  * 按实际记录顺序生成历史轮次和摘要范围内的缺失提示
- * @param {import("./store.js").LoadedSession} activeSession 当前会话
+ * @param {LoadedSession} activeSession 当前会话
  * @param {number} maxRounds 单个会话的轮次上限
  * @param {HistoryCallbacks} callbacks 会话记录的交互回调
  * @returns {Generator<HTMLElement>} 对话区的历史记录元素
@@ -280,7 +284,7 @@ function* createHistoryElements(activeSession, maxRounds, callbacks) {
 /**
  * 展示当前会话的历史记录和待处理问题
  * @param {HTMLElement} chatContainer 对话容器
- * @param {import("./store.js").LoadedSession} activeSession 当前会话及可供展示的记录
+ * @param {LoadedSession} activeSession 当前会话及可供展示的记录
  * @param {number} maxRounds 单个会话的轮次上限
  * @param {HistoryCallbacks} callbacks 会话记录的交互回调
  */

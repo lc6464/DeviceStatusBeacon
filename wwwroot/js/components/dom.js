@@ -1,3 +1,5 @@
+/** @import { DateTimeFormat } from "./date-time.js" */
+
 import { formatLocalDateTime, parseDateTimeWithOffset } from "./date-time.js";
 
 /**
@@ -53,7 +55,7 @@ export function createElement(tagName, { id, className, text, attributes, childr
 /**
  * 创建按浏览器时区显示的时间元素
  * @param {string} dateTime 带时区的 ISO 8601 日期时间
- * @param {import("./date-time.js").DateTimeFormat} [format] 紧凑格式省略年份和秒，悬停时显示完整时间
+ * @param {DateTimeFormat} [format] 紧凑格式省略年份和秒，悬停时显示完整时间
  * @returns {HTMLTimeElement} 保留原始时间值的时间元素
  */
 export function createTime(dateTime, format = "full") {

@@ -1,11 +1,17 @@
+/** @import { MessageElements } from "./render.js" */
+/** @import { CompletedRound, ToolExecution } from "./round.js" */
+/** @import { Draft } from "./store.js" */
+
 import { createButton, createElement, createTime } from "../../components/dom.js";
-import { createMessageContainer, createToolDetails, createToolRow, createUserMessage, formatToolSummary, scrollToLatestAnswer } from "./render.js";
+import {
+    createMessageContainer, createToolDetails, createToolRow, createUserMessage, formatToolSummary, scrollToLatestAnswer
+} from "./render.js";
 
 /** 管理单次请求的提问、工具进度和未保存的回答 */
 export class AgentRoundPreview {
     /** 对话滚动区域 */
     #chatContainer;
-    /** 本轮用户消息及其保存状态 */
+    /** @type {MessageElements} 本轮用户消息及其保存状态 */
     #userMessage;
     /** 本轮助手消息及其消息头 */
     #assistantMessage = createMessageContainer("assistant", "智能助手");
@@ -24,7 +30,7 @@ export class AgentRoundPreview {
     /**
      * 在对话末尾展示本轮提问
      * @param {HTMLElement} chatContainer 对话容器
-     * @param {import("./store.js").Draft} pendingQuestion 已发送的问题
+     * @param {Draft} pendingQuestion 已发送的问题
      */
     constructor(chatContainer, pendingQuestion) {
         this.#chatContainer = chatContainer;
@@ -63,7 +69,7 @@ export class AgentRoundPreview {
 
     /**
      * 追加工具调用或更新最后一次调用的结果
-     * @param {import("./round.js").ToolExecution} toolExecution 当前执行记录
+     * @param {ToolExecution} toolExecution 当前执行记录
      * @param {number} toolExecutionCount 本轮已发起的工具调用总数
      */
     updateToolExecution(toolExecution, toolExecutionCount) {
@@ -75,7 +81,7 @@ export class AgentRoundPreview {
             this.#progressLabel.before(this.#toolExecutionList.detailsElement);
         }
 
-        // 服务端依次执行工具，收到结果时替换正在查询的一行
+        // 按调用进度追加或替换明细行，收到结果时替换正在查询的一行
         const toolRow = createToolRow(toolExecution);
         if (toolExecution.success === null) {
             // 开始调用工具时追加新行，显示正在查询的状态
@@ -100,7 +106,7 @@ export class AgentRoundPreview {
 
     /**
      * 展示完整回答预览，保留未保存标识
-     * @param {import("./round.js").CompletedRound} completedRound 已校验的完整轮次
+     * @param {CompletedRound} completedRound 已校验的完整轮次
      */
     showCompletedAnswer(completedRound) {
         const shouldFollowProgress = this.#isNearBottom;
@@ -119,7 +125,7 @@ export class AgentRoundPreview {
     }
 
     /**
-     * 保留未保存的完整回答预览，提供复制提醒和重新加载入口
+     * 在回答旁显示保存错误、复制提醒和重新加载入口
      * @param {string} errorMessage 保存失败的原因
      * @param {() => void} onReload 重新加载会话
      */

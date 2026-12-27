@@ -1,5 +1,4 @@
-﻿using System.Diagnostics;
-using System.Security.Claims;
+﻿using System.Security.Claims;
 using System.Text.Json;
 
 namespace DeviceStatusBeacon.Services;
@@ -133,7 +132,6 @@ public sealed partial class AgentChatService(HttpClient httpClient, IDeviceStatu
 				}));
 				await reportAsync("tool_finished", new {
 					toolCallId = call.Id,
-					call.Name,
 					result.Success,
 					result.Summary,
 					elapsedMs

@@ -3,6 +3,13 @@ import { createElement } from "./dom.js";
 let nextModalDialogId = 1;
 
 /**
+ * @typedef {object} ModalDialog 已打开的模态弹窗
+ * @property {() => void} close 关闭弹窗
+ * @property {(nextContent: Node) => void} setContent 替换正文
+ * @property {(...buttons: HTMLButtonElement[]) => void} prependFooterButtons 在页脚已有按钮前插入操作按钮
+ */
+
+/**
  * 打开模态弹窗并在关闭后移除弹窗节点
  * @param {object} [options] 弹窗选项
  * @param {string} [options.title] 弹窗标题
@@ -10,7 +17,7 @@ let nextModalDialogId = 1;
  * @param {HTMLButtonElement[]} [options.footerButtons] 按显示顺序排列的页脚按钮
  * @param {string} [options.className] 附加样式类名
  * @param {HTMLElement} [options.initialFocus] 打开时优先聚焦的控件
- * @returns 更新正文、前置页脚按钮及关闭弹窗的方法
+ * @returns {ModalDialog} 当前弹窗的操作方法
  */
 export function openModalDialog({
     title = "详情",

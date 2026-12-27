@@ -1,10 +1,11 @@
 import { showConfirmDialog } from "../components/confirm-dialog.js";
 
 // 拦截需要确认的表单提交，确认完成后再恢复原有提交流程
-for (const form of document.querySelectorAll("form[data-confirm-form]")) {
+const confirmationForms = /** @type {NodeListOf<HTMLFormElement>} */ (document.querySelectorAll("form[data-confirm-form]"));
+for (const form of confirmationForms) {
     form.addEventListener("submit", event => {
         if (form.dataset.submitInProgress === "true") {
-            // requestSubmit 会再次触发 submit，这次直接放行
+            // 放行已经确认的表单，requestSubmit 会再次触发 submit 事件
             return;
         }
 
@@ -31,7 +32,11 @@ for (const form of document.querySelectorAll("form[data-confirm-form]")) {
     });
 }
 
-// 根据表单上的提示完成确认，删除用户还需要输入完整用户名
+/**
+ * 请求用户确认操作，确认通过后重新提交表单
+ * @param {HTMLFormElement} form 当前操作对应的表单
+ * @returns {Promise<void>} 取消确认或重新提交表单后完成
+ */
 async function confirmAndSubmit(form) {
     const result = await showConfirmDialog({
         title: form.dataset.confirmTitle,
@@ -44,6 +49,7 @@ async function confirmAndSubmit(form) {
         return;
     }
 
+    // 删除用户前要求再次输入完整用户名
     if (form.matches("[data-delete-user-form]")) {
         const userName = form.dataset.userName;
         const deleteConfirmation = await showConfirmDialog({
@@ -64,7 +70,7 @@ async function confirmAndSubmit(form) {
         }
 
         // 将已确认的用户名随原表单提交
-        const confirmationInput = form.querySelector("[data-delete-confirmation-input]");
+        const confirmationInput = /** @type {HTMLInputElement} */ (form.querySelector("[data-delete-confirmation-input]"));
         confirmationInput.value = deleteConfirmation.inputValue;
     }
 
@@ -73,7 +79,10 @@ async function confirmAndSubmit(form) {
     form.requestSubmit();
 }
 
-// 确认完成后禁用当前表单按钮，避免重复操作
+/**
+ * 确认完成后禁用当前表单按钮，避免重复操作
+ * @param {HTMLFormElement} form 当前操作对应的表单
+ */
 function disableFormButtons(form) {
     for (const button of form.querySelectorAll("button")) {
         button.disabled = true;

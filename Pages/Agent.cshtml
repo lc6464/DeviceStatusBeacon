@@ -4,6 +4,22 @@
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
 	ViewData["Title"] = "智能分析";
+
+	// 使用当前应用路径和登录主体生成对话配置，历史限制与服务端校验共用
+	var agentOptions = new {
+		ApplicationPath = Request.PathBase.HasValue ? Request.PathBase.Value : "/",
+		UserId = User.GetAuthenticatedPrincipalInfo().PrincipalId,
+		Api = new {
+			AgentApiUrl = Url.RouteUrl("AgentChat"),
+			RequestVerificationToken = Antiforgery.GetAndStoreTokens(HttpContext).RequestToken
+		},
+		MaxRounds = AgentChatService.MaxConversationRounds,
+		HistoryLimits = new {
+			AgentChatService.MaxHistoryMessages,
+			AgentChatService.MaxHistoryCharacters
+		},
+		AgentChatService.ToolDisplayNames
+	};
 }
 
 @section HeadStyles {
@@ -17,6 +33,7 @@
 	<link rel="modulepreload" href="~/js/pages/agent/chat.js" />
 	<link rel="modulepreload" href="~/js/pages/agent/composer.js" />
 	<link rel="modulepreload" href="~/js/pages/agent/drafts.js" />
+	<link rel="modulepreload" href="~/js/pages/agent/options.js" />
 	<link rel="modulepreload" href="~/js/pages/agent/preview.js" />
 	<link rel="modulepreload" href="~/js/pages/agent/provider.js" />
 	<link rel="modulepreload" href="~/js/pages/agent/render.js" />
@@ -31,14 +48,9 @@
 	<script type="module" src="~/js/pages/agent.js" asp-append-version="true"></script>
 }
 
-<div class="page agent-page"
-	 data-application-path="@Request.PathBase"
-	 data-max-rounds="@AgentChatService.MaxConversationRounds"
-	 data-max-history-messages="@AgentChatService.MaxHistoryMessages"
-	 data-max-history-characters="@AgentChatService.MaxHistoryCharacters"
-	 data-user-id="@User.GetAuthenticatedPrincipalInfo().PrincipalId"
-	 data-agent-api-url="@Url.RouteUrl("AgentChat")"
-	 data-request-verification-token="@Antiforgery.GetAndStoreTokens(HttpContext).RequestToken">
+<script id="agent-options" type="application/json">@Json.Serialize(agentOptions)</script>
+
+<div class="page agent-page">
 	<header class="page-header">
 		<hgroup>
 			<h1>智能分析</h1>

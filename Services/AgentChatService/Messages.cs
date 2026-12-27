@@ -22,7 +22,7 @@ public sealed partial class AgentChatService {
 	/// <remarks>
 	/// 每轮包含用户问题和最终回答，每批工具调用另有一条助手消息及每次调用对应的工具结果
 	/// </remarks>
-	internal const int MaxHistoryMessages = MaxConversationRounds * (2 + MaxToolBatches * (1 + MaxToolCallsPerBatch));
+	internal const int MaxHistoryMessages = MaxConversationRounds * (2 + (MaxToolBatches * (1 + MaxToolCallsPerBatch)));
 
 	/// <summary>
 	/// 历史消息的 JSON 字符数上限

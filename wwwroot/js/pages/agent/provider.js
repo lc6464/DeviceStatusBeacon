@@ -1,3 +1,5 @@
+/** @import { AgentSettings, Provider } from "./settings.js" */
+
 /** 管理 Agent 页面的模型设置表单 */
 export class AgentProviderForm {
     /** 模型设置面板 */
@@ -12,8 +14,8 @@ export class AgentProviderForm {
     #apiKeyInput = /** @type {HTMLInputElement} */ (document.getElementById("agent-api-key"));
 
     /**
-     * 绑定模型配置存储
-     * @param {import("./settings.js").AgentSettings} settings 当前账号的模型设置
+     * 绑定模型配置存储并注册输入框失焦时的保存操作
+     * @param {AgentSettings} settings 当前账号的模型设置
      */
     constructor(settings) {
         this.#settings = settings;
@@ -35,7 +37,7 @@ export class AgentProviderForm {
 
     /**
      * 校验并读取本次请求使用的模型配置
-     * @returns {import("./settings.js").Provider|null} 校验成功的配置，失败时聚焦首个无效字段并返回 null
+     * @returns {Provider|null} 校验成功的配置，失败时聚焦首个无效字段并返回 null
      */
     prepare() {
         const invalidField = [this.#endpointInput, this.#modelInput, this.#apiKeyInput].find(field => !field.validity.valid);

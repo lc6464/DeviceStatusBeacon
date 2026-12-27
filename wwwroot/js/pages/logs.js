@@ -1,10 +1,12 @@
-import { formatLocalDateTimeInput } from "../components/date-time.js";
-import { getErrorMessage, hasContentType, readProblemMessage } from "../components/problem-details.js";
+/** @import { ModalDialog } from "../components/modal-dialog.js" */
+
 import { showConfirmDialog } from "../components/confirm-dialog.js";
+import { formatLocalDateTimeInput } from "../components/date-time.js";
 import {
     createButton, createElement, createEntityIdentity, createLabel, createNotice, createTime
 } from "../components/dom.js";
 import { openModalDialog } from "../components/modal-dialog.js";
+import { getErrorMessage, hasContentType, readProblemMessage } from "../components/problem-details.js";
 
 const logIdPlaceholder = "-1";
 const deviceNamePlaceholder = "DeviceNamePlaceholder";
@@ -26,6 +28,20 @@ const userNamePlaceholder = "UserNamePlaceholder";
  * @property {string|null} userDetailsUrlTemplate 用户详情地址模板，仅管理员可用
  * @property {LogManagement|null} management 日志管理配置，只读用户为 null
  */
+
+/**
+ * @typedef {object} OnlineLogDetails 日志详情弹窗使用的接口字段
+ * @property {string} deviceName 设备名称
+ * @property {string|null} deviceDisplayName 设备显示名称
+ * @property {string} logTime 日志时间
+ * @property {string[]} reportedAddresses 完整上报地址列表
+ * @property {string|null} reporterRemoteAddress 上报来源地址
+ * @property {string|null} submittedByUserName 代提交用户名
+ * @property {string|null} submittedByUserDisplayName 代提交用户显示名称
+ * @property {string|null} message 提交消息
+ */
+
+/** @typedef {(message: string|null) => void} MessageUpdated 更新列表及详情中的消息，清空时传入 null */
 
 /** @type {LogOptions} */
 const { deviceNameAttributes, logDetailsUrlTemplate, deviceDetailsUrlTemplate, userDetailsUrlTemplate, management } =
@@ -88,7 +104,7 @@ function bindTimeFilter(name) {
     });
 }
 
-// 创建模拟提交表单，校验通过后由内部 API 记录日志
+/** 打开模拟提交日志的弹窗 */
 function openSimulatedLogDialog() {
     const deviceNameInput = createElement("input", {
         id: "simulated-log-device-name",
@@ -147,7 +163,17 @@ function openSimulatedLogDialog() {
     });
 }
 
-// 读取并校验用户输入，提交失败时保留弹窗内容供修改和重试
+/**
+ * 校验并提交模拟日志，失败时保留输入供重试
+ * @param {object} controls 模拟提交表单控件
+ * @param {HTMLInputElement} controls.deviceNameInput 设备名称
+ * @param {HTMLTextAreaElement} controls.addressesInput 上报地址列表
+ * @param {HTMLTextAreaElement} controls.messageInput 可选消息
+ * @param {HTMLDivElement} controls.errorElement 错误提示
+ * @param {HTMLButtonElement} controls.cancelButton 取消按钮
+ * @param {HTMLButtonElement} controls.submitButton 提交按钮
+ * @returns {Promise<void>} 提交处理结束后完成
+ */
 async function submitSimulatedLog({
     deviceNameInput,
     addressesInput,
@@ -225,6 +251,12 @@ async function submitSimulatedLog({
     }
 }
 
+/**
+ * 创建带有关联标签的输入区域
+ * @param {string} label 标签文字
+ * @param {HTMLInputElement|HTMLTextAreaElement} input 输入控件
+ * @returns {HTMLDivElement} 表单字段
+ */
 function createField(label, input) {
     return createElement("div", {
         className: "field",
@@ -232,7 +264,11 @@ function createField(label, input) {
     });
 }
 
-// 逗号之间允许换行和空白行，但保留空的逗号分段，避免静默忽略漏填的地址
+/**
+ * 按逗号和换行拆分地址，跳过空白行并保留逗号间的空项
+ * @param {string} value 地址列表原文
+ * @returns {{addresses: string[], hasEmptyAddress: boolean}} 地址列表及是否存在空项
+ */
 function parseAddressList(value) {
     const normalizedValue = value.trim();
     if (normalizedValue === "") {
@@ -257,12 +293,16 @@ function parseAddressList(value) {
     };
 }
 
-// 先打开加载占位，再读取日志详情
-// 读取期间禁用来源按钮，避免重复打开
+/**
+ * 打开日志详情弹窗并加载所选日志
+ * @param {HTMLButtonElement} sourceButton 打开详情的列表按钮
+ * @returns {Promise<void>} 详情或错误提示展示后完成
+ */
 async function openLogDetails(sourceButton) {
     const logId = sourceButton.value;
     const modal = openLoadingLogDetailsDialog(logId);
 
+    // 读取期间禁用来源按钮，避免重复打开同一条日志
     sourceButton.disabled = true;
     try {
         const detailsUrl = createTemplateUrl(logDetailsUrlTemplate, logIdPlaceholder, logId);
@@ -275,6 +315,11 @@ async function openLogDetails(sourceButton) {
     }
 }
 
+/**
+ * 请求日志详情并校验响应类型
+ * @param {string} detailsUrl 日志详情接口地址
+ * @returns {Promise<OnlineLogDetails>} 服务端返回的日志详情
+ */
 async function fetchOnlineLog(detailsUrl) {
     const response = await fetch(detailsUrl, {
         headers: {
@@ -290,6 +335,11 @@ async function fetchOnlineLog(detailsUrl) {
     return await response.json();
 }
 
+/**
+ * 创建显示加载状态的日志详情弹窗
+ * @param {string} logId 从列表按钮读取的十进制日志 ID
+ * @returns {ModalDialog} 日志详情弹窗
+ */
 function openLoadingLogDetailsDialog(logId) {
     const closeButton = createButton({ text: "关闭", className: "button button--secondary" }, () => modal.close());
     const modal = openModalDialog({
@@ -306,7 +356,12 @@ function openLoadingLogDetailsDialog(logId) {
     return modal;
 }
 
-// 渲染日志详情和可用的管理操作，修改消息后同步更新详情与列表
+/**
+ * 显示日志详情和可用的管理操作，修改消息后同步更新详情与列表
+ * @param {ModalDialog} modal 日志详情弹窗
+ * @param {OnlineLogDetails} onlineLog 当前日志详情
+ * @param {HTMLButtonElement} sourceButton 打开详情的列表按钮
+ */
 function updateLogDetailsDialog(modal, onlineLog, sourceButton) {
     modal.setContent(createLogDetailsContent(onlineLog, sourceButton.value));
 
@@ -328,12 +383,21 @@ function updateLogDetailsDialog(modal, onlineLog, sourceButton) {
     }
 }
 
+/**
+ * 在详情弹窗中显示加载错误
+ * @param {ModalDialog} modal 日志详情弹窗
+ * @param {string} message 错误说明
+ */
 function showLogDetailsError(modal, message) {
     modal.setContent(createNotice("danger", { text: message }));
 }
 
-// 详情字段按后端契约读取
-// 提交用户可能不存在，且用户详情链接仅对管理员显示
+/**
+ * 生成日志详情，仅为有权限的管理员提供提交用户链接
+ * @param {OnlineLogDetails} onlineLog 当前日志详情
+ * @param {string} logId 从列表按钮读取的十进制日志 ID
+ * @returns {HTMLDivElement} 日志详情正文
+ */
 function createLogDetailsContent(onlineLog, logId) {
     const deviceUrl = createTemplateUrl(deviceDetailsUrlTemplate, deviceNamePlaceholder, onlineLog.deviceName);
     let userUrl = null;
@@ -362,7 +426,11 @@ function createLogDetailsContent(onlineLog, logId) {
     });
 }
 
-// 普通值写入文本，时间和身份标识直接使用调用方提供的节点
+/**
+ * 按标签和值排列详情字段，时间和身份标识直接使用传入的节点
+ * @param {[string, string|Node, string?][]} rows 字段名称、值和可选的值样式类名
+ * @returns {HTMLDListElement} 详情列表
+ */
 function createDetailsGrid(rows) {
     const list = createElement("dl");
 
@@ -379,6 +447,11 @@ function createDetailsGrid(rows) {
     return list;
 }
 
+/**
+ * 创建完整的上报地址列表
+ * @param {string[]} addresses 上报地址
+ * @returns {HTMLUListElement} 地址列表
+ */
 function createAddressList(addresses) {
     return createElement("ul", {
         children: addresses.map(address => createElement("li", {
@@ -388,7 +461,12 @@ function createAddressList(addresses) {
     });
 }
 
-// 设备自身提交和提交用户已被删除时都没有用户信息，使用统一说明
+/**
+ * 展示代提交用户，设备自身提交或用户已删除时显示统一说明
+ * @param {OnlineLogDetails} onlineLog 当前日志详情
+ * @param {string|null} userUrl 可访问的用户详情地址
+ * @returns {HTMLElement} 提交人标识或说明
+ */
 function createSubmittedByElement(onlineLog, userUrl) {
     const userName = onlineLog.submittedByUserName;
     const displayName = onlineLog.submittedByUserDisplayName;
@@ -403,6 +481,12 @@ function createSubmittedByElement(onlineLog, userUrl) {
     return createEntityIdentity(userName, displayName, userUrl);
 }
 
+/**
+ * 打开消息编辑弹窗并回填当前消息
+ * @param {string} logId 从列表按钮读取的十进制日志 ID
+ * @param {OnlineLogDetails} onlineLog 当前日志详情
+ * @param {MessageUpdated} onUpdated 保存成功后更新详情及列表
+ */
 function openEditMessageDialog(logId, onlineLog, onUpdated) {
     const originalMessage = onlineLog.message ?? "";
     const textarea = createElement("textarea", {
@@ -444,7 +528,18 @@ function openEditMessageDialog(logId, onlineLog, onUpdated) {
     });
 }
 
-// 空白输入按清空消息提交，成功后同步列表与详情，失败时恢复按钮供重试
+/**
+ * 保存日志消息，空白输入按清空处理，失败时恢复按钮供重试
+ * @param {string} logId 从列表按钮读取的十进制日志 ID
+ * @param {string} value 消息输入原文
+ * @param {object} editor 消息编辑弹窗控件及回调
+ * @param {HTMLButtonElement} editor.saveButton 保存按钮
+ * @param {HTMLButtonElement} editor.cancelButton 取消按钮
+ * @param {HTMLDivElement} editor.errorElement 错误提示
+ * @param {ModalDialog} editor.modal 消息编辑弹窗
+ * @param {MessageUpdated} editor.onUpdated 更新成功后的回调
+ * @returns {Promise<void>} 保存处理结束后完成
+ */
 async function saveMessage(logId, value, { saveButton, cancelButton, errorElement, modal, onUpdated }) {
     const trimmedMessage = value.trim();
     const nextMessage = trimmedMessage === "" ? null : trimmedMessage;
@@ -478,6 +573,12 @@ async function saveMessage(logId, value, { saveButton, cancelButton, errorElemen
     }
 }
 
+/**
+ * 确认后删除日志并移除对应的列表项
+ * @param {HTMLButtonElement} sourceButton 打开详情的列表按钮
+ * @param {ModalDialog} detailsModal 日志详情弹窗
+ * @returns {Promise<void>} 取消或删除处理结束后完成
+ */
 async function confirmAndDeleteLog(sourceButton, detailsModal) {
     const logId = sourceButton.value;
     const result = await showConfirmDialog({
@@ -519,13 +620,24 @@ async function confirmAndDeleteLog(sourceButton, detailsModal) {
     }
 }
 
+/**
+ * 统一设置弹窗按钮的禁用状态
+ * @param {HTMLButtonElement[]} buttons 需要更新的按钮
+ * @param {boolean} disabled 是否禁用
+ */
 function setButtonsDisabled(buttons, disabled) {
     for (const button of buttons) {
         button.disabled = disabled;
     }
 }
 
-// 只替换最后一个与占位符匹配的路径段，保留应用子目录中的同名路径段
+/**
+ * 替换最后一个匹配的路径段，保留应用子目录中的同名路径段
+ * @param {string} template 服务端生成的地址模板
+ * @param {string} placeholder 路径占位符
+ * @param {string} value 未编码的路径参数
+ * @returns {string} 已填入路径参数的地址
+ */
 function createTemplateUrl(template, placeholder, value) {
     const segments = template.split("/");
     const index = segments.lastIndexOf(placeholder);

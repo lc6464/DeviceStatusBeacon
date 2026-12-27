@@ -1,9 +1,12 @@
+/** @import { CompletedRound } from "./round.js" */
+/** @import { AgentStore, Draft, LoadedSession, SessionSummary } from "./store.js" */
+
 /** 当前页面是否能通过 Web Locks 独占会话 */
 export const supportsSessionLocks = navigator.locks != null;
 
 /**
  * 获取列表、标题栏和删除提示共用的会话标题
- * @param {import("./store.js").SessionSummary} sessionSummary 会话摘要
+ * @param {SessionSummary} sessionSummary 会话摘要
  * @returns {string} 会话标题或空会话的默认名称
  */
 export function getSessionTitle(sessionSummary) {
@@ -14,16 +17,16 @@ export function getSessionTitle(sessionSummary) {
 export class AgentSessionManager {
     /** 会话存储 */
     #store;
-    /** @type {import("./store.js").SessionSummary[]} 按最近更新时间倒序排列的会话摘要 */
+    /** @type {SessionSummary[]} 按最近更新时间倒序排列的会话摘要 */
     sessionSummaries = [];
-    /** @type {import("./store.js").LoadedSession|null} 已打开的会话，未加载或被占用时为空 */
+    /** @type {LoadedSession|null} 已打开的会话，未加载或被占用时为空 */
     activeSession = null;
     /** @type {(() => void)|null} 当前会话的独占锁释放函数 */
     #releaseHeldLock = null;
 
     /**
      * 绑定当前页面使用的会话存储
-     * @param {import("./store.js").AgentStore} store 会话存储
+     * @param {AgentStore} store 会话存储
      */
     constructor(store) {
         this.#store = store;
@@ -114,7 +117,7 @@ export class AgentSessionManager {
      * 保存本次请求的待处理问题并清空原草稿
      * @param {string} questionText 提问原文
      * @param {boolean} isEditingLastRound 是否替换最后一轮
-     * @returns {Promise<import("./store.js").Draft>} 本次请求的待处理问题
+     * @returns {Promise<Draft>} 本次请求的待处理问题
      */
     async savePendingQuestion(questionText, isEditingLastRound) {
         const { sessionSummary } = this.activeSession;
@@ -137,18 +140,18 @@ export class AgentSessionManager {
 
     /**
      * 保存已完成的轮次并同步当前会话和摘要列表
-     * @param {import("./round.js").CompletedRound} completedRound 已接收的有效轮次，外部应当保证其有效
+     * @param {CompletedRound} completedRound 已接收的有效轮次，外部应当保证其有效
      */
     async saveCompletedRound(completedRound) {
         const { loadedRounds, sessionSummary } = this.activeSession;
         const { updatedSummary, savedRound } = await this.#store.saveRound(sessionSummary, completedRound);
-        // 事务提交后才替换末轮或追加新轮次，随后将会话移至列表首位
+        // 事务提交后再替换末轮或追加新轮次
         if (sessionSummary.pending.isEditingLastRound) {
             loadedRounds[loadedRounds.length - 1] = savedRound;
         } else {
             loadedRounds.push(savedRound);
         }
-        // 只有完整会话能保存回答，写入事务已确认末轮在分叉容量内
+        // 更新可分叉的末轮序号和会话摘要，并将当前会话移至列表首位
         this.activeSession.lastForkableRoundNumber = savedRound.roundNumber;
         this.activeSession.sessionSummary = updatedSummary;
         this.sessionSummaries = [

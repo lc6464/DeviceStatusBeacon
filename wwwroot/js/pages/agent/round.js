@@ -1,10 +1,25 @@
 /**
+ * @typedef {object} ModelToolCall 模型发起的单次函数调用
+ * @property {string} id 当前批次内的调用 ID
+ * @property {"function"} type 调用类型
+ * @property {{name: string, arguments: string}} function 工具协议名及 JSON 格式的参数文本
+ */
+
+/**
+ * @typedef {object} ModelMessage 历史校验和展示使用的模型消息字段
+ * @property {"user"|"assistant"|"tool"} role 消息角色
+ * @property {string|null} [content] 消息正文，发起工具调用时可为空
+ * @property {ModelToolCall[]|null} [tool_calls] 助手本批发起的工具调用
+ * @property {string} [tool_call_id] 工具结果对应的调用 ID
+ */
+
+/**
  * @typedef {object} ToolExecution 单次工具调用的执行记录
- * @property {string} toolCallId
- * @property {string} name
+ * @property {string} toolCallId 当前批次内的调用 ID
+ * @property {string} name 工具协议名
  * @property {boolean|null} success null 表示尚未收到结果
- * @property {string} [summary]
- * @property {number} [elapsedMs]
+ * @property {string} [summary] 执行结果摘要
+ * @property {number} [elapsedMs] 调用耗时，单位为毫秒
  */
 
 /**
@@ -14,7 +29,7 @@
  * @property {string} receivedAt 服务端收到问题的时间
  * @property {string} completedAt 服务端完成回答的时间
  * @property {string} model 本轮请求指定的模型名称
- * @property {object[]} modelMessages 包含工具调用和结果的完整模型消息
+ * @property {ModelMessage[]} modelMessages 包含工具调用和结果的完整模型消息
  */
 /** @typedef {CompletedRound & {sessionId: string, roundNumber: number}} StoredRound 已保存的轮次 */
 
@@ -37,8 +52,8 @@ export function isValidRoundNumber(number, min = 1) {
  * 按轮次构建本次请求的完整历史消息并校验容量限制
  * @param {LoadedRound[]} loadedRounds 按序号排列的实际记录，编辑重发时排除原末轮
  * @param {HistoryLimits} limits 页面加载时取得的请求限制
- * @returns {object[]} 保留原始顺序和模型扩展字段的消息
- * @throws {Error} 轮次损坏或完整历史超过消息条数或 JSON 字符数上限
+ * @returns {ModelMessage[]} 保留原始顺序和模型扩展字段的消息
+ * @throws {Error} 历史不连续、轮次损坏或完整历史超过消息条数或 JSON 字符数上限
  */
 export function getHistory(loadedRounds, limits) {
     // 按轮次保留完整的原始消息，超限时终止构造，避免截断历史前缀
@@ -83,7 +98,7 @@ export function isValidRound(round) {
     // 跨批次累计已核对的工具执行次数，每次调用对应一条执行记录
     let toolExecutionCount = 0;
     for (let i = 1; i < messages.length; i++) {
-        // 用户消息和一批完整工具结果后必然是助手消息，可能是下一批工具调用或最终回答
+        // 检查用户消息或本批工具结果之后的助手消息，确认下一批调用或最终回答的起点
         const assistantMessage = messages[i];
         if (assistantMessage?.role !== "assistant") {
             return false;

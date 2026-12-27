@@ -1,15 +1,25 @@
+/** @import { AgentRoundPreview } from "./preview.js" */
+/** @import { CompletedRound, ModelMessage, ToolExecution } from "./round.js" */
+/** @import { Provider } from "./settings.js" */
+
 import { hasContentType, readProblemMessage } from "../../components/problem-details.js";
 import { isValidRound } from "./round.js";
 
 /**
+ * @typedef {object} AgentApiOptions 对话接口配置
+ * @property {string} agentApiUrl 对话接口地址
+ * @property {string} requestVerificationToken 请求防伪令牌
+ */
+
+/**
  * 发送对话请求并从响应流中解析工具进度和完整问答
- * @param {{agentApiUrl: string, requestVerificationToken: string}} api 对话接口地址和防伪令牌
- * @param {import("./settings.js").Provider} provider 本次请求使用的模型配置
- * @param {object[]} history 按原始顺序排列的历史消息
+ * @param {AgentApiOptions} api 对话接口地址和防伪令牌
+ * @param {Provider} provider 本次请求使用的模型配置
+ * @param {ModelMessage[]} history 按原始顺序排列的历史消息
  * @param {string} userText 本轮提问原文
  * @param {AbortSignal} signal 本次请求的取消信号
- * @param {import("./preview.js").AgentRoundPreview} roundPreview 本轮的模型和工具进度
- * @returns {Promise<import("./round.js").CompletedRound>} 已通过消息顺序和工具配对校验的完整轮次
+ * @param {AgentRoundPreview} roundPreview 本轮的模型和工具进度
+ * @returns {Promise<CompletedRound>} 已通过消息顺序和工具配对校验的完整轮次
  */
 export async function requestRound(api, provider, history, userText, signal, roundPreview) {
     // 向服务端发送请求，预期按 NDJSON 流式返回状态、工具调用和最终回答
@@ -31,7 +41,7 @@ export async function requestRound(api, provider, history, userText, signal, rou
     }
 
     // 逐行解析 NDJSON，更新轮次预览并在完成时返回完整记录
-    /** @type {import("./round.js").ToolExecution[]} 按服务端执行顺序保存的工具记录 */
+    /** @type {ToolExecution[]} 按服务端执行顺序保存的工具记录 */
     const toolExecutions = [];
     let donePayload = null;
     for await (const line of readLines(response.body)) {
@@ -47,13 +57,14 @@ export async function requestRound(api, provider, history, userText, signal, rou
                 break;
             case "tool_started": {
                 // 每次调用先记录工具名称，结果到达后补全同一条记录
+                /** @type {ToolExecution} */
                 const toolExecution = { toolCallId: payload.toolCallId, name: payload.name, success: null };
                 toolExecutions.push(toolExecution);
                 roundPreview.updateToolExecution(toolExecution, toolExecutions.length);
                 break;
             }
             case "tool_finished": {
-                // 服务端串行执行工具，结果必须对应最后一次尚未完成的调用
+                // 将结果与最后一次尚未完成的调用配对，服务端按顺序逐个执行工具
                 const toolExecution = toolExecutions.at(-1);
                 if (toolExecution?.success !== null || toolExecution.toolCallId !== payload.toolCallId
                     || typeof payload.success !== "boolean") {

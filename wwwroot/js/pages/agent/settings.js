@@ -6,9 +6,10 @@ const providerKey = "deviceStatusBeacon.agent.provider";
 const secretKey = "deviceStatusBeacon.agent.apiKey";
 
 /**
- * 读取浏览器中的 JSON 配置，无法解析时允许重新填写
+ * 读取并解析浏览器中保存的 JSON 配置
  * @param {Storage} storage 浏览器存储区域
  * @param {string} name 配置键名
+ * @returns {Record<string, string>|null} 保存的配置字段，缺失或读取失败时返回 null
  */
 function readStoredConfig(storage, name) {
     try {

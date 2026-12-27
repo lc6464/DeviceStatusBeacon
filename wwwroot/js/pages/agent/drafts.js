@@ -1,3 +1,5 @@
+/** @import { AgentStore, SessionSummary } from "./store.js" */
+
 /** 停止输入后等待保存的毫秒数 */
 const saveDelayMs = 400;
 /** 连续输入时两次草稿保存之间的最长等待毫秒数 */
@@ -9,12 +11,12 @@ export class AgentDraftWriter {
     #store;
     /** @type {{timerId: number, saveDeadline: number, saveDraft: () => void}|null} 已安排的写入及最迟保存时间 */
     #scheduledSave = null;
-    /** @type {Promise<import("./store.js").SessionSummary|void>} 最近一次草稿写入任务 */
+    /** @type {Promise<SessionSummary|void>} 最近一次草稿写入任务 */
     #lastWrite = Promise.resolve();
 
     /**
      * 绑定会话存储
-     * @param {import("./store.js").AgentStore} store 会话存储
+     * @param {AgentStore} store 会话存储
      */
     constructor(store) {
         this.#store = store;
@@ -22,7 +24,7 @@ export class AgentDraftWriter {
 
     /**
      * 安排当前草稿的延迟保存，清空输入时立即删除草稿
-     * @param {import("./store.js").SessionSummary} sessionSummary 输入所属的会话摘要
+     * @param {SessionSummary} sessionSummary 输入所属的会话摘要
      * @param {string} draftText 已确认的输入原文
      * @param {boolean} isEditingLastRound 是否编辑最后一轮
      */
@@ -44,7 +46,7 @@ export class AgentDraftWriter {
 
     /**
      * 取消延迟保存并立即写入草稿
-     * @param {import("./store.js").SessionSummary} sessionSummary 输入所属的会话摘要
+     * @param {SessionSummary} sessionSummary 输入所属的会话摘要
      * @param {string} draftText 输入原文，空字符串表示清除草稿
      * @param {boolean} isEditingLastRound 是否编辑最后一轮
      */

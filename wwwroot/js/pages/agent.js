@@ -1,28 +1,17 @@
 import { getErrorMessage } from "../components/problem-details.js";
-import { AgentStore } from "./agent/store.js";
-import { getHistory } from "./agent/round.js";
 import { requestRound } from "./agent/chat.js";
-import { AgentRoundPreview } from "./agent/preview.js";
-import { AgentSettings } from "./agent/settings.js";
 import { AgentComposer } from "./agent/composer.js";
 import { AgentDraftWriter } from "./agent/drafts.js";
-import { AgentSessionManager, getSessionTitle, supportsSessionLocks } from "./agent/sessions.js";
-import { AgentSessionView } from "./agent/session-view.js";
+import { api, applicationPath, historyLimits, maxRounds, userId } from "./agent/options.js";
+import { AgentRoundPreview } from "./agent/preview.js";
 import { AgentProviderForm } from "./agent/provider.js";
-
-// 读取当前用户的对话接口配置和防伪令牌
-const root = /** @type {HTMLElement} */ (document.querySelector(".agent-page"));
-const { userId, agentApiUrl, requestVerificationToken } = root.dataset;
-const api = { agentApiUrl, requestVerificationToken };
-// 从 Razor Pages 读取与服务端共用的限制，发送前即可提示历史超限
-const maxRounds = Number(root.dataset.maxRounds);
-const historyLimits = {
-    maxHistoryMessages: Number(root.dataset.maxHistoryMessages),
-    maxHistoryCharacters: Number(root.dataset.maxHistoryCharacters)
-};
+import { getHistory } from "./agent/round.js";
+import { AgentSessionView } from "./agent/session-view.js";
+import { AgentSessionManager, getSessionTitle, supportsSessionLocks } from "./agent/sessions.js";
+import { AgentSettings } from "./agent/settings.js";
+import { AgentStore } from "./agent/store.js";
 
 // 用应用根路径区分同源部署的会话数据库，页面路由大小写和末尾斜杠不影响库名
-const applicationPath = root.dataset.applicationPath === "" ? "/" : root.dataset.applicationPath;
 const databaseName = `deviceStatusBeacon.agent.history:${applicationPath}`;
 /** 当前标签页选中的会话存储键 */
 const activeSessionStorageKey = "deviceStatusBeacon.agent.activeSession";

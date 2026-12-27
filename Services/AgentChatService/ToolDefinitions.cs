@@ -4,15 +4,39 @@ namespace DeviceStatusBeacon.Services;
 
 public sealed partial class AgentChatService {
 	/// <summary>
+	/// 查询工具定义
+	/// </summary>
+	/// <param name="Name">工具协议名</param>
+	/// <param name="DisplayName">页面显示名称</param>
+	/// <param name="Schema">发送给模型的函数工具定义</param>
+	private sealed record ToolDefinition(string Name, string DisplayName, object Schema);
+
+	/// <summary>
 	/// 模型可调用的只读查询工具定义
 	/// </summary>
-	private static readonly JsonElement Tools = JsonSerializer.SerializeToElement(new[] {
-		GetSystemOverviewArguments.Definition,
-		ListDevicesArguments.Definition,
-		GetDeviceDetailsArguments.Definition,
-		GetDeviceLogsArguments.Definition,
-		GetLogDetailsArguments.Definition
-	});
+	private static readonly JsonElement Tools;
+
+	/// <summary>
+	/// 工具协议名与页面显示名称的映射
+	/// </summary>
+	internal static JsonElement ToolDisplayNames { get; }
+
+	/// <summary>
+	/// 初始化模型工具定义和页面显示名称
+	/// </summary>
+	static AgentChatService() {
+		ToolDefinition[] definitions = [
+			GetSystemOverviewArguments.Definition,
+			ListDevicesArguments.Definition,
+			GetDeviceDetailsArguments.Definition,
+			GetDeviceLogsArguments.Definition,
+			GetLogDetailsArguments.Definition
+		];
+
+		// 分别生成模型和页面使用的 JSON，显示名称不参与模型请求
+		Tools = JsonSerializer.SerializeToElement(definitions.Select(tool => tool.Schema));
+		ToolDisplayNames = JsonSerializer.SerializeToElement(definitions.ToDictionary(tool => tool.Name, tool => tool.DisplayName));
+	}
 
 	/// <summary>
 	/// 设备名称参数定义
@@ -34,9 +58,9 @@ public sealed partial class AgentChatService {
 		public const string Name = "get_system_overview";
 
 		/// <summary>
-		/// 模型可见的工具定义
+		/// 查询工具定义
 		/// </summary>
-		public static object Definition => CreateTool(Name, "获取可见设备、近期活跃设备及日志统计，附近期活动样本。");
+		public static ToolDefinition Definition => CreateTool(Name, "系统概览", "获取可见设备、近期活跃设备及日志统计，附近期活动样本。");
 	}
 
 	/// <summary>
@@ -52,9 +76,9 @@ public sealed partial class AgentChatService {
 		public const string Name = "list_devices";
 
 		/// <summary>
-		/// 模型可见的工具定义
+		/// 查询工具定义
 		/// </summary>
-		public static object Definition => CreateTool(Name, "按名称或显示名称搜索设备，按最近上报时间降序分页。",
+		public static ToolDefinition Definition => CreateTool(Name, "设备列表", "按名称或显示名称搜索设备，按最近上报时间降序分页。",
 			(nameof(SearchTerm), new { type = "string", description = "设备关键字，省略时查询全部可见设备" }, Required: false),
 			(nameof(PageNumber), PageNumberParameter, Required: false),
 			(nameof(PageSize), new { type = "integer", minimum = 1, description = "每页设备数，默认 10" }, Required: false));
@@ -71,9 +95,9 @@ public sealed partial class AgentChatService {
 		public const string Name = "get_device_details";
 
 		/// <summary>
-		/// 模型可见的工具定义
+		/// 查询工具定义
 		/// </summary>
-		public static object Definition => CreateTool(Name, "查询指定设备的最新状态及最近 5 条日志。",
+		public static ToolDefinition Definition => CreateTool(Name, "设备详情", "查询指定设备的最新状态及最近 5 条日志。",
 			(nameof(DeviceName), DeviceNameParameter, Required: true));
 	}
 
@@ -98,9 +122,9 @@ public sealed partial class AgentChatService {
 		public const string Name = "get_device_logs";
 
 		/// <summary>
-		/// 模型可见的工具定义
+		/// 查询工具定义
 		/// </summary>
-		public static object Definition => CreateTool(Name, "分页查询指定设备的上报日志，按日志 ID 降序排列。",
+		public static ToolDefinition Definition => CreateTool(Name, "设备日志", "分页查询指定设备的上报日志，按日志 ID 降序排列。",
 			(nameof(DeviceName), DeviceNameParameter, Required: true),
 			(nameof(PageNumber), PageNumberParameter, Required: false),
 			(nameof(PageSize), new { type = "integer", minimum = 1, description = "每页日志数，默认 5" }, Required: false),
@@ -119,20 +143,25 @@ public sealed partial class AgentChatService {
 		public const string Name = "get_log_details";
 
 		/// <summary>
-		/// 模型可见的工具定义
+		/// 查询工具定义
 		/// </summary>
-		public static object Definition => CreateTool(Name, "按日志 ID 获取单条日志详情。",
+		public static ToolDefinition Definition => CreateTool(Name, "日志详情", "按日志 ID 获取单条日志详情。",
 			(nameof(OnlineLogId), new { type = "string", description = "十进制日志 ID" }, Required: true));
 	}
 
 	/// <summary>
-	/// 构造函数工具定义
+	/// 创建查询工具定义
 	/// </summary>
-	/// <param name="name">工具名称</param>
+	/// <param name="name">工具协议名</param>
+	/// <param name="displayName">页面显示名称</param>
 	/// <param name="description">工具用途</param>
 	/// <param name="parameters">参数属性名、定义及必填标记</param>
-	/// <returns>函数工具定义</returns>
-	private static object CreateTool(string name, string description, params (string Name, object Schema, bool Required)[] parameters) {
+	/// <returns>查询工具定义</returns>
+	private static ToolDefinition CreateTool(
+		string name,
+		string displayName,
+		string description,
+		params (string Name, object Schema, bool Required)[] parameters) {
 		// 按 Web JSON 命名规则生成参数名和必填列表
 		Dictionary<string, object> properties = [];
 		List<string> required = [];
@@ -144,13 +173,13 @@ public sealed partial class AgentChatService {
 			}
 		}
 
-		return new {
+		return new(name, displayName, new {
 			type = "function",
 			function = new {
 				name,
 				description,
 				parameters = new { type = "object", properties, required, additionalProperties = false }
 			}
-		};
+		});
 	}
 }
