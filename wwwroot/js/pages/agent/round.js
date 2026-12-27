@@ -8,45 +8,56 @@
  */
 
 /**
- * @typedef {object} RoundPreview 正在接收的轮次
- * @property {string} userText
- * @property {ToolExecution[]} toolExecutions 本轮逐批次下的所有单次执行记录，按调用顺序排列
- * @property {string} [receivedAt]
+ * @typedef {object} CompletedRound 已收到完整回答的轮次
+ * @property {string} userText 用户问题原文
+ * @property {ToolExecution[]} toolExecutions 按执行顺序排列的全部工具调用记录
+ * @property {string} receivedAt 服务端收到问题的时间
+ * @property {string} completedAt 服务端完成回答的时间
+ * @property {string} model 本轮请求指定的模型名称
+ * @property {object[]} modelMessages 包含工具调用和结果的完整模型消息
  */
+/** @typedef {CompletedRound & {sessionId: string, roundNumber: number}} StoredRound 已保存的轮次 */
 
-/** @typedef {RoundPreview & {receivedAt: string, completedAt: string, model: string, modelMessages: object[]}} CompletedRound 完整轮次，model 为发送时指定的模型名称 */
-/** @typedef {CompletedRound & {sessionId: string, number: number}} StoredRound 已保存的轮次 */
-
-/** @typedef {{number: number, userText: string|null}} DamagedRound 损坏轮次的序号及可供复制的提问原文 */
+/** @typedef {{roundNumber: number, userText: string|null}} DamagedRound 损坏轮次的序号及可供复制的提问原文 */
 /** @typedef {StoredRound | DamagedRound} LoadedRound 从本地读取的完整轮次或损坏记录 */
 
 /** @typedef {{maxHistoryMessages: number, maxHistoryCharacters: number}} HistoryLimits 服务端接受的历史消息上限 */
 
 /**
+ * 判断轮次序号是否为有效的安全整数
+ * @param {number} number 待检查的轮次序号
+ * @param {number} [min] 最小序号，默认为 1，校验摘要时允许为 0
+ * @returns {boolean} 序号是否有效
+ */
+export function isValidRoundNumber(number, min = 1) {
+    return Number.isSafeInteger(number) && number >= min;
+}
+
+/**
  * 按轮次构建本次请求的完整历史消息并校验容量限制
- * @param {LoadedRound[]} rounds 按序号排列的实际记录，编辑重发时排除原末轮
+ * @param {LoadedRound[]} loadedRounds 按序号排列的实际记录，编辑重发时排除原末轮
  * @param {HistoryLimits} limits 页面加载时取得的请求限制
  * @returns {object[]} 保留原始顺序和模型扩展字段的消息
- * @throws {Error} 历史不连续、轮次损坏或完整历史超过消息条数或 JSON 字符数上限
+ * @throws {Error} 轮次损坏或完整历史超过消息条数或 JSON 字符数上限
  */
-export function getHistory(rounds, limits) {
+export function getHistory(loadedRounds, limits) {
     // 按轮次保留完整的原始消息，超限时终止构造，避免截断历史前缀
     const history = [];
-    let characters = 0;
-    for (const [index, round] of rounds.entries()) {
+    let historyCharacterCount = 0;
+    for (const [index, round] of loadedRounds.entries()) {
         // 只发送从首轮开始的连续完整记录，不能跳过缺失或损坏的轮次
-        if (round.number !== index + 1 || !("modelMessages" in round)) {
+        if (round.roundNumber !== index + 1 || !("modelMessages" in round)) {
             throw new Error("会话历史不完整，无法发送问题。");
         }
         const messages = round.modelMessages;
         // 从数组的 JSON 长度中扣除两个方括号和消息之间的逗号
         // 服务端按各条消息的 JSON 长度之和检查历史上限
-        characters += JSON.stringify(messages).length - messages.length - 1;
+        historyCharacterCount += JSON.stringify(messages).length - messages.length - 1;
         if (history.length + messages.length > limits.maxHistoryMessages) {
             throw new Error(`历史消息至少有 ${history.length + messages.length} 条，超过了 ${limits.maxHistoryMessages} 条的上限。`);
         }
-        if (characters > limits.maxHistoryCharacters) {
-            throw new Error(`历史消息序列化后至少有 ${characters} 个字符，超过了 ${limits.maxHistoryCharacters} 个字符的上限。`);
+        if (historyCharacterCount > limits.maxHistoryCharacters) {
+            throw new Error(`历史消息序列化后至少有 ${historyCharacterCount} 个字符，超过了 ${limits.maxHistoryCharacters} 个字符的上限。`);
         }
         history.push(...messages);
     }
@@ -73,41 +84,41 @@ export function isValidRound(round) {
     let toolExecutionCount = 0;
     for (let i = 1; i < messages.length; i++) {
         // 用户消息和一批完整工具结果后必然是助手消息，可能是下一批工具调用或最终回答
-        const message = messages[i];
-        if (message?.role !== "assistant") {
+        const assistantMessage = messages[i];
+        if (assistantMessage?.role !== "assistant") {
             return false;
         }
 
         // 获取助手消息中的工具调用
-        const calls = message.tool_calls ?? [];
-        if (!Array.isArray(calls)) {
+        const toolCalls = assistantMessage.tool_calls ?? [];
+        if (!Array.isArray(toolCalls)) {
             return false;
         }
 
         // 将未请求工具的助手消息视为最终回答，后面不能再有消息或未匹配的工具调用记录
-        if (calls.length === 0) {
-            return i === messages.length - 1 && hasText(message.content) && toolExecutionCount === round.toolExecutions.length;
+        if (toolCalls.length === 0) {
+            return i === messages.length - 1 && hasText(assistantMessage.content) && toolExecutionCount === round.toolExecutions.length;
         }
 
         // 为当前批次记录尚未收到结果的工具调用 ID
         const pendingToolCallIds = new Set();
 
         // 逐次核对执行记录，允许不同批次复用调用 ID
-        for (const call of calls) {
-            const execution = round.toolExecutions[toolExecutionCount++];
-            if (!hasText(call?.id) || pendingToolCallIds.has(call.id) || call.type !== "function"
-                || !hasText(call.function?.name) || typeof call.function.arguments !== "string"
-                || execution?.toolCallId !== call.id || typeof execution.success !== "boolean") {
+        for (const toolCall of toolCalls) {
+            const toolExecution = round.toolExecutions[toolExecutionCount++];
+            if (!hasText(toolCall?.id) || pendingToolCallIds.has(toolCall.id) || toolCall.type !== "function"
+                || !hasText(toolCall.function?.name) || typeof toolCall.function.arguments !== "string"
+                || toolExecution?.toolCallId !== toolCall.id || typeof toolExecution.success !== "boolean") {
                 return false;
             }
-            pendingToolCallIds.add(call.id);
+            pendingToolCallIds.add(toolCall.id);
         }
 
         // 逐条匹配工具结果并从本批待处理集合中移除相应 ID
         // 工具结果可以乱序返回，但下一条助手消息前必须全部配对
         while (pendingToolCallIds.size > 0) {
-            const tool = messages[++i];
-            if (tool?.role !== "tool" || !hasText(tool.content) || !pendingToolCallIds.delete(tool.tool_call_id)) {
+            const toolMessage = messages[++i];
+            if (toolMessage?.role !== "tool" || !hasText(toolMessage.content) || !pendingToolCallIds.delete(toolMessage.tool_call_id)) {
                 return false;
             }
         }

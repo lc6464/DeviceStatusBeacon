@@ -6,12 +6,12 @@ import { isValidRound } from "./round.js";
  * @param {{agentApiUrl: string, requestVerificationToken: string}} api 对话接口地址和防伪令牌
  * @param {import("./settings.js").Provider} provider 本次请求使用的模型配置
  * @param {object[]} history 按原始顺序排列的历史消息
- * @param {import("./round.js").RoundPreview} round 包含用户提问并随响应更新的轮次预览
+ * @param {string} userText 本轮提问原文
  * @param {AbortSignal} signal 本次请求的取消信号
- * @param {(text?: string, toolName?: string) => void} onProgress 更新状态或工具进度，无参数时只刷新预览
+ * @param {import("./preview.js").AgentRoundPreview} roundPreview 本轮的模型和工具进度
  * @returns {Promise<import("./round.js").CompletedRound>} 已通过消息顺序和工具配对校验的完整轮次
  */
-export async function requestRound(api, provider, history, round, signal, onProgress) {
+export async function requestRound(api, provider, history, userText, signal, roundPreview) {
     // 向服务端发送请求，预期按 NDJSON 流式返回状态、工具调用和最终回答
     const response = await fetch(api.agentApiUrl, {
         method: "POST",
@@ -21,7 +21,7 @@ export async function requestRound(api, provider, history, round, signal, onProg
             "Content-Type": "application/json",
             RequestVerificationToken: api.requestVerificationToken
         },
-        body: JSON.stringify({ provider, history, text: round.userText }),
+        body: JSON.stringify({ provider, history, text: userText }),
         signal
     });
 
@@ -31,41 +31,43 @@ export async function requestRound(api, provider, history, round, signal, onProg
     }
 
     // 逐行解析 NDJSON，更新轮次预览并在完成时返回完整记录
-    let result = null;
+    /** @type {import("./round.js").ToolExecution[]} 按服务端执行顺序保存的工具记录 */
+    const toolExecutions = [];
+    let donePayload = null;
     for await (const line of readLines(response.body)) {
-        // result 只会在收到 done 事件后被赋值，之后的任何消息都是异常情况，包括重复的 done
-        if (result != null) {
+        // 拒绝结束事件之后的任何消息，包括重复的结束事件
+        if (donePayload != null) {
             throw new Error("对话结束后收到了额外的消息。");
         }
 
         const { type, payload } = JSON.parse(line);
         switch (type) {
             case "status":
-                // 只在首次收到接收时间时填写，后续状态更新沿用该时间
-                round.receivedAt ??= payload.receivedAt;
-                onProgress(payload.text);
+                roundPreview.showModelProgress(payload.text, payload.receivedAt);
                 break;
-            case "tool_started":
-                // 按调用顺序追加执行记录，用 null 标记尚未收到结果
-                round.toolExecutions.push({ toolCallId: payload.toolCallId, name: payload.name, success: null });
-                onProgress(undefined, payload.name);
+            case "tool_started": {
+                // 每次调用先记录工具名称，结果到达后补全同一条记录
+                const toolExecution = { toolCallId: payload.toolCallId, name: payload.name, success: null };
+                toolExecutions.push(toolExecution);
+                roundPreview.updateToolExecution(toolExecution, toolExecutions.length);
                 break;
+            }
             case "tool_finished": {
-                // 从后向前查找同一 ID 下尚未完成的调用
-                // 不同批次可能复用调用 ID，已完成的记录必须保留
-                const execution = round.toolExecutions.findLast(item => item.toolCallId === payload.toolCallId && item.success === null);
-                if (execution == null || typeof payload.success !== "boolean") {
+                // 服务端串行执行工具，结果必须对应最后一次尚未完成的调用
+                const toolExecution = toolExecutions.at(-1);
+                if (toolExecution?.success !== null || toolExecution.toolCallId !== payload.toolCallId
+                    || typeof payload.success !== "boolean") {
                     throw new Error("工具调用与查询结果不匹配。");
                 }
-                execution.success = payload.success;
-                execution.summary = payload.summary;
-                execution.elapsedMs = payload.elapsedMs;
-                onProgress();
+                toolExecution.success = payload.success;
+                toolExecution.summary = payload.summary;
+                toolExecution.elapsedMs = payload.elapsedMs;
+                roundPreview.updateToolExecution(toolExecution, toolExecutions.length);
                 break;
             }
             case "done":
                 // 暂存结束事件并继续读取到流末尾，以便检查多余消息
-                result = payload ?? {};
+                donePayload = payload ?? {};
                 break;
             case "error":
                 throw new Error(typeof payload?.message === "string" && payload.message !== "" ? payload.message : "本轮分析失败。");
@@ -73,17 +75,18 @@ export async function requestRound(api, provider, history, round, signal, onProg
     }
 
     // 使用服务端的完整消息和时间，保留下一轮需要的原始上下文
-    const completed = {
-        ...round,
+    const completedRound = {
+        userText,
+        toolExecutions,
         model: provider.model, // 记录本次请求指定的模型名称
-        modelMessages: result?.messages,
-        receivedAt: result?.receivedAt,
-        completedAt: result?.completedAt
+        modelMessages: donePayload?.messages,
+        receivedAt: donePayload?.receivedAt,
+        completedAt: donePayload?.completedAt
     };
-    if (!isValidRound(completed)) {
+    if (!isValidRound(completedRound)) {
         throw new Error("未收到完整回答，请重试。");
     }
-    return completed;
+    return completedRound;
 }
 
 /**

@@ -52,22 +52,23 @@ export class AgentSettings {
     }
 
     /**
-     * 保存模型配置和当前标签页的密钥
-     * @param {Provider} provider 用户输入的模型配置
-     * @returns {Provider} 去除首尾空白后的配置
+     * 保存接口地址和模型名称
+     * @param {string} endpoint 接口地址
+     * @param {string} model 模型名称
      */
-    save(provider) {
-        const endpoint = provider.endpoint.trim();
-        const model = provider.model.trim();
-        const apiKey = provider.apiKey.trim();
-
-        // 分开保存公共配置和临时密钥，避免密钥进入持久存储
+    saveProvider(endpoint, model) {
         localStorage.setItem(providerKey, JSON.stringify({ endpoint, model }));
-        if (apiKey !== "") {
-            sessionStorage.setItem(secretKey, JSON.stringify({ userId: this.#userId, apiKey }));
-        } else {
+    }
+
+    /**
+     * 保存当前账号的临时密钥，留空时移除
+     * @param {string} apiKey 模型服务密钥
+     */
+    saveApiKey(apiKey) {
+        if (apiKey === "") {
             sessionStorage.removeItem(secretKey);
+        } else {
+            sessionStorage.setItem(secretKey, JSON.stringify({ userId: this.#userId, apiKey }));
         }
-        return { endpoint, model, apiKey };
     }
 }

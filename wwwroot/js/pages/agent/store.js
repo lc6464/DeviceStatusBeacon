@@ -1,25 +1,23 @@
-import { hasText, isValidRound } from "./round.js";
+import { hasText, isValidRound, isValidRoundNumber } from "./round.js";
 
-/** @typedef {{text: string, editing: boolean, revision: number}} Draft 输入草稿 */
-/** @typedef {Draft & {id: string}} PendingQuestion 已发送但尚未保存回答的问题 */
+/** @typedef {{text: string, isEditingLastRound: boolean}} Draft 输入草稿 */
 
 /**
  * @typedef {object} SessionSummary 会话摘要
- * @property {string} id 本地会话标识
+ * @property {string} sessionId 本地会话标识
  * @property {string} title 会话标题，空字符串表示尚未命名
- * @property {number} lastRound 预期的末轮序号，空会话为 0
- * @property {number} revision 仅在追加、替换或删除轮次时递增
+ * @property {number} lastRoundNumber 预期的末轮序号，空会话为 0
  * @property {number} updatedAt 最近一次创建或变更轮次的时间戳，单位为毫秒
  * @property {Draft|null} [draft] 输入框中的草稿，可与待处理问题同时存在
- * @property {PendingQuestion|null} [pending] 已发起但尚未保存完整回答的问题
+ * @property {Draft|null} [pending] 已发起但尚未保存完整回答的问题
  */
 
 /**
  * @typedef {object} LoadedSession 已加载的会话
- * @property {SessionSummary} summary 会话摘要
- * @property {import("./round.js").LoadedRound[]} rounds 按序号升序排列的实际记录，不为缺失轮次分配空间
- * @property {number} lastForkableRound 可分叉的最大轮次序号，0 表示没有可分叉的轮次
- * @property {boolean} damaged 是否因摘要末轮序号异常或轮次损坏而只读
+ * @property {SessionSummary} sessionSummary 会话摘要
+ * @property {import("./round.js").LoadedRound[]} loadedRounds 按序号升序排列的实际记录，不为缺失轮次分配空间
+ * @property {number} lastForkableRoundNumber 可分叉的最大轮次序号，0 表示没有可分叉的轮次
+ * @property {boolean} isDamaged 是否因摘要末轮序号异常或轮次损坏而只读
  */
 
 /** 当前浏览器在本应用路径下保存的会话数量上限 */
@@ -73,21 +71,11 @@ function getRequestResult(request) {
 }
 
 /**
- * 为会话或待处理问题生成本地标识
+ * 生成本地会话标识
  * @returns {string} 局域网 HTTP 页面也能生成的随机标识
  */
-export function newId() {
+function createSessionId() {
     return crypto.getRandomValues(new Uint32Array(4)).join("-");
-}
-
-/**
- * 判断轮次序号是否为有效的安全整数
- * @param {number} number 待检查的轮次序号
- * @param {number} [min] 最小序号，默认为 1，校验摘要时允许为 0
- * @returns {boolean} 序号是否有效
- */
-export function isValidRoundNumber(number, min = 1) {
-    return Number.isSafeInteger(number) && number >= min;
 }
 
 /**
@@ -104,20 +92,20 @@ function getRoundKeyRange(sessionId, lastRoundNumber = Infinity) {
  * 校验实际轮次并统计从首轮开始的连续完整轮数
  * @param {import("./round.js").StoredRound[]} storedRounds 按复合主键升序读取的待校验记录
  * @param {boolean} [stopOnDamage] 是否在首个缺失或损坏的轮次处停止校验
- * @returns {{rounds: import("./round.js").LoadedRound[], intactRoundCount: number}} 可展示的轮次及连续完整轮数
+ * @returns {{loadedRounds: import("./round.js").LoadedRound[], intactRoundCount: number}} 可展示的轮次及连续完整轮数
  */
 function validateRoundRecords(storedRounds, stopOnDamage = false) {
     /** @type {import("./round.js").LoadedRound[]} */
-    const rounds = [];
+    const loadedRounds = [];
     let intactRoundCount = 0;
     for (const storedRound of storedRounds) {
         // 跳过无法定位的记录，保留其余轮次的原始序号和顺序
-        if (!isValidRoundNumber(storedRound.number)) {
+        if (!isValidRoundNumber(storedRound.roundNumber)) {
             continue;
         }
 
         // 分叉时遇到序号缺口便停止，跳过后续的消息和工具调用校验
-        const isContinuous = storedRound.number === intactRoundCount + 1;
+        const isContinuous = storedRound.roundNumber === intactRoundCount + 1;
         if (stopOnDamage && !isContinuous) {
             break;
         }
@@ -127,7 +115,7 @@ function validateRoundRecords(storedRounds, stopOnDamage = false) {
             if (isContinuous) {
                 intactRoundCount++;
             }
-            rounds.push(storedRound);
+            loadedRounds.push(storedRound);
             continue;
         }
 
@@ -135,30 +123,29 @@ function validateRoundRecords(storedRounds, stopOnDamage = false) {
         if (stopOnDamage) {
             break;
         }
-        rounds.push({
-            number: storedRound.number,
+        loadedRounds.push({
+            roundNumber: storedRound.roundNumber,
             userText: hasText(storedRound.userText) ? storedRound.userText : null
         });
     }
 
-    return { rounds, intactRoundCount };
+    return { loadedRounds, intactRoundCount };
 }
 
 /**
- * 读取待修改会话的最新摘要并核对轮次版本
+ * 读取待修改会话的最新摘要
  * @param {IDBObjectStore} sessionStore 会话摘要仓库
- * @param {SessionSummary} summary 操作开始时的会话摘要
+ * @param {SessionSummary} sessionSummary 操作开始时的会话摘要
  * @returns {Promise<SessionSummary>} 最新会话摘要
- * @throws {Error} 会话已删除或轮次已变动
+ * @throws {Error} 会话已删除
  */
-async function getSessionForUpdate(sessionStore, summary) {
-    // 在调用方的写事务内读取最新摘要并核对轮次版本
-    // 输入变化不递增版本，后续写入需在最新摘要上合并
-    const stored = await getRequestResult(sessionStore.get(summary.id));
-    if (stored == null || stored.revision !== summary.revision) {
-        throw new Error("会话已被删除或修改，请重新打开。");
+async function getSessionForUpdate(sessionStore, sessionSummary) {
+    // 在写事务中读取最新草稿，避免保存回答时覆盖等待期间的新输入
+    const storedSummary = await getRequestResult(sessionStore.get(sessionSummary.sessionId));
+    if (storedSummary == null) {
+        throw new Error("会话已被删除，请重新打开。");
     }
-    return stored;
+    return storedSummary;
 }
 
 /** 管理本地会话、轮次及跨标签页独占锁 */
@@ -188,8 +175,8 @@ export class AgentStore {
         const request = indexedDB.open(databaseName, 1);
         // 首次建库时初始化存储结构，分别保存摘要和轮次，复合主键使同一会话的轮次按序排列
         request.onupgradeneeded = () => {
-            request.result.createObjectStore("sessions", { keyPath: "id" });
-            request.result.createObjectStore("rounds", { keyPath: ["sessionId", "number"] });
+            request.result.createObjectStore("sessions", { keyPath: "sessionId" });
+            request.result.createObjectStore("rounds", { keyPath: ["sessionId", "roundNumber"] });
         };
         const database = await getRequestResult(request);
         // 其他页面请求升级或删除数据库时关闭本次连接，避免阻塞变更
@@ -211,11 +198,9 @@ export class AgentStore {
         const completion = Promise.withResolvers();
         transaction.oncomplete = () => completion.resolve();
         transaction.onabort = () => completion.reject(transaction.error);
+        let result;
         try {
-            const result = await action(transaction.objectStore("sessions"), transaction.objectStore("rounds"));
-            // 等待整个事务提交，单个请求成功后仍可能发生回滚
-            await completion.promise;
-            return result;
+            result = await action(transaction.objectStore("sessions"), transaction.objectStore("rounds"));
         } catch (error) {
             // 业务校验或写入逻辑抛出异常时主动中止仍在进行的事务
             if (transaction.error == null) {
@@ -229,6 +214,10 @@ export class AgentStore {
             await completion.promise.catch(() => { });
             throw error;
         }
+
+        // 等待整个事务提交，单个请求成功后仍可能发生回滚
+        await completion.promise;
+        return result;
     }
 
     /**
@@ -236,8 +225,8 @@ export class AgentStore {
      * @returns {Promise<SessionSummary[]>} 本地会话列表
      */
     async listSessions() {
-        const sessions = await getRequestResult(this.#database.transaction("sessions").objectStore("sessions").getAll());
-        return sessions.sort((a, b) => b.updatedAt - a.updatedAt);
+        const sessionSummaries = await getRequestResult(this.#database.transaction("sessions").objectStore("sessions").getAll());
+        return sessionSummaries.sort((a, b) => b.updatedAt - a.updatedAt);
     }
 
     /**
@@ -274,30 +263,30 @@ export class AgentStore {
     async loadSession(sessionId) {
         // 在同一个只读事务内读取摘要和轮次，避免两次读取之间末轮发生变动
         const transaction = this.#database.transaction(["sessions", "rounds"]);
-        const [summary, storedRounds] = await Promise.all([
+        const [sessionSummary, storedRounds] = await Promise.all([
             getRequestResult(transaction.objectStore("sessions").get(sessionId)),
             getRequestResult(transaction.objectStore("rounds").getAll(getRoundKeyRange(sessionId)))
         ]);
-        if (summary == null) {
+        if (sessionSummary == null) {
             throw new Error("此会话已被删除，请选择其他会话。");
         }
 
         // 按实际记录恢复历史，现行轮次上限不限制旧会话的展示范围
-        const { rounds, intactRoundCount } = validateRoundRecords(storedRounds);
+        const { loadedRounds, intactRoundCount } = validateRoundRecords(storedRounds);
         // 完整会话的连续轮数应同时匹配实际记录数和摘要预期轮数
         // 分叉只受连续完整轮数和新会话容量限制，摘要偏小也能恢复后续完整轮次
-        const damaged = intactRoundCount !== storedRounds.length || intactRoundCount !== summary.lastRound;
-        const lastForkableRound = Math.min(intactRoundCount, this.#maxRounds);
-        return { summary, rounds, damaged, lastForkableRound };
+        const isDamaged = intactRoundCount !== storedRounds.length || intactRoundCount !== sessionSummary.lastRoundNumber;
+        const lastForkableRoundNumber = Math.min(intactRoundCount, this.#maxRounds);
+        return { sessionSummary, loadedRounds, isDamaged, lastForkableRoundNumber };
     }
 
     /**
      * 创建空会话或从指定轮次分叉
-     * @param {SessionSummary|null} [source] 分叉来源，创建空会话时省略
+     * @param {SessionSummary|null} [sourceSummary] 分叉来源，创建空会话时省略
      * @param {number} [lastRoundNumber] 分叉时包含的最后一轮序号
      * @returns {Promise<string>} 新会话 ID
      */
-    createSession(source = null, lastRoundNumber = 0) {
+    createSession(sourceSummary = null, lastRoundNumber = 0) {
         return this.#runWriteTransaction(async (sessionStore, roundStore) => {
             // 在新增会话的写事务内检查剩余名额
             // 多个标签页同时创建时，页面上显示的数量可能已经过期
@@ -307,10 +296,10 @@ export class AgentStore {
                 throw new Error(sessionLimitMessage);
             }
 
-            const id = newId();
-            const summary = { id, title: "", lastRound: lastRoundNumber, revision: 0, updatedAt: Date.now() };
-            // 分叉前复核原会话版本和所选轮次的完整性，不复制草稿及待处理问题
-            if (source != null) {
+            const sessionId = createSessionId();
+            const sessionSummary = { sessionId, title: "", lastRoundNumber, updatedAt: Date.now() };
+            // 分叉前复核所选轮次的完整性，不复制草稿及待处理问题
+            if (sourceSummary != null) {
                 // 按新会话的容量限制分叉点，原摘要可能没有记载全部完整轮次
                 if (!isValidRoundNumber(lastRoundNumber)) {
                     throw new Error("分叉轮次序号无效。");
@@ -318,139 +307,135 @@ export class AgentStore {
                 if (lastRoundNumber > this.#maxRounds) {
                     throw new Error(`分叉需要复制 ${lastRoundNumber} 轮，超出新会话的 ${this.#maxRounds} 轮上限。`);
                 }
-                const original = await getSessionForUpdate(sessionStore, source);
-                const storedRounds = await getRequestResult(roundStore.getAll(getRoundKeyRange(source.id, lastRoundNumber)));
+                const storedRounds = await getRequestResult(roundStore.getAll(getRoundKeyRange(sourceSummary.sessionId, lastRoundNumber)));
                 // 在写事务内重新校验分叉范围，不能沿用打开会话时的校验结果
                 // 查询止于分叉点，从首轮到该轮连续有效即可复制相应记录
-                const { rounds, intactRoundCount } = validateRoundRecords(storedRounds, true);
+                const { loadedRounds, intactRoundCount } = validateRoundRecords(storedRounds, true);
                 if (intactRoundCount !== lastRoundNumber) {
                     throw new Error("所选范围内有轮次丢失或损坏，请重新打开会话查看可分叉的范围。");
                 }
 
                 // 复制分叉范围内的完整轮次，只替换所属会话 ID
-                summary.title = `分支 · ${original.title}`;
-                for (const round of rounds) {
-                    roundStore.add({ ...round, sessionId: id });
+                sessionSummary.title = `分支 · ${sourceSummary.title}`;
+                for (const round of loadedRounds) {
+                    roundStore.add({ ...round, sessionId });
                 }
             }
-            sessionStore.add(summary);
-            return id;
+            sessionStore.add(sessionSummary);
+            return sessionId;
         });
     }
 
     /**
      * 删除指定会话的摘要、输入记录及全部轮次
-     * @param {SessionSummary} summary 要删除的会话
+     * @param {SessionSummary} sessionSummary 要删除的会话
      * @returns {Promise<void>} 删除提交后完成
      */
-    removeSession(summary) {
+    removeSession(sessionSummary) {
         return this.#runWriteTransaction(async (sessionStore, roundStore) => {
-            // 核对版本后按会话键范围删除全部轮次，存在缺号时也能清理后续记录
-            await getSessionForUpdate(sessionStore, summary);
-            sessionStore.delete(summary.id);
-            roundStore.delete(getRoundKeyRange(summary.id));
+            // 按会话键范围删除全部轮次，存在缺号时也能清理后续记录
+            sessionStore.delete(sessionSummary.sessionId);
+            roundStore.delete(getRoundKeyRange(sessionSummary.sessionId));
         });
     }
 
     /**
      * 按需更新会话草稿和待处理问题
-     * @param {SessionSummary} summary 提供会话 ID、预期版本及待清除请求标识的摘要
-     * @param {{draft?: Draft|null, pending?: PendingQuestion|null}} changes 省略字段保留原值，传入 null 清空字段
+     * @param {SessionSummary} sessionSummary 当前会话摘要
+     * @param {{draft?: Draft|null, pending?: Draft|null}} changes 省略字段保留原值，传入 null 清空字段
      * @returns {Promise<SessionSummary>} 合并输入变更后的最新摘要
      */
-    updateSessionInput(summary, changes) {
+    updateSessionInput(sessionSummary, changes) {
         return this.#runWriteTransaction(async sessionStore => {
-            const stored = await getSessionForUpdate(sessionStore, summary);
+            const storedSummary = await getSessionForUpdate(sessionStore, sessionSummary);
             // 拒绝用新请求覆盖尚未处理的问题，仍允许单独更新草稿
-            if (changes.pending != null && stored.pending != null) {
+            if (changes.pending != null && storedSummary.pending != null) {
                 throw new Error("上次的问题尚未处理，请重新打开会话。");
             }
-            // 清除待处理问题前核对请求标识，冲突时一并拒绝草稿变更
-            // 其他标签页丢弃旧问题并重新发送时，会话版本可能保持不变
-            if (changes.pending === null && stored.pending?.id !== summary.pending?.id) {
-                throw new Error("待处理的问题已变更，请重新打开会话。");
-            }
             // 只合并调用方提供的字段，保留同时存在的另一份输入
-            Object.assign(stored, changes);
-            sessionStore.put(stored);
-            return stored;
+            Object.assign(storedSummary, changes);
+            sessionStore.put(storedSummary);
+            return storedSummary;
         });
     }
 
     /**
      * 保存完整问答并同步更新会话摘要和待处理状态
-     * @param {SessionSummary} summary 提供会话 ID 和预期版本的摘要
+     * @param {SessionSummary} sessionSummary 当前会话摘要
      * @param {import("./round.js").CompletedRound} completedRound 已通过协议校验的完整回答，外部应当保证其有效
-     * @returns {Promise<{summary: SessionSummary, savedRound: import("./round.js").StoredRound}>} 提交后的会话摘要和已保存轮次
+     * @returns {Promise<{updatedSummary: SessionSummary, savedRound: import("./round.js").StoredRound}>} 提交后的会话摘要和已保存轮次
      */
-    saveRound(summary, completedRound) {
+    saveRound(sessionSummary, completedRound) {
         return this.#runWriteTransaction(async (sessionStore, roundStore) => {
-            const stored = await getSessionForUpdate(sessionStore, summary);
-            // 核对数据库中的待处理请求标识
-            // 取消后重新提问可能沿用同一轮次版本，仅比较版本无法区分两次请求
-            const pending = stored.pending;
-            if (pending == null || pending.id !== summary.pending?.id) {
-                throw new Error("待处理的问题已变更，请重新打开会话。");
+            const storedSummary = await getSessionForUpdate(sessionStore, sessionSummary);
+            const pendingQuestion = storedSummary.pending;
+            if (pendingQuestion == null) {
+                throw new Error("没有待保存的问题，请重新打开会话。");
             }
 
             // 编辑时沿用末轮序号，追加时才占用新的轮次名额
-            const number = pending.editing ? stored.lastRound : stored.lastRound + 1;
-            if (!isValidRoundNumber(number)) {
+            const roundNumber = pendingQuestion.isEditingLastRound
+                ? storedSummary.lastRoundNumber
+                : storedSummary.lastRoundNumber + 1;
+            if (!isValidRoundNumber(roundNumber)) {
                 throw new Error("轮次序号无效，请重新打开会话。");
             }
-            const roundLimitMessage = getRoundLimitMessage(stored.lastRound, this.#maxRounds, pending.editing);
+            const roundLimitMessage = getRoundLimitMessage(
+                storedSummary.lastRoundNumber, this.#maxRounds, pendingQuestion.isEditingLastRound
+            );
             if (roundLimitMessage != null) {
                 throw new Error(roundLimitMessage);
             }
 
-            const savedRound = { ...completedRound, sessionId: stored.id, number };
+            const savedRound = { ...completedRound, sessionId: storedSummary.sessionId, roundNumber };
             // 重发时整体替换末轮，追加时使用 add 拒绝覆盖已有记录
-            if (pending.editing) {
+            if (pendingQuestion.isEditingLastRound) {
                 roundStore.put(savedRound);
             } else {
                 roundStore.add(savedRound);
             }
 
             // 更新末轮序号
-            stored.lastRound = number;
+            storedSummary.lastRoundNumber = roundNumber;
 
             // 仅在会话还没有标题时使用问题摘要作为会话标题
-            if (stored.title === "") {
-                stored.title = completedRound.userText.trim().replace(/\s+/g, " ").slice(0, 32);
+            if (storedSummary.title === "") {
+                storedSummary.title = completedRound.userText.trim().replace(/\s+/g, " ").slice(0, 32);
             }
 
-            // 递增轮次版本并清除已完成的问题，保留等待回答时输入的新草稿
-            stored.updatedAt = Date.now();
-            stored.revision++;
-            stored.pending = null;
-            sessionStore.put(stored);
-            return { summary: stored, savedRound };
+            // 清除已完成的问题，保留等待回答时输入的新草稿
+            storedSummary.updatedAt = Date.now();
+            storedSummary.pending = null;
+            sessionStore.put(storedSummary);
+            return { updatedSummary: storedSummary, savedRound };
         });
     }
 
     /**
      * 删除最后一整轮，保留空会话及输入草稿
-     * @param {SessionSummary} summary 当前会话摘要
-     * @returns {Promise<SessionSummary>} 递增版本后的会话摘要
+     * @param {SessionSummary} sessionSummary 当前会话摘要
+     * @returns {Promise<SessionSummary>} 删除后的会话摘要
      */
-    removeLastRound(summary) {
+    removeLastRound(sessionSummary) {
         return this.#runWriteTransaction(async (sessionStore, roundStore) => {
-            const stored = await getSessionForUpdate(sessionStore, summary);
+            const storedSummary = await getSessionForUpdate(sessionStore, sessionSummary);
             // 仅在存在末轮且没有待处理问题时允许删除
-            if (stored.lastRound === 0 || stored.pending != null) {
+            if (storedSummary.lastRoundNumber === 0 || storedSummary.pending != null) {
                 throw new Error("当前无法删除最后一轮。");
             }
 
-            // 删除整轮并递增版本，保留草稿原文供页面重新判断编辑状态
-            roundStore.delete([stored.id, stored.lastRound]);
-            stored.lastRound--;
-            stored.revision++;
-            stored.updatedAt = Date.now();
-            if (stored.lastRound === 0) {
-                stored.title = "";
+            // 删除整轮并退出末轮编辑，防止旧草稿覆盖上一轮回答
+            roundStore.delete([storedSummary.sessionId, storedSummary.lastRoundNumber]);
+            storedSummary.lastRoundNumber--;
+            if (storedSummary.draft != null) {
+                storedSummary.draft.isEditingLastRound = false;
             }
-            sessionStore.put(stored);
-            return stored;
+            storedSummary.updatedAt = Date.now();
+            if (storedSummary.lastRoundNumber === 0) {
+                storedSummary.title = "";
+            }
+            sessionStore.put(storedSummary);
+            return storedSummary;
         });
     }
 }

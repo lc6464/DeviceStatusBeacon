@@ -246,12 +246,19 @@ p.agent-damaged,
 }
 
 .agent-message>header,
-.agent-message>footer,
-:where(#agent-session-notice) {
+.agent-message>footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-lg);
+}
+
+.agent-message>[role=alert] {
+    font-size: 0.875rem;
+}
+
+.agent-message>[role=alert]>button {
+    margin-left: var(--space-md);
 }
 
 .agent-message>header {
@@ -305,7 +312,11 @@ p.agent-damaged,
     line-height: 1.5;
 }
 
-#agent-composer .agent-controls,
+#agent-composer .agent-controls {
+    justify-content: flex-end;
+}
+
+#agent-session-error,
 #agent-edit {
     font-size: 0.9rem;
     overflow-wrap: anywhere;

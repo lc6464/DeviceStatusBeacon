@@ -1,9 +1,14 @@
-import { newId } from "./store.js";
-
 /** 当前页面是否能通过 Web Locks 独占会话 */
 export const supportsSessionLocks = navigator.locks != null;
-/** 当前标签页上次选中会话的存储键 */
-export const activeSessionStorageKey = "deviceStatusBeacon.agent.activeSession";
+
+/**
+ * 获取列表、标题栏和删除提示共用的会话标题
+ * @param {import("./store.js").SessionSummary} sessionSummary 会话摘要
+ * @returns {string} 会话标题或空会话的默认名称
+ */
+export function getSessionTitle(sessionSummary) {
+    return sessionSummary.title === "" ? "新会话" : sessionSummary.title;
+}
 
 /** 管理当前页面的会话列表、已打开的会话及其独占锁 */
 export class AgentSessionManager {
@@ -30,8 +35,8 @@ export class AgentSessionManager {
      * @returns {Promise<string>} 新会话 ID
      */
     createSession(forkRoundNumber) {
-        const source = forkRoundNumber > 0 ? this.activeSession.summary : null;
-        return this.#store.createSession(source, forkRoundNumber);
+        const sourceSummary = forkRoundNumber > 0 ? this.activeSession.sessionSummary : null;
+        return this.#store.createSession(sourceSummary, forkRoundNumber);
     }
 
     /** 释放当前会话的独占锁，保留已加载的会话数据 */
@@ -52,7 +57,9 @@ export class AgentSessionManager {
 
         // 刷新列表并优先选择指定会话，未指定或已删除时选取最近更新的会话
         this.sessionSummaries = await this.#store.listSessions();
-        return this.sessionSummaries.some(session => session.id === sessionId) ? sessionId : this.sessionSummaries[0]?.id;
+        return this.sessionSummaries.some(sessionSummary => sessionSummary.sessionId === sessionId)
+            ? sessionId
+            : this.sessionSummaries[0]?.sessionId;
     }
 
     /**
@@ -72,15 +79,14 @@ export class AgentSessionManager {
 
         try {
             this.activeSession = await this.#store.loadSession(sessionId);
-            sessionStorage.setItem(activeSessionStorageKey, sessionId);
             // 在独占完好会话后自动恢复未完成的问题
             // 未持有锁时，其他标签页可能仍在等待回答
-            const { summary, damaged: isDamaged } = this.activeSession;
-            if (summary.pending == null || isDamaged || this.#releaseHeldLock == null) {
+            const { sessionSummary, isDamaged } = this.activeSession;
+            if (sessionSummary.pending == null || isDamaged || this.#releaseHeldLock == null) {
                 return "opened";
             }
             // 仅在草稿为空时自动恢复，否则保留两份输入供用户选择
-            if (summary.draft == null || summary.draft.text === "") {
+            if (sessionSummary.draft == null || sessionSummary.draft.text === "") {
                 await this.restorePendingQuestionAsDraft();
             }
             return "interrupted";
@@ -94,51 +100,39 @@ export class AgentSessionManager {
 
     /** 删除当前会话及其全部轮次和输入记录 */
     deleteActiveSession() {
-        return this.#store.removeSession(this.activeSession.summary);
+        return this.#store.removeSession(this.activeSession.sessionSummary);
     }
 
     /** 删除末轮并返回需要重新加载的会话 ID */
     async deleteLastRound() {
-        const { summary } = this.activeSession;
-        await this.#store.removeLastRound(summary);
-        return summary.id;
+        const { sessionSummary } = this.activeSession;
+        await this.#store.removeLastRound(sessionSummary);
+        return sessionSummary.sessionId;
     }
 
     /**
      * 保存本次请求的待处理问题并清空原草稿
      * @param {string} questionText 提问原文
      * @param {boolean} isEditingLastRound 是否替换最后一轮
-     * @returns {Promise<import("./store.js").PendingQuestion>} 本次请求的待处理问题
+     * @returns {Promise<import("./store.js").Draft>} 本次请求的待处理问题
      */
     async savePendingQuestion(questionText, isEditingLastRound) {
-        // 记录发送时的轮次版本和独立请求标识，供保存回答时核对
-        const { summary } = this.activeSession;
-        const pendingQuestion = {
-            id: newId(),
-            text: questionText,
-            editing: isEditingLastRound,
-            revision: summary.revision
-        };
-        this.activeSession.summary = await this.#store.updateSessionInput(summary, { pending: pendingQuestion, draft: null });
+        const { sessionSummary } = this.activeSession;
+        const pendingQuestion = { text: questionText, isEditingLastRound };
+        this.activeSession.sessionSummary = await this.#store.updateSessionInput(sessionSummary, { pending: pendingQuestion, draft: null });
         return pendingQuestion;
     }
 
     /** 将待处理问题保存为草稿并清除请求记录 */
     async restorePendingQuestionAsDraft() {
-        const { summary } = this.activeSession;
+        const { sessionSummary } = this.activeSession;
         // 同时恢复原始输入及其编辑状态
-        const pendingQuestion = summary.pending;
-        const draft = {
-            text: pendingQuestion.text,
-            editing: pendingQuestion.editing,
-            revision: pendingQuestion.revision
-        };
-        this.activeSession.summary = await this.#store.updateSessionInput(summary, { draft, pending: null });
+        this.activeSession.sessionSummary = await this.#store.updateSessionInput(sessionSummary, { draft: sessionSummary.pending, pending: null });
     }
 
     /** 丢弃未完成的问题，保留当前草稿 */
     discardPendingQuestion() {
-        return this.#store.updateSessionInput(this.activeSession.summary, { pending: null });
+        return this.#store.updateSessionInput(this.activeSession.sessionSummary, { pending: null });
     }
 
     /**
@@ -146,17 +140,20 @@ export class AgentSessionManager {
      * @param {import("./round.js").CompletedRound} completedRound 已接收的有效轮次，外部应当保证其有效
      */
     async saveCompletedRound(completedRound) {
-        const { rounds, summary: currentSummary } = this.activeSession;
-        const { summary, savedRound } = await this.#store.saveRound(currentSummary, completedRound);
+        const { loadedRounds, sessionSummary } = this.activeSession;
+        const { updatedSummary, savedRound } = await this.#store.saveRound(sessionSummary, completedRound);
         // 事务提交后才替换末轮或追加新轮次，随后将会话移至列表首位
-        if (currentSummary.pending.editing) {
-            rounds[rounds.length - 1] = savedRound;
+        if (sessionSummary.pending.isEditingLastRound) {
+            loadedRounds[loadedRounds.length - 1] = savedRound;
         } else {
-            rounds.push(savedRound);
+            loadedRounds.push(savedRound);
         }
         // 只有完整会话能保存回答，写入事务已确认末轮在分叉容量内
-        this.activeSession.lastForkableRound = savedRound.number;
-        this.activeSession.summary = summary;
-        this.sessionSummaries = [summary, ...this.sessionSummaries.filter(session => session.id !== summary.id)];
+        this.activeSession.lastForkableRoundNumber = savedRound.roundNumber;
+        this.activeSession.sessionSummary = updatedSummary;
+        this.sessionSummaries = [
+            updatedSummary,
+            ...this.sessionSummaries.filter(listedSummary => listedSummary.sessionId !== updatedSummary.sessionId)
+        ];
     }
 }

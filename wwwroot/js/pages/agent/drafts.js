@@ -7,21 +7,17 @@ const maxSaveDelayMs = 2000;
 export class AgentDraftWriter {
     /** 会话存储 */
     #store;
-    /** 草稿保存失败时的页面提示回调 */
-    #onSaveError;
     /** @type {{timerId: number, saveDeadline: number, saveDraft: () => void}|null} 已安排的写入及最迟保存时间 */
     #scheduledSave = null;
-    /** @type {Promise<unknown>} 最近一次草稿写入的完成信号 */
+    /** @type {Promise<import("./store.js").SessionSummary|void>} 最近一次草稿写入任务 */
     #lastWrite = Promise.resolve();
 
     /**
-     * 绑定会话存储和写入失败提示
+     * 绑定会话存储
      * @param {import("./store.js").AgentStore} store 会话存储
-     * @param {() => void} onSaveError 保存失败时通知页面
      */
-    constructor(store, onSaveError) {
+    constructor(store) {
         this.#store = store;
-        this.#onSaveError = onSaveError;
     }
 
     /**
@@ -55,23 +51,16 @@ export class AgentDraftWriter {
     saveNow(sessionSummary, draftText, isEditingLastRound) {
         clearTimeout(this.#scheduledSave?.timerId);
         this.#scheduledSave = null;
-        const draft = draftText === "" ? null : {
-            text: draftText,
-            editing: isEditingLastRound,
-            revision: sessionSummary.revision
-        };
+        const draft = draftText === "" ? null : { text: draftText, isEditingLastRound };
 
-        // 只等待写入完成，避免用异步返回的摘要替换页面上的当前会话
-        this.#lastWrite = this.#store.updateSessionInput(sessionSummary, { draft }).catch(this.#onSaveError);
+        // 忽略草稿自动保存失败
+        this.#lastWrite = this.#store.updateSessionInput(sessionSummary, { draft }).catch(() => { });
     }
 
-    /**
-     * 立即写入待保存的草稿并返回最近一次写入的完成信号
-     * @returns {Promise<unknown>} 最近一次草稿写入的完成信号
-     */
-    flush() {
+    /** 立即提交尚未保存的草稿并等待写入结束 */
+    async flush() {
         // 提前执行已安排的写入，避免切换会话或更新轮次后再写入旧草稿
         this.#scheduledSave?.saveDraft();
-        return this.#lastWrite;
+        await this.#lastWrite;
     }
 }

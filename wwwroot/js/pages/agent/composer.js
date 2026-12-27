@@ -10,16 +10,12 @@ export class AgentComposer {
     #stopButton = /** @type {HTMLButtonElement} */ (document.getElementById("agent-stop"));
     /** 末轮编辑提示及取消按钮 */
     #editBanner = document.getElementById("agent-edit");
-    /** 当前会话的操作提示 */
-    #notice = document.getElementById("agent-session-notice");
-    /** 请求进度和错误信息 */
-    #status = this.#form.querySelector('[role="status"]');
     /** 当前输入是否替换最后一轮 */
-    #editing = false;
+    #isEditingLastRound = false;
     /** 会话状态是否允许提交非空问题 */
     #canSubmit = false;
     /** 输入法是否仍在组合文字 */
-    #composing = false;
+    #isComposing = false;
 
     /**
      * 绑定输入区操作，交由页面协调草稿和请求
@@ -32,11 +28,11 @@ export class AgentComposer {
     constructor(callbacks) {
         // 选词期间暂停提交和草稿更新，组合结束后读取已确认的文字
         this.#input.addEventListener("compositionstart", () => {
-            this.#composing = true;
+            this.#isComposing = true;
             this.#updateSubmitButtonState();
         });
         this.#input.addEventListener("compositionend", () => {
-            this.#composing = false;
+            this.#isComposing = false;
             this.#updateSubmitButtonState();
             callbacks.onInput();
         });
@@ -81,35 +77,35 @@ export class AgentComposer {
 
     /** 当前是否正在编辑最后一轮 */
     get isEditingLastRound() {
-        return this.#editing;
+        return this.#isEditingLastRound;
     }
 
     /**
      * 回填输入内容和编辑状态，由调用方决定是否保存草稿
-     * @param {string} text 输入原文
-     * @param {boolean} [editing] 是否编辑最后一轮
+     * @param {string} draftText 输入原文
+     * @param {boolean} [isEditingLastRound] 是否编辑最后一轮
      */
-    setInput(text, editing = false) {
-        this.#input.value = text;
-        this.#editing = editing;
+    setInput(draftText, isEditingLastRound = false) {
+        this.#input.value = draftText;
+        this.#isEditingLastRound = isEditingLastRound;
         this.#updateSubmitButtonState();
     }
 
     /**
      * 将焦点移至输入末尾
-     * @param {boolean} [scroll] 是否将整个输入区域滚动到可见范围
+     * @param {boolean} [shouldScrollIntoView] 是否将整个输入区域滚动到可见范围
      */
-    focus(scroll = false) {
+    focus(shouldScrollIntoView = false) {
         this.#input.focus();
         this.#input.setSelectionRange(this.text.length, this.text.length);
-        if (scroll) {
+        if (shouldScrollIntoView) {
             this.#form.scrollIntoView({ block: "nearest" });
         }
     }
 
     /** 根据会话状态、输入法组合状态和输入内容更新发送按钮的可用性 */
     #updateSubmitButtonState() {
-        this.#submitButton.disabled = !this.#canSubmit || this.#composing || this.text.trim() === "";
+        this.#submitButton.disabled = !this.#canSubmit || this.#isComposing || this.text.trim() === "";
     }
 
     /**
@@ -117,10 +113,10 @@ export class AgentComposer {
      * @param {boolean} hasActiveSession 是否已打开会话
      * @param {boolean} isBusy 是否正在执行会话操作
      * @param {boolean} isInputReadOnly 是否因会话损坏或已满而禁止输入
-     * @param {boolean} hasUnresolvedQuestion 是否需要先处理上次的问题
+     * @param {boolean} canSubmit 当前会话是否允许发送
      * @param {AbortSignal} [requestSignal] 当前对话请求的取消信号，无请求时省略
      */
-    updateControls(hasActiveSession, isBusy, isInputReadOnly, hasUnresolvedQuestion, requestSignal) {
+    updateControls(hasActiveSession, isBusy, isInputReadOnly, canSubmit, requestSignal) {
         const isRequestActive = requestSignal != null;
 
         // 未打开会话时禁用输入框，会话只读时仍允许选择和复制文字
@@ -130,13 +126,12 @@ export class AgentComposer {
         this.#input.readOnly = isInputReadOnly;
 
         // 仅在编辑末轮且尚未发送时显示编辑提示
-        // 执行会话操作期间禁止取消编辑或处理上次未完成的问题
-        this.#editBanner.hidden = !this.#editing || isRequestActive;
+        // 执行会话操作期间禁止取消编辑
+        this.#editBanner.hidden = !this.#isEditingLastRound || isRequestActive;
         this.#editBanner.inert = isBusy;
-        this.#notice.inert = isBusy;
 
         // 根据编辑状态切换发送文案，请求期间隐藏发送按钮
-        this.#submitButton.textContent = this.#editing ? "重新发送" : "发送";
+        this.#submitButton.textContent = this.#isEditingLastRound ? "重新发送" : "发送";
         this.#submitButton.hidden = isRequestActive;
 
         // 请求期间显示停止按钮，发出取消信号后禁止重复停止
@@ -145,27 +140,7 @@ export class AgentComposer {
 
         // 记录会话是否允许发送，再结合输入内容和选词状态更新按钮
         // 后续打字时只需重新检查输入框，无需刷新整个页面
-        this.#canSubmit = hasActiveSession && !isBusy && !isInputReadOnly && !hasUnresolvedQuestion;
+        this.#canSubmit = !isBusy && canSubmit;
         this.#updateSubmitButtonState();
-    }
-
-    /**
-     * 更新输入区状态文字及错误样式
-     * @param {string} [text] 状态说明，省略时清空
-     * @param {boolean} [error] 是否显示为错误
-     */
-    showStatus(text = "", error = false) {
-        this.#status.textContent = text;
-        this.#status.classList.toggle("agent-error", error);
-    }
-
-    /**
-     * 替换当前会话的操作提示，保留页面常驻警告
-     * @param {string} [text] 提示文字，省略时隐藏
-     * @param {...HTMLButtonElement} buttons 与提示关联的操作按钮
-     */
-    showNotice(text = "", ...buttons) {
-        this.#notice.hidden = text === "";
-        this.#notice.replaceChildren(text, ...buttons);
     }
 }

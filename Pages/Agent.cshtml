@@ -17,6 +17,7 @@
 	<link rel="modulepreload" href="~/js/pages/agent/chat.js" />
 	<link rel="modulepreload" href="~/js/pages/agent/composer.js" />
 	<link rel="modulepreload" href="~/js/pages/agent/drafts.js" />
+	<link rel="modulepreload" href="~/js/pages/agent/preview.js" />
 	<link rel="modulepreload" href="~/js/pages/agent/provider.js" />
 	<link rel="modulepreload" href="~/js/pages/agent/render.js" />
 	<link rel="modulepreload" href="~/js/pages/agent/round.js" />
@@ -31,6 +32,7 @@
 }
 
 <div class="page agent-page"
+	 data-application-path="@Request.PathBase"
 	 data-max-rounds="@AgentChatService.MaxConversationRounds"
 	 data-max-history-messages="@AgentChatService.MaxHistoryMessages"
 	 data-max-history-characters="@AgentChatService.MaxHistoryCharacters"
@@ -61,11 +63,11 @@
 					</div>
 					<div class="field">
 						<label for="agent-model" class="field__label">模型名称</label>
-						<input id="agent-model" class="field__input" placeholder="填写服务商提供的模型名称" autocomplete="off" required />
+						<input id="agent-model" class="field__input" placeholder="填写服务商提供的模型名称" autocomplete="off" pattern=".*\S.*" required />
 					</div>
 					<div class="field">
 						<label for="agent-api-key" class="field__label">API Key</label>
-						<input id="agent-api-key" class="field__input" type="password" autocomplete="off" required />
+						<input id="agent-api-key" class="field__input" type="password" autocomplete="off" pattern=".*\S.*" required />
 					</div>
 					<div class="subtext">API Key 仅保存在当前标签页，更换接口地址不会清除 API Key，请在发送前核对密钥是否适用于新地址。</div>
 				</div>
@@ -90,6 +92,7 @@
 			</header>
 			<div id="agent-chat" aria-label="对话记录" tabindex="0"></div>
 			<form id="agent-composer">
+				<div id="agent-session-error" class="agent-error" role="alert" hidden></div>
 				<div id="agent-session-notice" hidden></div>
 				<div id="agent-edit" hidden>
 					<span>正在编辑最后一轮，回答保存成功后将替换原记录。</span>
@@ -103,7 +106,6 @@
 						  placeholder="输入问题，按 Enter 发送，Shift + Enter 换行"
 						  disabled></textarea>
 				<div class="agent-controls">
-					<div class="subtext" role="status"></div>
 					<button type="button" id="agent-stop" class="button button--danger" hidden>停止</button>
 					<button type="submit" class="button button--primary" disabled>发送</button>
 				</div>
