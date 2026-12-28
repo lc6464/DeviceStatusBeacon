@@ -129,6 +129,14 @@ public static class IQueryableExtensions {
 			apiCredentials.Where(credential => credential.UserId == ownerUserId);
 
 		/// <summary>
+		/// 在指定所属用户 ID 时筛选 API 凭据
+		/// </summary>
+		/// <param name="ownerUserId">所属用户 ID，为 null 时不限定所属用户</param>
+		/// <returns>应用筛选后的 API 凭据查询</returns>
+		public IQueryable<ApiCredential> WhereOwnerUserIdIfSpecified(Guid? ownerUserId) =>
+			ownerUserId.HasValue ? apiCredentials.WhereOwnerUserId(ownerUserId.Value) : apiCredentials;
+
+		/// <summary>
 		/// 按所属用户名筛选 API 凭据查询。
 		/// </summary>
 		/// <param name="ownerUserName">所属用户名查找条件</param>

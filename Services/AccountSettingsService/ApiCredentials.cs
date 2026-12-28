@@ -13,10 +13,10 @@ public sealed partial class AccountSettingsService {
 	public async Task<CreateApiCredentialCommandResult> CreateApiCredentialAsync(ClaimsPrincipal principal, CreateApiCredentialCommand command, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 
-		var target = await GetCurrentUserTargetAsync(principal, cancellationToken);
+		var userId = GetCurrentUserId(principal);
 		try {
-			// 当前用户入口只负责归属限定，个人凭据创建复用管理员服务
-			return await accessAdministrationService.CreateApiCredentialAsync(target.UserId, command, cancellationToken);
+			// 凭据创建复用管理员服务
+			return await accessAdministrationService.CreateApiCredentialAsync(userId, command, cancellationToken);
 		} catch (AccessAdministrationException e) {
 			throw ToAccountSettingsException(e);
 		}
@@ -33,10 +33,10 @@ public sealed partial class AccountSettingsService {
 	public async Task SetApiCredentialDisplayNameAsync(ClaimsPrincipal principal, Guid apiCredentialId, SetApiCredentialDisplayNameCommand command, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 
-		await GetCurrentUserTargetAsync(principal, cancellationToken, apiCredentialId);
+		var userId = GetCurrentUserId(principal);
 		try {
-			// 当前用户入口只负责归属校验，显示名称更新复用管理员服务
-			await accessAdministrationService.SetApiCredentialDisplayNameAsync(apiCredentialId, command, cancellationToken);
+			// 显示名称更新复用管理员服务
+			await accessAdministrationService.SetApiCredentialDisplayNameAsync(userId, apiCredentialId, command, cancellationToken);
 		} catch (AccessAdministrationException e) {
 			throw ToAccountSettingsException(e);
 		}
@@ -53,17 +53,17 @@ public sealed partial class AccountSettingsService {
 	public async Task SetApiCredentialEnabledAsync(ClaimsPrincipal principal, Guid apiCredentialId, SetApiCredentialEnabledCommand command, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 
-		await GetCurrentUserTargetAsync(principal, cancellationToken, apiCredentialId);
+		var userId = GetCurrentUserId(principal);
 		try {
-			// 当前用户入口只负责归属校验，启用状态更新复用管理员服务
-			await accessAdministrationService.SetApiCredentialEnabledAsync(apiCredentialId, command, cancellationToken);
+			// 启用状态更新复用管理员服务
+			await accessAdministrationService.SetApiCredentialEnabledAsync(userId, apiCredentialId, command, cancellationToken);
 		} catch (AccessAdministrationException e) {
 			throw ToAccountSettingsException(e);
 		}
 	}
 
 	/// <summary>
-	/// 更新当前用户指定 API 凭据的角色和设备授权范围
+	/// 更新当前用户指定 API 凭据的角色
 	/// </summary>
 	/// <param name="principal">当前登录主体</param>
 	/// <param name="apiCredentialId">API 凭据 ID</param>
@@ -73,10 +73,10 @@ public sealed partial class AccountSettingsService {
 	public async Task SetApiCredentialRoleAsync(ClaimsPrincipal principal, Guid apiCredentialId, SetApiCredentialRoleCommand command, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 
-		await GetCurrentUserTargetAsync(principal, cancellationToken, apiCredentialId);
+		var userId = GetCurrentUserId(principal);
 		try {
-			// 当前用户入口只负责归属校验，凭据角色更新复用管理员服务
-			await accessAdministrationService.SetApiCredentialRoleAsync(apiCredentialId, command, cancellationToken);
+			// 凭据角色更新复用管理员服务
+			await accessAdministrationService.SetApiCredentialRoleAsync(userId, apiCredentialId, command, cancellationToken);
 		} catch (AccessAdministrationException e) {
 			throw ToAccountSettingsException(e);
 		}
@@ -93,10 +93,10 @@ public sealed partial class AccountSettingsService {
 	public async Task SetApiCredentialAuthorizedDevicesAsync(ClaimsPrincipal principal, Guid apiCredentialId, SetApiCredentialAuthorizedDevicesCommand command, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 
-		await GetCurrentUserTargetAsync(principal, cancellationToken, apiCredentialId);
+		var userId = GetCurrentUserId(principal);
 		try {
-			// 当前用户入口只负责归属校验，授权设备更新复用管理员服务
-			await accessAdministrationService.SetApiCredentialAuthorizedDevicesAsync(apiCredentialId, command, cancellationToken);
+			// 授权设备更新复用管理员服务
+			await accessAdministrationService.SetApiCredentialAuthorizedDevicesAsync(userId, apiCredentialId, command, cancellationToken);
 		} catch (AccessAdministrationException e) {
 			throw ToAccountSettingsException(e);
 		}
@@ -110,10 +110,10 @@ public sealed partial class AccountSettingsService {
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为 API 凭据密钥重置结果</returns>
 	public async Task<ResetApiCredentialSecretKeyCommandResult> ResetApiCredentialSecretKeyAsync(ClaimsPrincipal principal, Guid apiCredentialId, CancellationToken cancellationToken = default) {
-		await GetCurrentUserTargetAsync(principal, cancellationToken, apiCredentialId);
+		var userId = GetCurrentUserId(principal);
 		try {
-			// 当前用户入口只负责归属校验，凭据密钥重置复用管理员服务
-			return await accessAdministrationService.ResetApiCredentialSecretKeyAsync(apiCredentialId, cancellationToken);
+			// 凭据密钥重置复用管理员服务
+			return await accessAdministrationService.ResetApiCredentialSecretKeyAsync(userId, apiCredentialId, cancellationToken);
 		} catch (AccessAdministrationException e) {
 			throw ToAccountSettingsException(e);
 		}
@@ -127,10 +127,10 @@ public sealed partial class AccountSettingsService {
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	public async Task DeleteApiCredentialAsync(ClaimsPrincipal principal, Guid apiCredentialId, CancellationToken cancellationToken = default) {
-		await GetCurrentUserTargetAsync(principal, cancellationToken, apiCredentialId);
+		var userId = GetCurrentUserId(principal);
 		try {
-			// 当前用户入口只负责归属校验，删除凭据操作复用管理员服务
-			await accessAdministrationService.DeleteApiCredentialAsync(apiCredentialId, cancellationToken);
+			// 删除凭据操作复用管理员服务
+			await accessAdministrationService.DeleteApiCredentialAsync(userId, apiCredentialId, cancellationToken);
 		} catch (AccessAdministrationException e) {
 			throw ToAccountSettingsException(e);
 		}

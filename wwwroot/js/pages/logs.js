@@ -235,7 +235,7 @@ async function submitSimulatedLog({
         });
 
         // 确认收到日志创建结果，避免将重定向后的登录页视为提交成功
-        if (response.status !== 200 || !hasContentType(response, "application/json")) {
+        if (response.status !== 201 || !hasContentType(response, "application/json")) {
             throw new Error(await readProblemMessage(response, submitFailureMessage));
         }
 

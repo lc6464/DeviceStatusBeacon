@@ -26,7 +26,7 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <inheritdoc/>
-	public async Task SetApiCredentialDisplayNameAsync(Guid apiCredentialId, SetApiCredentialDisplayNameCommand command, CancellationToken cancellationToken = default) {
+	public async Task SetApiCredentialDisplayNameAsync(Guid? ownerUserId, Guid apiCredentialId, SetApiCredentialDisplayNameCommand command, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 		CommandValidation.EnsureValid(
 			command,
@@ -35,19 +35,20 @@ public sealed partial class AccessAdministrationService {
 		try {
 			// 直接更新凭据显示名称，同一用户下的名称唯一性由数据库索引保证
 			var updatedCount = await dbContext.ApiCredentials
+				.WhereOwnerUserIdIfSpecified(ownerUserId)
 				.WhereApiCredentialId(apiCredentialId)
 				.ExecuteUpdateAsync(
 					credential => credential.SetProperty(entity => entity.DisplayName, command.DisplayName),
 					cancellationToken);
 
 			EnsureEntityFound(updatedCount, "未找到指定的 API 凭据");
-		} catch (DbUpdateException e) when (e.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 }) {
+		} catch (SqliteException e) when (e.SqliteExtendedErrorCode == 2067) {
 			throw new AccessAdministrationException(StatusCodes.Status409Conflict, "指定的 API 凭据显示名称在关联用户下已被使用");
 		}
 	}
 
 	/// <inheritdoc/>
-	public async Task SetApiCredentialEnabledAsync(Guid apiCredentialId, SetApiCredentialEnabledCommand command, CancellationToken cancellationToken = default) {
+	public async Task SetApiCredentialEnabledAsync(Guid? ownerUserId, Guid apiCredentialId, SetApiCredentialEnabledCommand command, CancellationToken cancellationToken = default) {
 		ArgumentNullException.ThrowIfNull(command);
 		CommandValidation.EnsureValid(
 			command,
@@ -55,6 +56,7 @@ public sealed partial class AccessAdministrationService {
 
 		// 直接更新凭据的启用状态，无需加载凭据实体
 		var updatedCount = await dbContext.ApiCredentials
+			.WhereOwnerUserIdIfSpecified(ownerUserId)
 			.WhereApiCredentialId(apiCredentialId)
 			.ExecuteUpdateAsync(
 				credential => credential.SetProperty(entity => entity.Enabled, command.Enabled),
@@ -64,12 +66,13 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <inheritdoc/>
-	public async Task<ResetApiCredentialSecretKeyCommandResult> ResetApiCredentialSecretKeyAsync(Guid apiCredentialId, CancellationToken cancellationToken = default) {
+	public async Task<ResetApiCredentialSecretKeyCommandResult> ResetApiCredentialSecretKeyAsync(Guid? ownerUserId, Guid apiCredentialId, CancellationToken cancellationToken = default) {
 		// 生成新密钥并保存受保护的密钥，明文仅在本次重置成功时返回
 		var unprotectedSecretKey = SecurityServiceV1.GenerateRandomBytes();
 		var protectedSecretKey = dataProtector.ProtectKey(unprotectedSecretKey);
 
 		var updatedCount = await dbContext.ApiCredentials
+			.WhereOwnerUserIdIfSpecified(ownerUserId)
 			.WhereApiCredentialId(apiCredentialId)
 			.ExecuteUpdateAsync(
 				credential => credential.SetProperty(entity => entity.ProtectedSecretKey, protectedSecretKey),
@@ -81,8 +84,9 @@ public sealed partial class AccessAdministrationService {
 	}
 
 	/// <inheritdoc/>
-	public async Task DeleteApiCredentialAsync(Guid apiCredentialId, CancellationToken cancellationToken = default) {
+	public async Task DeleteApiCredentialAsync(Guid? ownerUserId, Guid apiCredentialId, CancellationToken cancellationToken = default) {
 		var deletedCount = await dbContext.ApiCredentials
+			.WhereOwnerUserIdIfSpecified(ownerUserId)
 			.WhereApiCredentialId(apiCredentialId)
 			.ExecuteDeleteAsync(cancellationToken);
 

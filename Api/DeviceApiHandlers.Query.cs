@@ -4,7 +4,7 @@ namespace DeviceStatusBeacon.Api;
 
 internal static partial class DeviceApiHandlers {
 	/// <summary>
-	/// 获取当前主体可读取的设备列表。
+	/// 获取当前主体可读取的设备列表
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>
 	/// <param name="deviceStatusQueryService">设备状态查询服务</param>
@@ -13,7 +13,7 @@ internal static partial class DeviceApiHandlers {
 	/// <param name="pageNumber">页码</param>
 	/// <param name="pageSize">每页数量</param>
 	/// <returns>设备列表 API 响应</returns>
-	public static async Task<IResult> GetDevicesAsync(
+	public static async Task<DeviceListApiResponse> GetDevicesAsync(
 		HttpContext context,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken,
@@ -27,11 +27,11 @@ internal static partial class DeviceApiHandlers {
 			pageSize,
 			cancellationToken);
 
-		return Results.Ok(DeviceListApiResponse.FromData(devices));
+		return DeviceListApiResponse.FromData(devices);
 	}
 
 	/// <summary>
-	/// 按设备 ID 获取单个设备详情。
+	/// 按设备 ID 获取单个设备详情
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>
 	/// <param name="deviceId">设备 ID</param>
@@ -53,7 +53,7 @@ internal static partial class DeviceApiHandlers {
 	}
 
 	/// <summary>
-	/// 按设备名称获取单个设备详情。
+	/// 按设备名称获取单个设备详情
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>
 	/// <param name="deviceName">设备名称</param>
@@ -75,7 +75,7 @@ internal static partial class DeviceApiHandlers {
 	}
 
 	/// <summary>
-	/// 按设备 ID 获取日志列表。
+	/// 按设备 ID 获取日志列表
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>
 	/// <param name="deviceId">设备 ID</param>
@@ -85,8 +85,8 @@ internal static partial class DeviceApiHandlers {
 	/// <param name="to">结束时间，不包含此时间</param>
 	/// <param name="pageNumber">页码</param>
 	/// <param name="pageSize">每页数量</param>
-	/// <returns>日志列表 API 响应或统一错误响应</returns>
-	public static async Task<IResult> GetDeviceLogsByIdAsync(
+	/// <returns>日志列表 API 响应</returns>
+	public static async Task<LogListApiResponse> GetDeviceLogsByIdAsync(
 		HttpContext context,
 		[FromRoute] Guid deviceId,
 		IDeviceStatusQueryService deviceStatusQueryService,
@@ -95,24 +95,20 @@ internal static partial class DeviceApiHandlers {
 		DateTimeOffset? to = null,
 		int pageNumber = 1,
 		int pageSize = 20) {
-		try {
-			var logs = await deviceStatusQueryService.GetLogsByDeviceIdAsync(
-				context.User,
-				deviceId,
-				pageNumber,
-				pageSize,
-				from,
-				to,
-				cancellationToken);
+		var logs = await deviceStatusQueryService.GetLogsByDeviceIdAsync(
+			context.User,
+			deviceId,
+			pageNumber,
+			pageSize,
+			from,
+			to,
+			cancellationToken);
 
-			return Results.Ok(LogListApiResponse.FromData(logs));
-		} catch (DeviceStatusQueryException e) {
-			return ApiProblemResults.FromServiceException(context, e);
-		}
+		return LogListApiResponse.FromData(logs);
 	}
 
 	/// <summary>
-	/// 按设备名称获取日志列表。
+	/// 按设备名称获取日志列表
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>
 	/// <param name="deviceName">设备名称</param>
@@ -122,8 +118,8 @@ internal static partial class DeviceApiHandlers {
 	/// <param name="to">结束时间，不包含此时间</param>
 	/// <param name="pageNumber">页码</param>
 	/// <param name="pageSize">每页数量</param>
-	/// <returns>日志列表 API 响应或统一错误响应</returns>
-	public static async Task<IResult> GetDeviceLogsByNameAsync(
+	/// <returns>日志列表 API 响应</returns>
+	public static async Task<LogListApiResponse> GetDeviceLogsByNameAsync(
 		HttpContext context,
 		[FromRoute] string deviceName,
 		IDeviceStatusQueryService deviceStatusQueryService,
@@ -132,19 +128,15 @@ internal static partial class DeviceApiHandlers {
 		DateTimeOffset? to = null,
 		int pageNumber = 1,
 		int pageSize = 20) {
-		try {
-			var logs = await deviceStatusQueryService.GetLogsByDeviceNameAsync(
-				context.User,
-				deviceName,
-				pageNumber,
-				pageSize,
-				from,
-				to,
-				cancellationToken);
+		var logs = await deviceStatusQueryService.GetLogsByDeviceNameAsync(
+			context.User,
+			deviceName,
+			pageNumber,
+			pageSize,
+			from,
+			to,
+			cancellationToken);
 
-			return Results.Ok(LogListApiResponse.FromData(logs));
-		} catch (DeviceStatusQueryException e) {
-			return ApiProblemResults.FromServiceException(context, e);
-		}
+		return LogListApiResponse.FromData(logs);
 	}
 }

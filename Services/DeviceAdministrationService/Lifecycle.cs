@@ -109,7 +109,7 @@ public sealed partial class DeviceAdministrationService {
 				cancellationToken);
 
 			EnsureDeviceFound(updatedCount);
-		} catch (DbUpdateException e) when (e.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 }) {
+		} catch (SqliteException e) when (e.SqliteExtendedErrorCode == 2067) {
 			throw new DeviceAdministrationException(StatusCodes.Status409Conflict, "指定的新设备名称已被使用");
 		}
 	}

@@ -1,5 +1,4 @@
-﻿using Microsoft.AspNetCore.Antiforgery;
-using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Mvc;
 
 namespace DeviceStatusBeacon.Api;
 
@@ -39,28 +38,17 @@ internal static class UserApiHandlers {
 	/// <summary>
 	/// 更新用户授权的设备范围
 	/// </summary>
-	/// <param name="context">当前 HTTP 上下文</param>
 	/// <param name="userId">目标用户 ID</param>
 	/// <param name="request">用户设备授权更新请求</param>
 	/// <param name="accessAdministrationService">访问管理服务</param>
-	/// <param name="antiforgery">防伪令牌服务</param>
 	/// <param name="cancellationToken">取消令牌</param>
-	/// <returns>更新成功结果或统一错误响应</returns>
+	/// <returns>操作成功的无正文响应</returns>
 	public static async Task<IResult> SetUserAuthorizedDevicesAsync(
-		HttpContext context,
 		[FromRoute] Guid userId,
 		SetUserAuthorizedDevicesCommand request,
 		IAccessAdministrationService accessAdministrationService,
-		IAntiforgery antiforgery,
 		CancellationToken cancellationToken) {
-		try {
-			await antiforgery.ValidateRequestAsync(context);
-			await accessAdministrationService.SetUserAuthorizedDevicesAsync(userId, request, cancellationToken);
-			return Results.NoContent();
-		} catch (AntiforgeryValidationException) {
-			return ApiProblemResults.InvalidAntiforgeryToken(context);
-		} catch (AccessAdministrationException e) {
-			return ApiProblemResults.FromServiceException(context, e);
-		}
+		await accessAdministrationService.SetUserAuthorizedDevicesAsync(userId, request, cancellationToken);
+		return Results.NoContent();
 	}
 }

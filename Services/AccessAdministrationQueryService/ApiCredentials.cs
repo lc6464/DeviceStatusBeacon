@@ -20,7 +20,7 @@ public sealed partial class AccessAdministrationQueryService {
 
 	/// <inheritdoc/>
 	public async Task<ApiCredentialListData> GetApiCredentialsByOwnerUserIdAsync(Guid ownerUserId, int pageNumber, int pageSize, CancellationToken cancellationToken = default) {
-		// 单用户维护入口已经由用户名路由锁定用户，凭据读取只按所属用户 ID 限定范围
+		// 个人入口和管理员入口已确定目标用户，凭据读取只按所属用户 ID 限定范围
 		var credentialsQuery = dbContext.ApiCredentials
 			.AsNoTracking()
 			.WhereOwnerUserId(ownerUserId);

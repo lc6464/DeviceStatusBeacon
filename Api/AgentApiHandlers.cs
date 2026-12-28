@@ -1,5 +1,4 @@
 ﻿using System.Text.Json;
-using Microsoft.AspNetCore.Antiforgery;
 
 namespace DeviceStatusBeacon.Api;
 
@@ -12,29 +11,24 @@ internal static class AgentApiHandlers {
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>
 	/// <param name="agentChatService">智能分析对话服务</param>
-	/// <param name="antiforgery">防伪令牌服务</param>
 	/// <param name="loggerFactory">日志工厂</param>
 	/// <param name="cancellationToken">请求取消令牌</param>
 	/// <returns>对话事件流或统一错误响应</returns>
 	public static async Task<IResult> ChatAsync(
 		HttpContext context,
 		AgentChatService agentChatService,
-		IAntiforgery antiforgery,
 		ILoggerFactory loggerFactory,
 		CancellationToken cancellationToken) {
 		// 在读取历史消息前记录接收时间，页面和模型使用同一个时间值
 		var receivedAt = DateTimeOffset.UtcNow;
 		AgentChatRequest? request;
 		try {
-			await antiforgery.ValidateRequestAsync(context);
 			if (!context.Request.HasJsonContentType()) {
 				return ApiProblemResults.CreateProblem(context, StatusCodes.Status415UnsupportedMediaType,
 					"请求内容类型不受支持", "请使用 application/json 提交请求。");
 			}
 
 			request = await context.Request.ReadFromJsonAsync<AgentChatRequest>(cancellationToken);
-		} catch (AntiforgeryValidationException) {
-			return ApiProblemResults.InvalidAntiforgeryToken(context);
 		} catch (JsonException) {
 			return ApiProblemResults.CreateProblem(context, StatusCodes.Status400BadRequest,
 				"对话请求无效", "请检查对话请求的 JSON 格式。");

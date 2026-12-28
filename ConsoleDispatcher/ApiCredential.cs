@@ -94,7 +94,7 @@ public static partial class ConsoleDispatcher {
 		}
 
 		try {
-			var commandResult = await accessAdministrationService.ResetApiCredentialSecretKeyAsync(credentialIdToReset);
+			var commandResult = await accessAdministrationService.ResetApiCredentialSecretKeyAsync(ownerUserId: null, credentialIdToReset);
 
 			Console.WriteLine($"API 凭据 [{credentialIdToReset}] 的操作密钥已重置");
 			Console.WriteLine($"新操作密钥：{commandResult.SecretKey}");
@@ -118,7 +118,7 @@ public static partial class ConsoleDispatcher {
 		}
 
 		try {
-			await accessAdministrationService.DeleteApiCredentialAsync(credentialIdToDelete);
+			await accessAdministrationService.DeleteApiCredentialAsync(ownerUserId: null, credentialIdToDelete);
 
 			Console.WriteLine($"API 凭据 [{credentialIdToDelete}] 已删除");
 

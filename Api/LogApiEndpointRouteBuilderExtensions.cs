@@ -1,20 +1,20 @@
 ﻿namespace DeviceStatusBeacon.Api;
 
 /// <summary>
-/// Log 分类 Minimal API 注册扩展方法。
+/// 日志 Minimal API 注册扩展方法
 /// </summary>
 public static class LogApiEndpointRouteBuilderExtensions {
 	/// <summary>
-	/// 为 <see cref="IEndpointRouteBuilder"/> 提供 Log 分类 Minimal API 注册相关的扩展方法组
+	/// 为 <see cref="IEndpointRouteBuilder"/> 提供日志 Minimal API 注册相关的扩展方法组
 	/// </summary>
-	/// <param name="endpoints">当前应用正在配置的端点路由构建器</param>
+	/// <param name="endpoints">应用 API 路由组</param>
 	extension(IEndpointRouteBuilder endpoints) {
 		/// <summary>
-		/// 注册 Log 相关 Minimal API 端点。
+		/// 注册日志查询公开 Minimal API 端点
 		/// </summary>
 		/// <returns>当前端点构建器</returns>
 		public IEndpointRouteBuilder MapLogApiEndpoints() {
-			var queryGroup = endpoints.MapGroup("/api/logs")
+			var queryGroup = endpoints.MapGroup("/logs")
 				.WithRateLimit(RateLimitCategory.Read)
 				.WithTags("Logs")
 				.RequireAuthorization(AuthorizationPolicyNames.ApiCredentialQueryAccess);
@@ -25,7 +25,15 @@ public static class LogApiEndpointRouteBuilderExtensions {
 			queryGroup.MapGet("/{onlineLogId:long}", LogApiHandlers.GetOnlineLogAsync)
 				.WithName("GetOnlineLogById");
 
-			var group = endpoints.MapGroup("/api/internal/logs")
+			return endpoints;
+		}
+
+		/// <summary>
+		/// 注册日志内部 Minimal API 端点
+		/// </summary>
+		/// <returns>当前端点构建器</returns>
+		public IEndpointRouteBuilder MapLogInternalApiEndpoints() {
+			var group = endpoints.MapGroup("/logs")
 				.WithTags("InternalLogs");
 
 			group.MapPost("/by-name/{deviceName:identityName}", LogApiHandlers.CreateInternalOnlineLogAsync)

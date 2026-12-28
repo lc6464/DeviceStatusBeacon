@@ -4,7 +4,7 @@ namespace DeviceStatusBeacon.Api;
 
 internal static partial class LogApiHandlers {
 	/// <summary>
-	/// 获取当前主体可读取的日志列表。
+	/// 获取当前主体可读取的日志列表
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>
 	/// <param name="deviceStatusQueryService">设备状态查询服务</param>
@@ -15,8 +15,8 @@ internal static partial class LogApiHandlers {
 	/// <param name="to">结束时间，不包含此时间</param>
 	/// <param name="pageNumber">页码</param>
 	/// <param name="pageSize">每页数量</param>
-	/// <returns>日志列表 API 响应或统一错误响应</returns>
-	public static async Task<IResult> GetLogsAsync(
+	/// <returns>日志列表 API 响应</returns>
+	public static async Task<LogListApiResponse> GetLogsAsync(
 		HttpContext context,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken,
@@ -26,25 +26,21 @@ internal static partial class LogApiHandlers {
 		DateTimeOffset? to = null,
 		int pageNumber = 1,
 		int pageSize = 20) {
-		try {
-			var logs = await deviceStatusQueryService.GetLogsAsync(
-				context.User,
-				device,
-				pageNumber,
-				pageSize,
-				exact,
-				from,
-				to,
-				cancellationToken);
+		var logs = await deviceStatusQueryService.GetLogsAsync(
+			context.User,
+			device,
+			pageNumber,
+			pageSize,
+			exact,
+			from,
+			to,
+			cancellationToken);
 
-			return Results.Ok(LogListApiResponse.FromData(logs));
-		} catch (DeviceStatusQueryException e) {
-			return ApiProblemResults.FromServiceException(context, e);
-		}
+		return LogListApiResponse.FromData(logs);
 	}
 
 	/// <summary>
-	/// 获取单条在线日志详细信息。
+	/// 获取单条在线日志详细信息
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>
 	/// <param name="onlineLogId">在线日志 ID</param>

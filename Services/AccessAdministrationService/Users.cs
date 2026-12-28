@@ -1,4 +1,6 @@
-﻿namespace DeviceStatusBeacon.Services;
+﻿using Microsoft.Data.Sqlite;
+
+namespace DeviceStatusBeacon.Services;
 
 public sealed partial class AccessAdministrationService {
 	/// <inheritdoc/>
@@ -44,7 +46,7 @@ public sealed partial class AccessAdministrationService {
 		EnsureValidUserName(command.NewUserName, "新用户名不符合身份标识格式");
 
 		var user = await FindUserByIdAsync(userId);
-		EnsureIdentitySucceeded(await userManager.SetUserNameAsync(user, command.NewUserName));
+		await RenameUserAsync(user, command.NewUserName);
 	}
 
 	/// <inheritdoc/>
@@ -57,7 +59,7 @@ public sealed partial class AccessAdministrationService {
 		EnsureValidUserName(command.NewUserName, "新用户名不符合身份标识格式");
 
 		var user = await FindUserByNameAsync(userName);
-		EnsureIdentitySucceeded(await userManager.SetUserNameAsync(user, command.NewUserName));
+		await RenameUserAsync(user, command.NewUserName);
 	}
 
 	/// <inheritdoc/>
@@ -127,6 +129,22 @@ public sealed partial class AccessAdministrationService {
 		var user = await FindUserByNameAsync(userName);
 		EnsureNotExecutingUser(user.Id, executingUserId, "不允许删除当前登录用户");
 		EnsureIdentitySucceeded(await userManager.DeleteAsync(user));
+	}
+
+	/// <summary>
+	/// 更新指定用户的用户名
+	/// </summary>
+	/// <param name="user">目标用户</param>
+	/// <param name="newUserName">新用户名</param>
+	/// <returns>一个表示异步操作的任务</returns>
+	private async Task RenameUserAsync(User user, string newUserName) {
+		try {
+			EnsureIdentitySucceeded(await userManager.SetUserNameAsync(user, newUserName));
+		} catch (DbUpdateException e) when (e.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 }) {
+			// 将保存时的唯一索引冲突映射为与 Identity 重名校验一致的错误
+			// 其他用户可能在校验通过后、保存前占用该用户名
+			throw new AccessAdministrationException(StatusCodes.Status409Conflict, userManager.ErrorDescriber.DuplicateUserName(newUserName).Description);
+		}
 	}
 
 	/// <summary>
