@@ -1,6 +1,6 @@
 /** @import { AgentRoundPreview } from "./preview.js" */
+/** @import { Provider } from "./provider-storage.js" */
 /** @import { CompletedRound, ModelMessage, ToolExecution } from "./round.js" */
-/** @import { Provider } from "./settings.js" */
 
 import { hasContentType, readProblemMessage } from "../../components/problem-details.js";
 import { isValidRound } from "./round.js";
@@ -102,7 +102,7 @@ export async function requestRound(api, provider, history, userText, signal, rou
 
 /**
  * 逐行解码 NDJSON，保留跨分块的字符和未结束的行
- * @param {ReadableStream<Uint8Array>} body 对话接口的响应流
+ * @param {NonNullable<Response["body"]>} body 对话接口的响应流
  * @returns {AsyncGenerator<string>} 已去除换行符的非空事件行
  * @throws {Error} 响应含无效的 UTF-8 字节或末行未结束
  */

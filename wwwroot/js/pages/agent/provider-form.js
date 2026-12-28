@@ -1,11 +1,11 @@
-/** @import { AgentSettings, Provider } from "./settings.js" */
+/** @import { AgentProviderStorage, Provider } from "./provider-storage.js" */
 
 /** 管理 Agent 页面的模型设置表单 */
 export class AgentProviderForm {
     /** 模型设置面板 */
     panel = /** @type {HTMLDetailsElement} */ (document.getElementById("agent-provider"));
     /** 模型配置存储 */
-    #settings;
+    #providerStorage;
     /** 模型服务接口地址 */
     #endpointInput = /** @type {HTMLInputElement} */ (document.getElementById("agent-endpoint"));
     /** 请求使用的模型名称 */
@@ -15,20 +15,20 @@ export class AgentProviderForm {
 
     /**
      * 绑定模型配置存储并注册输入框失焦时的保存操作
-     * @param {AgentSettings} settings 当前账号的模型设置
+     * @param {AgentProviderStorage} providerStorage 当前账号的模型配置存储
      */
-    constructor(settings) {
-        this.#settings = settings;
+    constructor(providerStorage) {
+        this.#providerStorage = providerStorage;
         // 仅在输入框失焦时保存对应设置，修改接口地址时保留当前密钥
-        const saveProvider = () => settings.saveProvider(this.#endpointInput.value.trim(), this.#modelInput.value.trim());
+        const saveProvider = () => providerStorage.saveProvider(this.#endpointInput.value.trim(), this.#modelInput.value.trim());
         this.#endpointInput.addEventListener("blur", saveProvider);
         this.#modelInput.addEventListener("blur", saveProvider);
-        this.#apiKeyInput.addEventListener("blur", () => settings.saveApiKey(this.#apiKeyInput.value.trim()));
+        this.#apiKeyInput.addEventListener("blur", () => providerStorage.saveApiKey(this.#apiKeyInput.value.trim()));
     }
 
     /** 回填模型设置，缺少密钥时展开面板 */
     load() {
-        const provider = this.#settings.load();
+        const provider = this.#providerStorage.load();
         this.#endpointInput.value = provider.endpoint;
         this.#modelInput.value = provider.model;
         this.#apiKeyInput.value = provider.apiKey;

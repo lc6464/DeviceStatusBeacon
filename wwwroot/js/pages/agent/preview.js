@@ -1,6 +1,6 @@
 /** @import { MessageElements } from "./render.js" */
 /** @import { CompletedRound, ToolExecution } from "./round.js" */
-/** @import { Draft } from "./store.js" */
+/** @import { Draft } from "./session-store.js" */
 
 import { createButton, createElement, createTime } from "../../components/dom.js";
 import {

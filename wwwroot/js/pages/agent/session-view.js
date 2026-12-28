@@ -1,12 +1,12 @@
 /** @import { AgentComposer } from "./composer.js" */
-/** @import { AgentSessionManager } from "./sessions.js" */
-/** @import { LoadedSession, SessionSummary } from "./store.js" */
+/** @import { AgentSessionManager } from "./session-manager.js" */
+/** @import { LoadedSession, SessionSummary } from "./session-store.js" */
 
 import { createButton, createElement } from "../../components/dom.js";
 import { createChatPlaceholder, renderHistory } from "./render.js";
 import { isValidRoundNumber } from "./round.js";
-import { getSessionTitle } from "./sessions.js";
-import { getRoundLimitMessage, getSessionLimitMessage, maxSessions } from "./store.js";
+import { getSessionTitle } from "./session-manager.js";
+import { getRoundLimitMessage, getSessionLimitMessage, maxSessions } from "./session-store.js";
 
 /** 管理会话列表、对话记录和会话操作提示 */
 export class AgentSessionView {

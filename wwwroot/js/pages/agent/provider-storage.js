@@ -1,9 +1,6 @@
-/** @typedef {{endpoint: string, model: string, apiKey: string}} Provider 单次请求使用的模型配置 */
+/** @import { AgentStorageKeys } from "./options.js" */
 
-/** 模型接口及名称的本地存储键 */
-const providerKey = "deviceStatusBeacon.agent.provider";
-/** 当前标签页的密钥存储键 */
-const secretKey = "deviceStatusBeacon.agent.apiKey";
+/** @typedef {{endpoint: string, model: string, apiKey: string}} Provider 单次请求使用的模型配置 */
 
 /**
  * 读取并解析浏览器中保存的 JSON 配置
@@ -21,16 +18,20 @@ function readStoredConfig(storage, name) {
 }
 
 /** 管理本地模型配置和当前账号的临时密钥 */
-export class AgentSettings {
+export class AgentProviderStorage {
     /** 当前登录用户的标识 */
     #userId;
+    /** 当前应用的存储键 */
+    #storageKeys;
 
     /**
      * 绑定当前登录用户的模型设置
      * @param {string} userId 当前用户 ID
+     * @param {AgentStorageKeys} storageKeys 当前应用的存储键
      */
-    constructor(userId) {
+    constructor(userId, storageKeys) {
         this.#userId = userId;
+        this.#storageKeys = storageKeys;
     }
 
     /**
@@ -39,16 +40,16 @@ export class AgentSettings {
      */
     load() {
         // 从本地配置恢复接口和模型，缺少配置时使用默认值
-        const config = readStoredConfig(localStorage, providerKey);
+        const config = readStoredConfig(localStorage, this.#storageKeys.provider);
         const endpoint = config?.endpoint ?? "https://api.deepseek.com";
         const model = config?.model ?? "deepseek-flash";
 
         // 仅恢复当前账号的密钥，切换账号后清除原有记录
-        const secret = readStoredConfig(sessionStorage, secretKey);
+        const secret = readStoredConfig(sessionStorage, this.#storageKeys.apiKey);
         if (secret != null && secret.userId === this.#userId) {
             return { endpoint, model, apiKey: secret.apiKey };
         }
-        sessionStorage.removeItem(secretKey);
+        sessionStorage.removeItem(this.#storageKeys.apiKey);
         return { endpoint, model, apiKey: "" };
     }
 
@@ -58,7 +59,12 @@ export class AgentSettings {
      * @param {string} model 模型名称
      */
     saveProvider(endpoint, model) {
-        localStorage.setItem(providerKey, JSON.stringify({ endpoint, model }));
+        // 两项都清空时删除配置，下次加载恢复默认值
+        if (endpoint === "" && model === "") {
+            localStorage.removeItem(this.#storageKeys.provider);
+            return;
+        }
+        localStorage.setItem(this.#storageKeys.provider, JSON.stringify({ endpoint, model }));
     }
 
     /**
@@ -67,9 +73,9 @@ export class AgentSettings {
      */
     saveApiKey(apiKey) {
         if (apiKey === "") {
-            sessionStorage.removeItem(secretKey);
+            sessionStorage.removeItem(this.#storageKeys.apiKey);
         } else {
-            sessionStorage.setItem(secretKey, JSON.stringify({ userId: this.#userId, apiKey }));
+            sessionStorage.setItem(this.#storageKeys.apiKey, JSON.stringify({ userId: this.#userId, apiKey }));
         }
     }
 }

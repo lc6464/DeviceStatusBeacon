@@ -1,4 +1,4 @@
-/** @import { AgentStore, SessionSummary } from "./store.js" */
+/** @import { AgentSessionStore, SessionSummary } from "./session-store.js" */
 
 /** 停止输入后等待保存的毫秒数 */
 const saveDelayMs = 400;
@@ -8,7 +8,7 @@ const maxSaveDelayMs = 2000;
 /** 合并连续输入并协调当前页面的草稿写入 */
 export class AgentDraftWriter {
     /** 会话存储 */
-    #store;
+    #sessionStore;
     /** @type {{timerId: number, saveDeadline: number, saveDraft: () => void}|null} 已安排的写入及最迟保存时间 */
     #scheduledSave = null;
     /** @type {Promise<SessionSummary|void>} 最近一次草稿写入任务 */
@@ -16,10 +16,10 @@ export class AgentDraftWriter {
 
     /**
      * 绑定会话存储
-     * @param {AgentStore} store 会话存储
+     * @param {AgentSessionStore} sessionStore 会话存储
      */
-    constructor(store) {
-        this.#store = store;
+    constructor(sessionStore) {
+        this.#sessionStore = sessionStore;
     }
 
     /**
@@ -56,7 +56,7 @@ export class AgentDraftWriter {
         const draft = draftText === "" ? null : { text: draftText, isEditingLastRound };
 
         // 忽略草稿自动保存失败
-        this.#lastWrite = this.#store.updateSessionInput(sessionSummary, { draft }).catch(() => { });
+        this.#lastWrite = this.#sessionStore.updateSessionInput(sessionSummary, { draft }).catch(() => { });
     }
 
     /** 立即提交尚未保存的草稿并等待写入结束 */

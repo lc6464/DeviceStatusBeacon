@@ -66,6 +66,7 @@ export function getRoundLimitMessage(roundCount, maxRounds, isEditingLastRound) 
 function getRequestResult(request) {
     // 将单个请求的成功和失败事件转换为 Promise
     // 写入结果是否生效还要等待所属事务提交
+    /** @type {PromiseWithResolvers<T>} */
     const { promise, resolve, reject } = Promise.withResolvers();
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -151,7 +152,7 @@ async function getSessionForUpdate(sessionStore, sessionSummary) {
 }
 
 /** 管理本地会话、轮次及跨标签页独占锁 */
-export class AgentStore {
+export class AgentSessionStore {
     /** @type {IDBDatabase} 当前应用的会话数据库连接 */
     #database;
     /** @type {number} 每个会话允许保存的最大轮次 */
@@ -171,7 +172,7 @@ export class AgentStore {
      * 打开本地数据库，首次使用时分别创建会话摘要和轮次仓库
      * @param {string} databaseName 当前应用的会话数据库名称
      * @param {number} maxRounds 每个会话允许保存的最大轮次
-     * @returns {Promise<AgentStore>} 已连接的会话存储
+     * @returns {Promise<AgentSessionStore>} 已连接的会话存储
      */
     static async open(databaseName, maxRounds) {
         const request = indexedDB.open(databaseName, 1);
@@ -183,7 +184,7 @@ export class AgentStore {
         const database = await getRequestResult(request);
         // 其他页面请求升级或删除数据库时关闭本次连接，避免阻塞变更
         database.onversionchange = () => database.close();
-        return new AgentStore(database, maxRounds);
+        return new AgentSessionStore(database, maxRounds);
     }
 
     /**
@@ -197,6 +198,7 @@ export class AgentStore {
         // 在调用写入逻辑前监听事务完成和中止事件
         // 摘要和轮次共用一次事务，任一写入失败都需要一起回滚
         const transaction = this.#database.transaction(["sessions", "rounds"], "readwrite");
+        /** @type {PromiseWithResolvers<void>} */
         const completion = Promise.withResolvers();
         transaction.oncomplete = () => completion.resolve();
         transaction.onabort = () => completion.reject(transaction.error);
@@ -238,6 +240,7 @@ export class AgentStore {
      */
     tryLockSession(sessionId) {
         const lockName = `${this.#database.name}:${sessionId}`;
+        /** @type {PromiseWithResolvers<(() => void)|null>} */
         const { promise, resolve, reject } = Promise.withResolvers();
 
         // 尝试独占会话，已被其他页面占用时立即返回
@@ -249,6 +252,7 @@ export class AgentStore {
 
             // 将释放函数交给页面，并等待页面切换会话或离开时调用
             // 持锁回调结束后浏览器才会释放锁
+            /** @type {PromiseWithResolvers<void>} */
             const { promise: waitForRelease, resolve: release } = Promise.withResolvers();
             resolve(release);
             await waitForRelease;

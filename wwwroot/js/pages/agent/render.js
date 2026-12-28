@@ -1,5 +1,5 @@
 /** @import { StoredRound, ToolExecution } from "./round.js" */
-/** @import { Draft, LoadedSession } from "./store.js" */
+/** @import { Draft, LoadedSession } from "./session-store.js" */
 
 import { createButton, createElement, createTime } from "../../components/dom.js";
 import { toolDisplayNames } from "./options.js";

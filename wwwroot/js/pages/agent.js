@@ -2,22 +2,17 @@ import { getErrorMessage } from "../components/problem-details.js";
 import { requestRound } from "./agent/chat.js";
 import { AgentComposer } from "./agent/composer.js";
 import { AgentDraftWriter } from "./agent/drafts.js";
-import { api, applicationPath, historyLimits, maxRounds, userId } from "./agent/options.js";
+import { api, historyLimits, maxRounds, storageKeys, userId } from "./agent/options.js";
 import { AgentRoundPreview } from "./agent/preview.js";
-import { AgentProviderForm } from "./agent/provider.js";
+import { AgentProviderForm } from "./agent/provider-form.js";
+import { AgentProviderStorage } from "./agent/provider-storage.js";
 import { getHistory } from "./agent/round.js";
+import { AgentSessionManager, getSessionTitle, supportsSessionLocks } from "./agent/session-manager.js";
+import { AgentSessionStore } from "./agent/session-store.js";
 import { AgentSessionView } from "./agent/session-view.js";
-import { AgentSessionManager, getSessionTitle, supportsSessionLocks } from "./agent/sessions.js";
-import { AgentSettings } from "./agent/settings.js";
-import { AgentStore } from "./agent/store.js";
-
-// 用应用根路径区分同源部署的会话数据库，页面路由大小写和末尾斜杠不影响库名
-const databaseName = `deviceStatusBeacon.agent.history:${applicationPath}`;
-/** 当前标签页选中的会话存储键 */
-const activeSessionStorageKey = "deviceStatusBeacon.agent.activeSession";
 
 // 绑定模型设置、会话列表和消息输入区的控件
-const providerForm = new AgentProviderForm(new AgentSettings(userId));
+const providerForm = new AgentProviderForm(new AgentProviderStorage(userId, storageKeys));
 const composer = new AgentComposer({
     onInput: () => draftWriter.scheduleSave(sessionManager.activeSession.sessionSummary, composer.text, composer.isEditingLastRound),
     onCancelEdit: () => replaceDraft(""),
@@ -113,7 +108,7 @@ async function selectSession(sessionId) {
         sessionView.showSessionInUseNotice(selectedSessionId);
         return;
     }
-    sessionStorage.setItem(activeSessionStorageKey, selectedSessionId);
+    sessionStorage.setItem(storageKeys.activeSessionId, selectedSessionId);
     if (sessionOpenResult === "interrupted") {
         sessionView.showSessionError("上次请求中断，回答未保存，模型服务可能已计费。");
     }
@@ -282,9 +277,9 @@ void runSessionOperation(async () => {
     providerForm.load();
 
     // 为会话与草稿绑定同一个数据库连接
-    const store = await AgentStore.open(databaseName, maxRounds);
-    sessionManager = new AgentSessionManager(store);
-    draftWriter = new AgentDraftWriter(store);
+    const sessionStore = await AgentSessionStore.open(storageKeys.sessions, maxRounds);
+    sessionManager = new AgentSessionManager(sessionStore);
+    draftWriter = new AgentDraftWriter(sessionStore);
 
     // 回到标签页时刷新其他页面可能已修改的会话列表
     window.addEventListener("focus", async () => {
@@ -292,7 +287,7 @@ void runSessionOperation(async () => {
             return;
         }
         try {
-            const latestSummaries = await store.listSessions();
+            const latestSummaries = await sessionStore.listSessions();
             // 读取期间若已开始会话操作，放弃本次刷新结果
             if (!isBusy) {
                 sessionManager.sessionSummaries = latestSummaries;
@@ -305,7 +300,7 @@ void runSessionOperation(async () => {
     });
 
     // 复用选择会话时读取的列表，仅在初始化时自动创建首个会话
-    await selectSession(sessionStorage.getItem(activeSessionStorageKey));
+    await selectSession(sessionStorage.getItem(storageKeys.activeSessionId));
     if (sessionManager.sessionSummaries.length === 0) {
         await createSession();
     }

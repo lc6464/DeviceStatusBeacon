@@ -1,5 +1,5 @@
 /** @import { CompletedRound } from "./round.js" */
-/** @import { AgentStore, Draft, LoadedSession, SessionSummary } from "./store.js" */
+/** @import { AgentSessionStore, Draft, LoadedSession, SessionSummary } from "./session-store.js" */
 
 /** 当前页面是否能通过 Web Locks 独占会话 */
 export const supportsSessionLocks = navigator.locks != null;
@@ -16,7 +16,7 @@ export function getSessionTitle(sessionSummary) {
 /** 管理当前页面的会话列表、已打开的会话及其独占锁 */
 export class AgentSessionManager {
     /** 会话存储 */
-    #store;
+    #sessionStore;
     /** @type {SessionSummary[]} 按最近更新时间倒序排列的会话摘要 */
     sessionSummaries = [];
     /** @type {LoadedSession|null} 已打开的会话，未加载或被占用时为空 */
@@ -26,10 +26,10 @@ export class AgentSessionManager {
 
     /**
      * 绑定当前页面使用的会话存储
-     * @param {AgentStore} store 会话存储
+     * @param {AgentSessionStore} sessionStore 会话存储
      */
-    constructor(store) {
-        this.#store = store;
+    constructor(sessionStore) {
+        this.#sessionStore = sessionStore;
     }
 
     /**
@@ -39,7 +39,7 @@ export class AgentSessionManager {
      */
     createSession(forkRoundNumber) {
         const sourceSummary = forkRoundNumber > 0 ? this.activeSession.sessionSummary : null;
-        return this.#store.createSession(sourceSummary, forkRoundNumber);
+        return this.#sessionStore.createSession(sourceSummary, forkRoundNumber);
     }
 
     /** 释放当前会话的独占锁，保留已加载的会话数据 */
@@ -59,7 +59,7 @@ export class AgentSessionManager {
         this.activeSession = null;
 
         // 刷新列表并优先选择指定会话，未指定或已删除时选取最近更新的会话
-        this.sessionSummaries = await this.#store.listSessions();
+        this.sessionSummaries = await this.#sessionStore.listSessions();
         return this.sessionSummaries.some(sessionSummary => sessionSummary.sessionId === sessionId)
             ? sessionId
             : this.sessionSummaries[0]?.sessionId;
@@ -74,14 +74,14 @@ export class AgentSessionManager {
         // 在支持 Web Locks 的环境中先尝试独占会话
         // 被其他标签页占用时只显示重试入口，不加载会话内容
         if (supportsSessionLocks) {
-            this.#releaseHeldLock = await this.#store.tryLockSession(sessionId);
+            this.#releaseHeldLock = await this.#sessionStore.tryLockSession(sessionId);
             if (this.#releaseHeldLock == null) {
                 return "locked";
             }
         }
 
         try {
-            this.activeSession = await this.#store.loadSession(sessionId);
+            this.activeSession = await this.#sessionStore.loadSession(sessionId);
             // 在独占完好会话后自动恢复未完成的问题
             // 未持有锁时，其他标签页可能仍在等待回答
             const { sessionSummary, isDamaged } = this.activeSession;
@@ -103,13 +103,13 @@ export class AgentSessionManager {
 
     /** 删除当前会话及其全部轮次和输入记录 */
     deleteActiveSession() {
-        return this.#store.removeSession(this.activeSession.sessionSummary);
+        return this.#sessionStore.removeSession(this.activeSession.sessionSummary);
     }
 
     /** 删除末轮并返回需要重新加载的会话 ID */
     async deleteLastRound() {
         const { sessionSummary } = this.activeSession;
-        await this.#store.removeLastRound(sessionSummary);
+        await this.#sessionStore.removeLastRound(sessionSummary);
         return sessionSummary.sessionId;
     }
 
@@ -122,7 +122,7 @@ export class AgentSessionManager {
     async savePendingQuestion(questionText, isEditingLastRound) {
         const { sessionSummary } = this.activeSession;
         const pendingQuestion = { text: questionText, isEditingLastRound };
-        this.activeSession.sessionSummary = await this.#store.updateSessionInput(sessionSummary, { pending: pendingQuestion, draft: null });
+        this.activeSession.sessionSummary = await this.#sessionStore.updateSessionInput(sessionSummary, { pending: pendingQuestion, draft: null });
         return pendingQuestion;
     }
 
@@ -130,12 +130,12 @@ export class AgentSessionManager {
     async restorePendingQuestionAsDraft() {
         const { sessionSummary } = this.activeSession;
         // 同时恢复原始输入及其编辑状态
-        this.activeSession.sessionSummary = await this.#store.updateSessionInput(sessionSummary, { draft: sessionSummary.pending, pending: null });
+        this.activeSession.sessionSummary = await this.#sessionStore.updateSessionInput(sessionSummary, { draft: sessionSummary.pending, pending: null });
     }
 
     /** 丢弃未完成的问题，保留当前草稿 */
     discardPendingQuestion() {
-        return this.#store.updateSessionInput(this.activeSession.sessionSummary, { pending: null });
+        return this.#sessionStore.updateSessionInput(this.activeSession.sessionSummary, { pending: null });
     }
 
     /**
@@ -144,7 +144,7 @@ export class AgentSessionManager {
      */
     async saveCompletedRound(completedRound) {
         const { loadedRounds, sessionSummary } = this.activeSession;
-        const { updatedSummary, savedRound } = await this.#store.saveRound(sessionSummary, completedRound);
+        const { updatedSummary, savedRound } = await this.#sessionStore.saveRound(sessionSummary, completedRound);
         // 事务提交后再替换末轮或追加新轮次
         if (sessionSummary.pending.isEditingLastRound) {
             loadedRounds[loadedRounds.length - 1] = savedRound;
