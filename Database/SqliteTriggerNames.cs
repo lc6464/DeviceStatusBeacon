@@ -63,22 +63,4 @@ internal static class SqliteTriggerNames {
 	/// <c>ApiCredentials</c> 删除后刷新 <c>EntityAuthInfoVersion</c> 的触发器名称
 	/// </summary>
 	internal const string ApiCredentialsEntityAuthInfoVersionAfterDelete = "TR_ApiCredentials_EntityAuthInfoVersion_AfterDelete";
-
-	/// <summary>
-	/// 当前项目统一管理的全部 SQLite 触发器名称列表
-	/// </summary>
-	internal static readonly string[] ManagedTriggerNames = [
-		OnlineLogsDeviceSummaryAfterDelete,
-		OnlineLogsDeviceSummaryAfterUpdate,
-		OnlineLogsDeviceSummaryAfterInsert,
-		DevicesEntityAuthInfoVersionAfterDelete,
-		DevicesEntityAuthInfoVersionAfterAuthUpdate,
-		DevicesEntityAuthInfoVersionAfterInsert,
-		ApiCredentialDeviceEntityAuthInfoVersionAfterDelete,
-		ApiCredentialDeviceEntityAuthInfoVersionAfterUpdate,
-		ApiCredentialDeviceEntityAuthInfoVersionAfterInsert,
-		ApiCredentialsEntityAuthInfoVersionAfterDelete,
-		ApiCredentialsEntityAuthInfoVersionAfterUpdate,
-		ApiCredentialsEntityAuthInfoVersionAfterInsert
-	];
 }

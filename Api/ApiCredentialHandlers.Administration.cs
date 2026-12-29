@@ -2,9 +2,6 @@
 
 namespace DeviceStatusBeacon.Api;
 
-/// <summary>
-/// 管理员代管用户 API 凭据的处理方法
-/// </summary>
 internal static partial class ApiCredentialHandlers {
 	/// <summary>
 	/// 为指定用户创建 API 凭据

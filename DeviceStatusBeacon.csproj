@@ -11,9 +11,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
-		<PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16">
-			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive; compile</IncludeAssets>
-		</PackageReference>
+		<PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" PrivateAssets="all" />
 		<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
 	</ItemGroup>
 

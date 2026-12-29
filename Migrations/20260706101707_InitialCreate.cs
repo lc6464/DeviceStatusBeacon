@@ -374,12 +374,12 @@ public partial class InitialCreate : Migration {
 			table: "OnlineLogs",
 			column: "SubmittedByUserId");
 
-		migrationBuilder.CreateManagedSqliteTriggers();
+		CreateTriggers(migrationBuilder);
 	}
 
 	/// <inheritdoc />
 	protected override void Down(MigrationBuilder migrationBuilder) {
-		migrationBuilder.DropManagedSqliteTriggers();
+		DropTriggers(migrationBuilder);
 
 		migrationBuilder.DropTable(
 			name: "ApiCredentialDevice");

@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace DeviceStatusBeacon.Api;
 
 /// <summary>
-/// 个人 API 凭据管理处理方法
+/// API 凭据管理请求处理方法
 /// </summary>
 internal static partial class ApiCredentialHandlers {
 	/// <summary>

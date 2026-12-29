@@ -4,7 +4,7 @@
 /// 控制台命令分发器
 /// </summary>
 /// <remarks>
-/// 该分发器只在识别到受支持的控制台命令时接管程序启动流程；
+/// 该分发器只在识别到受支持的控制台命令时接管程序启动流程，
 /// 否则应用会继续按常规方式启动 Web 服务。
 /// </remarks>
 public static partial class ConsoleDispatcher {

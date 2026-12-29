@@ -1,6 +1,5 @@
 ﻿namespace DeviceStatusBeacon;
 
-/// <inheritdoc/>
 public static partial class ConsoleDispatcher {
 	/// <summary>
 	/// 处理 user 命令
