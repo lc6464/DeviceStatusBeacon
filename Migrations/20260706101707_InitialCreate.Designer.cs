@@ -195,6 +195,8 @@ namespace DeviceStatusBeacon.Migrations {
 
 					t.HasTrigger("TR_OnlineLogs_DeviceSummary_AfterUpdate");
 
+					t.HasTrigger("TR_OnlineLogs_PreventDeviceChange");
+
 					t.HasCheckConstraint("CK_OnlineLogs_ReportedAddresses_JsonArrayShape", "json_valid(\"ReportedAddresses\")\r\nAND json_type(\"ReportedAddresses\") = 'array'\r\nAND json_array_length(\"ReportedAddresses\") > 0");
 				});
 

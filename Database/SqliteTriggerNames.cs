@@ -5,6 +5,11 @@
 /// </summary>
 internal static class SqliteTriggerNames {
 	/// <summary>
+	/// 阻止变更在线日志所属设备的触发器名称
+	/// </summary>
+	internal const string OnlineLogsPreventDeviceChange = "TR_OnlineLogs_PreventDeviceChange";
+
+	/// <summary>
 	/// <c>OnlineLogs</c> 插入后同步设备最新摘要的触发器名称
 	/// </summary>
 	internal const string OnlineLogsDeviceSummaryAfterInsert = "TR_OnlineLogs_DeviceSummary_AfterInsert";

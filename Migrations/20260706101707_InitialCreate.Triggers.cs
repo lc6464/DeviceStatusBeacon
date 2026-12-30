@@ -10,6 +10,7 @@ public partial class InitialCreate {
 		SqliteTriggerNames.OnlineLogsDeviceSummaryAfterDelete,
 		SqliteTriggerNames.OnlineLogsDeviceSummaryAfterUpdate,
 		SqliteTriggerNames.OnlineLogsDeviceSummaryAfterInsert,
+		SqliteTriggerNames.OnlineLogsPreventDeviceChange,
 		SqliteTriggerNames.DevicesEntityAuthInfoVersionAfterDelete,
 		SqliteTriggerNames.DevicesEntityAuthInfoVersionAfterAuthUpdate,
 		SqliteTriggerNames.DevicesEntityAuthInfoVersionAfterInsert,
@@ -28,12 +29,12 @@ public partial class InitialCreate {
 	/// 当前包含：
 	/// <list type="bullet">
 	/// <item><description>用于刷新 <c>EntityAuthInfoVersion</c> 的触发器组</description></item>
-	/// <item><description>用于同步 <see cref="Device"/> 最新日志摘要的触发器组</description></item>
+	/// <item><description>用于保护日志归属及同步设备最新日志摘要的触发器组</description></item>
 	/// </list>
 	/// </remarks>
 	private static void CreateTriggers(MigrationBuilder migrationBuilder) {
 		CreateEntityAuthInfoVersionTriggers(migrationBuilder);
-		CreateOnlineLogDeviceSummaryTriggers(migrationBuilder);
+		CreateOnlineLogTriggers(migrationBuilder);
 	}
 
 	/// <summary>
@@ -86,38 +87,42 @@ public partial class InitialCreate {
 	}
 
 	/// <summary>
-	/// 创建所有用于同步 <see cref="Device"/> 最新日志摘要的 SQLite 触发器
+	/// 创建在线日志的设备归属保护及摘要同步触发器
 	/// </summary>
 	/// <remarks>
 	/// 应用层写入日志时只需要维护 <c>OnlineLogs</c>，设备上的最新摘要由数据库统一回写。
 	/// 这样可以避免不同写入入口各自执行第二次 <c>Device</c> 更新，减少规则分散和漏同步风险。
 	/// </remarks>
-	private static void CreateOnlineLogDeviceSummaryTriggers(MigrationBuilder migrationBuilder) {
-		var applyInsertedDeviceSummarySql = BuildApplyInsertedDeviceSummarySql();
-		var refreshOldDeviceSummarySql = BuildRefreshDeviceSummarySql(@"OLD.""DeviceId""");
-		var refreshNewDeviceSummarySql = BuildRefreshDeviceSummarySql(@"NEW.""DeviceId""");
-
+	private static void CreateOnlineLogTriggers(MigrationBuilder migrationBuilder) =>
+		// 禁止直接将已有日志转移给其他设备，在设备 ID 实际变化时中止更新
+		// 更新日志时仅在 SET 包含摘要字段或日志 ID 时重新查询最新日志
+		// 日志归属固定后，更新和删除均可根据 OLD.DeviceId 刷新同一台设备的摘要
 		migrationBuilder.Sql($$"""
+			CREATE TRIGGER "{{SqliteTriggerNames.OnlineLogsPreventDeviceChange}}"
+			BEFORE UPDATE OF "DeviceId" ON "OnlineLogs"
+			WHEN OLD."DeviceId" <> NEW."DeviceId"
+			BEGIN
+				SELECT RAISE(ABORT, 'OnlineLogs.DeviceId cannot be changed.');
+			END;
+
 			CREATE TRIGGER "{{SqliteTriggerNames.OnlineLogsDeviceSummaryAfterInsert}}"
 			AFTER INSERT ON "OnlineLogs"
 			BEGIN
-			{{applyInsertedDeviceSummarySql}}
+			{{ApplyInsertedDeviceSummarySql}}
 			END;
 
 			CREATE TRIGGER "{{SqliteTriggerNames.OnlineLogsDeviceSummaryAfterUpdate}}"
-			AFTER UPDATE ON "OnlineLogs"
+			AFTER UPDATE OF "LogTime", "ReportedAddresses", "ReporterRemoteAddress", "OnlineLogId" ON "OnlineLogs"
 			BEGIN
-			{{refreshOldDeviceSummarySql}}
-			{{refreshNewDeviceSummarySql}}
+			{{RefreshDeviceSummarySql}}
 			END;
 
 			CREATE TRIGGER "{{SqliteTriggerNames.OnlineLogsDeviceSummaryAfterDelete}}"
 			AFTER DELETE ON "OnlineLogs"
 			BEGIN
-			{{refreshOldDeviceSummarySql}}
+			{{RefreshDeviceSummarySql}}
 			END;
 			""");
-	}
 
 	/// <summary>
 	/// 删除初始迁移创建的 SQLite 触发器
@@ -200,14 +205,10 @@ public partial class InitialCreate {
 		""";
 
 	/// <summary>
-	/// 构造插入日志后直接应用新日志摘要的 SQL 片段
+	/// 插入日志后直接写入设备摘要的 SQL 片段
 	/// </summary>
-	/// <remarks>
-	/// 插入日志时，<c>NEW</c> 行就是最后到达数据库的日志。
-	/// 直接使用触发器上下文可以避免再按 <c>DeviceId</c> 回查 <c>OnlineLogs</c>。
-	/// </remarks>
-	/// <returns>触发器内部执行的 SQL 片段</returns>
-	private static string BuildApplyInsertedDeviceSummarySql() => """
+	/// <remarks>正常上报由 SQLite 分配自增 ID，直接使用触发器上下文可以避免再按 <c>DeviceId</c> 回查 <c>OnlineLogs</c>。</remarks>
+	private const string ApplyInsertedDeviceSummarySql = """
 		UPDATE "Devices"
 		SET (
 			"LatestLogTime",
@@ -222,17 +223,13 @@ public partial class InitialCreate {
 		""";
 
 	/// <summary>
-	/// 构造按设备重新计算最新日志摘要的 SQL 片段
+	/// 更新或删除日志后重新计算设备摘要的 SQL 片段
 	/// </summary>
 	/// <remarks>
-	/// 这里用一次相关子查询同时返回三列，提升触发器执行效率，避免为同一设备重复执行三次最新日志查找。
-	/// “最新”在这里定义为最后到达数据库的一条日志，因此按 <c>OnlineLogId</c> 倒序判定。
-	/// 设备表保留这三列摘要冗余，是为了让设备列表和设备详情读取当前状态时保持单表读取成本，
-	/// 而不是每次都回表联接 <c>OnlineLogs</c> 再取最新记录。
+	/// 按日志 ID 倒序查询最后写入的记录，一次读取全部三个摘要字段。
+	/// 删除设备的最后一条日志后，子查询没有结果，三个字段一并置空。
 	/// </remarks>
-	/// <param name="deviceIdSql">设备 ID 的 SQL 表达式</param>
-	/// <returns>触发器内部执行的 SQL 片段</returns>
-	private static string BuildRefreshDeviceSummarySql(string deviceIdSql) => $$"""
+	private const string RefreshDeviceSummarySql = """
 		UPDATE "Devices"
 		SET (
 			"LatestLogTime",
@@ -244,10 +241,10 @@ public partial class InitialCreate {
 				"ReportedAddresses",
 				"ReporterRemoteAddress"
 			FROM "OnlineLogs"
-			WHERE "DeviceId" = {{deviceIdSql}}
+			WHERE "DeviceId" = OLD."DeviceId"
 			ORDER BY "OnlineLogId" DESC
 			LIMIT 1
 		)
-		WHERE "DeviceId" = {{deviceIdSql}};
+		WHERE "DeviceId" = OLD."DeviceId";
 		""";
 }

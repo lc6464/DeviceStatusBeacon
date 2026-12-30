@@ -152,12 +152,13 @@ public class DeviceStatusBeaconContext(DbContextOptions<DeviceStatusBeaconContex
 	}
 
 	/// <summary>
-	/// 配置在线日志约束、索引及设备摘要触发器
+	/// 配置在线日志约束、索引及触发器
 	/// </summary>
 	/// <param name="onlineLogBuilder">OnlineLog 实体配置构建器</param>
 	private static void ConfigureOnlineLog(EntityTypeBuilder<OnlineLog> onlineLogBuilder) {
 		// OnlineLog 表存在 SQLite AFTER 触发器，因此关闭 RETURNING 子句以兼容触发器执行
 		onlineLogBuilder.ToTable(tableBuilder => {
+			tableBuilder.HasTrigger(SqliteTriggerNames.OnlineLogsPreventDeviceChange);
 			tableBuilder.HasTrigger(SqliteTriggerNames.OnlineLogsDeviceSummaryAfterInsert);
 			tableBuilder.HasTrigger(SqliteTriggerNames.OnlineLogsDeviceSummaryAfterUpdate);
 			tableBuilder.HasTrigger(SqliteTriggerNames.OnlineLogsDeviceSummaryAfterDelete);
