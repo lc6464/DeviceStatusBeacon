@@ -36,6 +36,7 @@ const userNamePlaceholder = "UserNamePlaceholder";
  * @property {string} logTime 日志时间
  * @property {string[]} reportedAddresses 完整上报地址列表
  * @property {string|null} reporterRemoteAddress 上报来源地址
+ * @property {"Device"|"User"|"ApiCredential"|"Unknown"} submitterKind 日志提交主体类型
  * @property {string|null} submittedByUserName 代提交用户名
  * @property {string|null} submittedByUserDisplayName 代提交用户显示名称
  * @property {string|null} message 提交消息
@@ -462,23 +463,38 @@ function createAddressList(addresses) {
 }
 
 /**
- * 展示代提交用户，设备自身提交或用户已删除时显示统一说明
+ * 展示代提交用户，设备自身提交或用户已被删除时显示相应说明
  * @param {OnlineLogDetails} onlineLog 当前日志详情
  * @param {string|null} userUrl 可访问的用户详情地址
  * @returns {HTMLElement} 提交人标识或说明
  */
 function createSubmittedByElement(onlineLog, userUrl) {
-    const userName = onlineLog.submittedByUserName;
-    const displayName = onlineLog.submittedByUserDisplayName;
+    const { submitterKind: kind, submittedByUserName: userName, submittedByUserDisplayName: displayName } = onlineLog;
 
-    if (userName == null) {
-        return createElement("span", {
-            className: "subtext",
-            text: "提交者为设备自身或提交用户已不存在"
-        });
+    // 为存在的用户创建身份标识
+    if (userName != null) {
+        return createEntityIdentity(userName, displayName, userUrl);
     }
 
-    return createEntityIdentity(userName, displayName, userUrl);
+    // 设备自身提交或用户已被删除时显示说明
+    let text;
+    switch (kind) {
+        case "Device":
+            text = "设备自身";
+            break;
+        case "ApiCredential":
+            text = "API 凭据代提交，所属用户已被删除";
+            break;
+        case "User":
+            text = "交互式用户代提交，该用户已被删除";
+            break;
+        default:
+            text = "未知";
+    }
+    return createElement("span", {
+        className: "subtext",
+        text
+    });
 }
 
 /**

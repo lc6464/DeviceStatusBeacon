@@ -160,22 +160,22 @@ public interface IDeviceStatusQueryService {
 	Task<LogListData> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default);
 
 	/// <summary>
-	/// 获取单条在线日志详细信息。
+	/// 按 ID 查询单条在线日志
 	/// </summary>
 	/// <param name="principal">当前登录主体</param>
 	/// <param name="onlineLogId">在线日志 ID</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为在线日志详细信息；如果未找到或无权读取，则返回 null</returns>
-	Task<OnlineLogDetails?> GetOnlineLogDetailsAsync(ClaimsPrincipal principal, long onlineLogId, CancellationToken cancellationToken = default);
+	Task<OnlineLogData?> GetOnlineLogByIdAsync(ClaimsPrincipal principal, long onlineLogId, CancellationToken cancellationToken = default);
 
 	/// <summary>
-	/// 获取单条在线日志详细信息。
+	/// 按 ID 查询单条在线日志
 	/// </summary>
 	/// <param name="session">查询会话</param>
 	/// <param name="onlineLogId">在线日志 ID</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为在线日志详细信息；如果未找到或无权读取，则返回 null</returns>
-	Task<OnlineLogDetails?> GetOnlineLogDetailsAsync(DeviceStatusQuerySession session, long onlineLogId, CancellationToken cancellationToken = default);
+	Task<OnlineLogData?> GetOnlineLogByIdAsync(DeviceStatusQuerySession session, long onlineLogId, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// 查询设备列表片段。
@@ -225,22 +225,22 @@ public interface IDeviceStatusQueryService {
 	Task<DeviceDetailsData?> GetDeviceDetailsByIdAsync(DeviceStatusQuerySession session, Guid deviceId, CancellationToken cancellationToken = default);
 
 	/// <summary>
-	/// 按设备名称获取最近日志列表。
+	/// 按设备名称获取最近日志列表
 	/// </summary>
 	/// <param name="session">查询会话</param>
 	/// <param name="deviceName">设备名称</param>
 	/// <param name="take">返回条数</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为日志列表</returns>
-	Task<IReadOnlyCollection<OnlineLogSummary>> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int take, CancellationToken cancellationToken = default);
+	Task<IReadOnlyCollection<OnlineLogData>> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int take, CancellationToken cancellationToken = default);
 
 	/// <summary>
-	/// 按设备 ID 获取最近日志列表。
+	/// 按设备 ID 获取最近日志列表
 	/// </summary>
 	/// <param name="session">查询会话</param>
 	/// <param name="deviceId">设备 ID</param>
 	/// <param name="take">返回条数</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为日志列表</returns>
-	Task<IReadOnlyCollection<OnlineLogSummary>> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int take, CancellationToken cancellationToken = default);
+	Task<IReadOnlyCollection<OnlineLogData>> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int take, CancellationToken cancellationToken = default);
 }

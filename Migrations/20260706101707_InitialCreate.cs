@@ -225,12 +225,21 @@ public partial class InitialCreate : Migration {
 				ReportedAddresses = table.Column<string>(type: "TEXT", nullable: false),
 				ReporterRemoteAddress = table.Column<string>(type: "TEXT", nullable: true),
 				Message = table.Column<string>(type: "TEXT", nullable: true),
+				SubmitterKind = table.Column<int>(type: "INTEGER", nullable: false),
 				SubmittedByUserId = table.Column<Guid>(type: "TEXT", nullable: true),
+				SubmittedByApiCredentialId = table.Column<Guid>(type: "TEXT", nullable: true),
 				DeviceId = table.Column<Guid>(type: "TEXT", nullable: false)
 			},
 			constraints: table => {
 				table.PrimaryKey("PK_OnlineLogs", x => x.OnlineLogId);
 				table.CheckConstraint("CK_OnlineLogs_ReportedAddresses_JsonArrayShape", "json_valid(\"ReportedAddresses\")\r\nAND json_type(\"ReportedAddresses\") = 'array'\r\nAND json_array_length(\"ReportedAddresses\") > 0");
+				table.CheckConstraint("CK_OnlineLogs_SubmitterKind_PrincipalKind", "\"SubmitterKind\" BETWEEN 0 AND 3");
+				table.ForeignKey(
+					name: "FK_OnlineLogs_ApiCredentials_SubmittedByApiCredentialId",
+					column: x => x.SubmittedByApiCredentialId,
+					principalTable: "ApiCredentials",
+					principalColumn: "ApiCredentialId",
+					onDelete: ReferentialAction.SetNull);
 				table.ForeignKey(
 					name: "FK_OnlineLogs_AspNetUsers_SubmittedByUserId",
 					column: x => x.SubmittedByUserId,
@@ -368,6 +377,11 @@ public partial class InitialCreate : Migration {
 			name: "IX_OnlineLogs_LogTime",
 			table: "OnlineLogs",
 			column: "LogTime");
+
+		migrationBuilder.CreateIndex(
+			name: "IX_OnlineLogs_SubmittedByApiCredentialId",
+			table: "OnlineLogs",
+			column: "SubmittedByApiCredentialId");
 
 		migrationBuilder.CreateIndex(
 			name: "IX_OnlineLogs_SubmittedByUserId",

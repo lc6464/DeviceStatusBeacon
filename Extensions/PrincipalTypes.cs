@@ -5,24 +5,24 @@
 /// </summary>
 public enum PrincipalKind {
 	/// <summary>
-	/// 交互式后台用户
+	/// 未知认证主体
 	/// </summary>
-	User,
-
-	/// <summary>
-	/// 签名式 API 凭据
-	/// </summary>
-	ApiCredential,
+	Unknown = 0,
 
 	/// <summary>
 	/// 签名式设备主体
 	/// </summary>
-	Device,
+	Device = 1,
 
 	/// <summary>
-	/// 未识别的认证主体
+	/// 签名式 API 凭据
 	/// </summary>
-	Unknown
+	ApiCredential = 2,
+
+	/// <summary>
+	/// 交互式后台用户
+	/// </summary>
+	User = 3
 }
 
 /// <summary>

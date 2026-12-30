@@ -34,7 +34,7 @@ internal static partial class LogApiHandlers {
 			request,
 			context.Connection.RemoteIpAddress,
 			session.PrincipalId,
-			authenticatedDevice: null,
+			signatureEntity: null,
 			cancellationToken);
 
 		return Results.CreatedAtRoute("GetOnlineLog", new {

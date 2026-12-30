@@ -47,29 +47,20 @@ public sealed partial class DeviceStatusQueryService {
 	}
 
 	/// <inheritdoc/>
-	public async Task<OnlineLogDetails?> GetOnlineLogDetailsAsync(ClaimsPrincipal principal, long onlineLogId, CancellationToken cancellationToken = default) =>
-		await GetOnlineLogDetailsAsync(CreateQuerySessionAsync(principal), onlineLogId, cancellationToken);
+	public Task<OnlineLogData?> GetOnlineLogByIdAsync(ClaimsPrincipal principal, long onlineLogId, CancellationToken cancellationToken = default) =>
+		GetOnlineLogByIdAsync(CreateQuerySessionAsync(principal), onlineLogId, cancellationToken);
 
 	/// <inheritdoc/>
-	public async Task<OnlineLogDetails?> GetOnlineLogDetailsAsync(DeviceStatusQuerySession session, long onlineLogId, CancellationToken cancellationToken = default) =>
-		await BuildAccessibleLogQuery(session)
-			.Where(log => log.OnlineLogId == onlineLogId)
-			.Select(log => new OnlineLogDetails(
-				log.OnlineLogId,
-				log.DeviceId,
-				log.Device.DeviceName,
-				log.Device.DisplayName,
-				log.LogTime,
-				log.ReportedAddresses,
-				log.ReporterRemoteAddress,
-				log.SubmittedByUserId,
-				log.SubmittedByUser == null ? null : log.SubmittedByUser.UserName,
-				log.SubmittedByUser == null ? null : log.SubmittedByUser.DisplayName,
-				log.Message))
-			.SingleOrDefaultAsync(cancellationToken);
+	public Task<OnlineLogData?> GetOnlineLogByIdAsync(DeviceStatusQuerySession session, long onlineLogId, CancellationToken cancellationToken = default) {
+		// 构建当前可读取的日志范围，并应用日志 ID 筛选
+		var filteredLogs = BuildAccessibleLogQuery(session)
+			.Where(log => log.OnlineLogId == onlineLogId);
+
+		return MapLogsToData(filteredLogs).SingleOrDefaultAsync(cancellationToken);
+	}
 
 	/// <inheritdoc/>
-	public Task<IReadOnlyCollection<OnlineLogSummary>> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int take, CancellationToken cancellationToken = default) {
+	public Task<IReadOnlyCollection<OnlineLogData>> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int take, CancellationToken cancellationToken = default) {
 		var deviceNameLookup = CreateDeviceNameLookup(deviceName);
 
 		// 标准化查询数量
@@ -83,7 +74,7 @@ public sealed partial class DeviceStatusQueryService {
 	}
 
 	/// <inheritdoc/>
-	public Task<IReadOnlyCollection<OnlineLogSummary>> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int take, CancellationToken cancellationToken = default) {
+	public Task<IReadOnlyCollection<OnlineLogData>> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int take, CancellationToken cancellationToken = default) {
 		// 标准化查询数量
 		var normalizedTake = PaginationData.NormalizePageSize(take, MaxLogQueryCount);
 
@@ -137,36 +128,46 @@ public sealed partial class DeviceStatusQueryService {
 	}
 
 	/// <summary>
-	/// 查询日志分页数据。
+	/// 查询日志分页数据
 	/// </summary>
 	/// <param name="logs">已应用全部过滤的日志查询</param>
 	/// <param name="skip">已经规范化的跳过数量</param>
 	/// <param name="take">已经规范化的查询数量</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为日志列表</returns>
-	private static async Task<IReadOnlyCollection<OnlineLogSummary>> QueryLogsPageAsync(
+	private static async Task<IReadOnlyCollection<OnlineLogData>> QueryLogsPageAsync(
 		IQueryable<OnlineLog> logs,
 		int skip,
 		int take,
-		CancellationToken cancellationToken) =>
-		// 投影为 OnlineLogSummary 并按照日志 ID 降序排序
-		await logs
+		CancellationToken cancellationToken) {
+		// 按照日志 ID 降序排序
+		var logsToReturn = logs
 			.OrderByDescending(log => log.OnlineLogId)
 			.Skip(skip)
-			.Take(take)
-			.Select(log => new OnlineLogSummary(
-				log.OnlineLogId,
-				log.DeviceId,
-				log.Device.DeviceName,
-				log.Device.DisplayName,
-				log.LogTime,
-				log.ReportedAddresses,
-				log.ReporterRemoteAddress,
-				log.SubmittedByUserId,
-				log.SubmittedByUser == null ? null : log.SubmittedByUser.UserName,
-				log.SubmittedByUser == null ? null : log.SubmittedByUser.DisplayName,
-				log.Message))
-			.ToListAsync(cancellationToken);
+			.Take(take);
+
+		return await MapLogsToData(logsToReturn).ToListAsync(cancellationToken);
+	}
+
+	/// <summary>
+	/// 将在线日志查询投影为日志数据查询
+	/// </summary>
+	/// <param name="logs">在线日志查询</param>
+	/// <returns>日志数据查询</returns>
+	private static IQueryable<OnlineLogData> MapLogsToData(IQueryable<OnlineLog> logs) =>
+		logs.Select(log => new OnlineLogData(
+			log.OnlineLogId,
+			log.DeviceId,
+			log.Device.DeviceName,
+			log.Device.DisplayName,
+			log.LogTime,
+			log.ReportedAddresses,
+			log.ReporterRemoteAddress,
+			log.SubmitterKind.GetName(),
+			log.SubmittedByUserId,
+			log.SubmittedByUser == null ? null : log.SubmittedByUser.UserName,
+			log.SubmittedByUser == null ? null : log.SubmittedByUser.DisplayName,
+			log.Message));
 
 	/// <summary>
 	/// 基于查询会话构建日志可读取范围查询。

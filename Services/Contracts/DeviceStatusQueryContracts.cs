@@ -3,7 +3,7 @@
 namespace DeviceStatusBeacon.Services.Contracts;
 
 /// <summary>
-/// 表示一次可复用的设备状态查询会话。
+/// 表示一次可复用的设备状态查询会话
 /// </summary>
 /// <remarks>
 /// Web 页面会基于当前登录主体构建受权限约束的查询会话；
@@ -25,7 +25,7 @@ public sealed record DeviceStatusQuerySession(
 	PrincipalRole? Role
 ) {
 	/// <summary>
-	/// 转换为页面展示层使用的设备状态会话数据。
+	/// 转换为页面展示层使用的设备状态会话数据
 	/// </summary>
 	/// <returns>一个供展示层 DTO 使用的设备状态会话数据</returns>
 	public DeviceStatusSessionData ToData() => new(
@@ -35,32 +35,32 @@ public sealed record DeviceStatusQuerySession(
 }
 
 /// <summary>
-/// 设备状态查询会话的授权主体类型。
+/// 设备状态查询会话的授权主体类型
 /// </summary>
 public enum DeviceStatusQueryPrincipalKind {
 	/// <summary>
-	/// 未识别或不支持设备状态查询的主体。
+	/// 未识别或不支持设备状态查询的主体
 	/// </summary>
 	Unknown,
 
 	/// <summary>
-	/// 交互式后台用户。
+	/// 交互式后台用户
 	/// </summary>
 	User,
 
 	/// <summary>
-	/// 签名式 API 凭据。
+	/// 签名式 API 凭据
 	/// </summary>
 	ApiCredential,
 
 	/// <summary>
-	/// 内部特权查询会话。
+	/// 内部特权查询会话
 	/// </summary>
 	Privileged
 }
 
 /// <summary>
-/// 当前设备状态查询会话数据。
+/// 当前设备状态查询会话数据
 /// </summary>
 /// <remarks>
 /// 该记录用于页面展示层，是 <see cref="DeviceStatusQuerySession"/> 的只读快照。
@@ -76,7 +76,7 @@ public sealed record DeviceStatusSessionData(
 );
 
 /// <summary>
-/// Dashboard 首屏摘要数据。
+/// Dashboard 首屏摘要数据
 /// </summary>
 /// <param name="Session">当前会话信息</param>
 /// <param name="AccessibleDeviceCount">当前查询会话范围内可读取的设备总数</param>
@@ -92,7 +92,7 @@ public sealed record DashboardOverviewData(
 );
 
 /// <summary>
-/// Dashboard 中按需加载的补充摘要与最近活动数据。
+/// Dashboard 中按需加载的补充摘要与最近活动数据
 /// </summary>
 /// <param name="AccessibleLogCount">当前查询会话范围内可读取的日志总数</param>
 /// <param name="RecentActiveCutoff">近期活动开始时间（UTC），包含此时间</param>
@@ -106,7 +106,7 @@ public sealed record DashboardActivityData(
 );
 
 /// <summary>
-/// Dashboard 近期设备活动摘要。
+/// Dashboard 近期设备活动摘要
 /// </summary>
 /// <param name="DeviceName">设备名称</param>
 /// <param name="DisplayName">设备显示名称</param>
@@ -126,7 +126,7 @@ public sealed record DeviceActivitySummary(
 );
 
 /// <summary>
-/// 设备列表页数据。
+/// 设备列表页数据
 /// </summary>
 /// <param name="Session">当前会话信息</param>
 /// <param name="Pagination">分页数据</param>
@@ -138,17 +138,17 @@ public sealed record DeviceListData(
 );
 
 /// <summary>
-/// 单设备详情数据。
+/// 单设备详情数据
 /// </summary>
 /// <param name="Device">设备摘要</param>
 /// <param name="RecentLogs">最近日志</param>
 public sealed record DeviceDetailsData(
 	DeviceSummary Device,
-	IReadOnlyCollection<OnlineLogSummary> RecentLogs
+	IReadOnlyCollection<OnlineLogData> RecentLogs
 );
 
 /// <summary>
-/// 日志列表页数据。
+/// 日志列表页数据
 /// </summary>
 /// <param name="Session">当前会话信息</param>
 /// <param name="Pagination">分页数据</param>
@@ -156,11 +156,11 @@ public sealed record DeviceDetailsData(
 public sealed record LogListData(
 	DeviceStatusSessionData Session,
 	PaginationData Pagination,
-	IReadOnlyCollection<OnlineLogSummary> Logs
+	IReadOnlyCollection<OnlineLogData> Logs
 );
 
 /// <summary>
-/// 设备摘要。
+/// 设备摘要
 /// </summary>
 /// <param name="DeviceId">设备 ID</param>
 /// <param name="DeviceName">设备名称</param>
@@ -180,7 +180,7 @@ public sealed record DeviceSummary(
 );
 
 /// <summary>
-/// 日志摘要。
+/// 日志数据
 /// </summary>
 /// <param name="OnlineLogId">日志 ID</param>
 /// <param name="DeviceId">设备 ID</param>
@@ -189,11 +189,12 @@ public sealed record DeviceSummary(
 /// <param name="LogTime">日志时间</param>
 /// <param name="ReportedAddresses">上报地址</param>
 /// <param name="ReporterRemoteAddress">上报来源地址</param>
-/// <param name="SubmittedByUserId">代提交用户 ID；如果由设备自身提交或用户已被删除，则为 null</param>
-/// <param name="SubmittedByUserName">代提交用户名；如果由设备自身提交或用户已被删除，则为 null</param>
-/// <param name="SubmittedByUserDisplayName">代提交用户显示名称；如果由设备自身提交、用户已被删除或未设置显示名称，则为 null</param>
+/// <param name="SubmitterKind">日志提交主体类型</param>
+/// <param name="SubmittedByUserId">代提交用户 ID 或代提交 API 凭据所属用户 ID</param>
+/// <param name="SubmittedByUserName">代提交用户名或代提交 API 凭据所属用户名</param>
+/// <param name="SubmittedByUserDisplayName">代提交用户显示名称或代提交 API 凭据所属用户显示名称</param>
 /// <param name="Message">附加消息</param>
-public sealed record OnlineLogSummary(
+public sealed record OnlineLogData(
 	long OnlineLogId,
 	Guid DeviceId,
 	string DeviceName,
@@ -201,34 +202,7 @@ public sealed record OnlineLogSummary(
 	DateTime LogTime,
 	IReadOnlyCollection<IPAddress> ReportedAddresses,
 	IPAddress? ReporterRemoteAddress,
-	Guid? SubmittedByUserId,
-	string? SubmittedByUserName,
-	string? SubmittedByUserDisplayName,
-	string? Message
-);
-
-/// <summary>
-/// 在线日志详细信息。
-/// </summary>
-/// <param name="OnlineLogId">日志 ID</param>
-/// <param name="DeviceId">设备 ID</param>
-/// <param name="DeviceName">设备名称</param>
-/// <param name="DeviceDisplayName">设备显示名称</param>
-/// <param name="LogTime">日志时间</param>
-/// <param name="ReportedAddresses">上报地址</param>
-/// <param name="ReporterRemoteAddress">上报来源地址</param>
-/// <param name="SubmittedByUserId">代提交用户 ID；如果由设备自身提交或用户已被删除，则为 null</param>
-/// <param name="SubmittedByUserName">代提交用户名；如果由设备自身提交或用户已被删除，则为 null</param>
-/// <param name="SubmittedByUserDisplayName">代提交用户显示名称；如果由设备自身提交、用户已被删除或未设置显示名称，则为 null</param>
-/// <param name="Message">附加消息</param>
-public sealed record OnlineLogDetails(
-	long OnlineLogId,
-	Guid DeviceId,
-	string DeviceName,
-	string? DeviceDisplayName,
-	DateTime LogTime,
-	IReadOnlyCollection<IPAddress> ReportedAddresses,
-	IPAddress? ReporterRemoteAddress,
+	string SubmitterKind,
 	Guid? SubmittedByUserId,
 	string? SubmittedByUserName,
 	string? SubmittedByUserDisplayName,

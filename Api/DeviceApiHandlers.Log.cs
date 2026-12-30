@@ -21,20 +21,12 @@ internal static partial class DeviceApiHandlers {
 		CreateOnlineLogCommand request,
 		OnlineLogManagementService onlineLogManagementService,
 		CancellationToken cancellationToken) {
-		// 尝试获取已认证的设备实体
-		var authenticatedDevice = context.GetAuthenticatedSignatureEntity<Device>();
-
-		// 记录 API 凭据所属用户，设备自行提交时不记录代提交用户
-		var submittedByUserId = authenticatedDevice is null
-			? context.GetAuthenticatedSignatureEntity<ApiCredential>()?.UserId
-			: null;
-
 		var commandResult = await onlineLogManagementService.CreateAsync(
 			deviceId,
 			request,
 			context.Connection.RemoteIpAddress,
-			submittedByUserId,
-			authenticatedDevice,
+			interactiveUserId: null,
+			context.GetAuthenticatedSignatureEntity(),
 			cancellationToken);
 
 		return Results.CreatedAtRoute("GetOnlineLogById", new {

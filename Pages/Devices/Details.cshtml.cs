@@ -30,7 +30,7 @@ public class DetailsModel(IDeviceStatusQueryService deviceStatusQueryService) : 
 	/// <summary>
 	/// 最近日志
 	/// </summary>
-	public IReadOnlyCollection<OnlineLogSummary> RecentLogs { get; private set; } = [];
+	public IReadOnlyCollection<OnlineLogData> RecentLogs { get; private set; } = [];
 
 	/// <summary>
 	/// 处理设备详情页加载

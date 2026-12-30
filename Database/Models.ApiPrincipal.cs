@@ -54,10 +54,16 @@ public class ApiCredential : IHasProtectedSecretKey {
 	public ICollection<Device> AuthorizedDevices { get; } = [];
 
 	/// <summary>
-	/// 该 API 凭据有权限查询的设备授权关系列表。
+	/// 该 API 凭据有权限查询的设备授权关系列表
 	/// </summary>
 	/// <remarks>此集合由 EF Core 管理</remarks>
 	public ICollection<ApiCredentialDevice> AuthorizedDeviceLinks { get; } = [];
+
+	/// <summary>
+	/// 该 API 凭据代设备提交的日志列表
+	/// </summary>
+	/// <remarks>此集合由 EF Core 管理</remarks>
+	public ICollection<OnlineLog> SubmittedOnlineLogs { get; } = [];
 }
 
 

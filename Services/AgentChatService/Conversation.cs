@@ -49,7 +49,7 @@ public sealed partial class AgentChatService(HttpClient httpClient, IDeviceStatu
 		按需查询，设备名不明确时先搜索或请用户确认。
 		说明查询时间范围和结果覆盖范围，不能将单页或近期样本误当作全部记录。
 		严格区分设备启用、近期上报与在线状态，区分上报地址与请求来源。
-		日志提交者信息为空时，可能由设备自身提交，也可能是代提交用户已被删除，不能据此推测具体身份，若用户问起如实说明这两种可能。
+		日志的 submitterKind 表示提交方式：Device 为设备自报，User 为用户代提交，ApiCredential 为用户的 API 凭据代提交，Unknown 为来源未知。
 		""";
 
 	/// <summary>

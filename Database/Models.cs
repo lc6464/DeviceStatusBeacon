@@ -29,6 +29,9 @@ public enum PrincipalRole {
 }
 
 
+/// <summary>
+/// 设备在线日志
+/// </summary>
 public class OnlineLog {
 	/// <summary>
 	/// 日志数字ID，自增字段，由数据库管理
@@ -58,16 +61,31 @@ public class OnlineLog {
 	public string? Message { get; set; }
 
 	/// <summary>
-	/// 代设备提交该条日志的用户唯一标识符；如果该日志由设备自身直接提交，则为 null
+	/// 提交日志的主体类型
+	/// </summary>
+	public PrincipalKind SubmitterKind { get; set; }
+
+	/// <summary>
+	/// 代提交交互式用户或 API 凭据所属用户的 ID
 	/// </summary>
 	public Guid? SubmittedByUserId { get; set; }
 
 	/// <summary>
-	/// 代设备提交该条日志的用户实体；如果该日志由设备自身直接提交，则为 null
+	/// 代提交交互式用户或 API 凭据所属用户
 	/// </summary>
 	/// <remarks>此实体由 EF Core 管理</remarks>
 	public User? SubmittedByUser { get; set; }
 
+	/// <summary>
+	/// 代提交日志的 API 凭据 ID
+	/// </summary>
+	public Guid? SubmittedByApiCredentialId { get; set; }
+
+	/// <summary>
+	/// 代提交日志的 API 凭据
+	/// </summary>
+	/// <remarks>此实体由 EF Core 管理</remarks>
+	public ApiCredential? SubmittedByApiCredential { get; set; }
 
 	/// <summary>
 	/// 该条日志关联的设备对应的唯一标识符

@@ -175,12 +175,20 @@ namespace DeviceStatusBeacon.Migrations {
 				b.Property<string>("ReporterRemoteAddress")
 					.HasColumnType("TEXT");
 
+				b.Property<Guid?>("SubmittedByApiCredentialId")
+					.HasColumnType("TEXT");
+
 				b.Property<Guid?>("SubmittedByUserId")
 					.HasColumnType("TEXT");
+
+				b.Property<int>("SubmitterKind")
+					.HasColumnType("INTEGER");
 
 				b.HasKey("OnlineLogId");
 
 				b.HasIndex("LogTime");
+
+				b.HasIndex("SubmittedByApiCredentialId");
 
 				b.HasIndex("SubmittedByUserId");
 
@@ -198,6 +206,8 @@ namespace DeviceStatusBeacon.Migrations {
 					t.HasTrigger("TR_OnlineLogs_PreventDeviceChange");
 
 					t.HasCheckConstraint("CK_OnlineLogs_ReportedAddresses_JsonArrayShape", "json_valid(\"ReportedAddresses\")\r\nAND json_type(\"ReportedAddresses\") = 'array'\r\nAND json_array_length(\"ReportedAddresses\") > 0");
+
+					t.HasCheckConstraint("CK_OnlineLogs_SubmitterKind_PrincipalKind", "\"SubmitterKind\" BETWEEN 0 AND 3");
 				});
 
 				b.HasAnnotation("Sqlite:UseSqlReturningClause", false);
@@ -494,12 +504,19 @@ namespace DeviceStatusBeacon.Migrations {
 					.OnDelete(DeleteBehavior.Cascade)
 					.IsRequired();
 
+				b.HasOne("DeviceStatusBeacon.Database.ApiCredential", "SubmittedByApiCredential")
+					.WithMany("SubmittedOnlineLogs")
+					.HasForeignKey("SubmittedByApiCredentialId")
+					.OnDelete(DeleteBehavior.SetNull);
+
 				b.HasOne("DeviceStatusBeacon.Database.User", "SubmittedByUser")
 					.WithMany("SubmittedOnlineLogs")
 					.HasForeignKey("SubmittedByUserId")
 					.OnDelete(DeleteBehavior.SetNull);
 
 				b.Navigation("Device");
+
+				b.Navigation("SubmittedByApiCredential");
 
 				b.Navigation("SubmittedByUser");
 			});
@@ -556,6 +573,8 @@ namespace DeviceStatusBeacon.Migrations {
 
 			modelBuilder.Entity("DeviceStatusBeacon.Database.ApiCredential", b => {
 				b.Navigation("AuthorizedDeviceLinks");
+
+				b.Navigation("SubmittedOnlineLogs");
 			});
 
 			modelBuilder.Entity("DeviceStatusBeacon.Database.Device", b => {

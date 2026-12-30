@@ -4,9 +4,25 @@ using System.Security.Claims;
 namespace DeviceStatusBeacon.Extensions;
 
 /// <summary>
-/// 为角色值和当前登录主体提供权限相关的扩展方法
+/// 为主体类型、角色和当前登录主体提供扩展方法
 /// </summary>
 public static class PrincipalExtensions {
+	/// <summary>
+	/// 为 <see cref="PrincipalKind"/> 提供主体类型相关的扩展方法组
+	/// </summary>
+	/// <param name="kind">主体类型</param>
+	extension(PrincipalKind kind) {
+		/// <summary>
+		/// 获取主体类型名称
+		/// </summary>
+		/// <remarks>
+		/// 在查询结果投影中调用此方法，由应用程序转换枚举名称，避免 EF Core 生成 SQL CASE 表达式。
+		/// 在 EF Core 表达式树之外的场景中请直接使用 <see cref="Enum.ToString()"/> 方法获取枚举名称。
+		/// </remarks>
+		/// <returns>主体类型名称</returns>
+		public string GetName() => kind.ToString();
+	}
+
 	/// <summary>
 	/// 为 <see cref="PrincipalRole"/> 值提供权限语义判断相关的扩展方法组
 	/// </summary>

@@ -52,7 +52,7 @@ internal static partial class LogApiHandlers {
 		[FromRoute] long onlineLogId,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken) {
-		var onlineLog = await deviceStatusQueryService.GetOnlineLogDetailsAsync(context.User, onlineLogId, cancellationToken);
+		var onlineLog = await deviceStatusQueryService.GetOnlineLogByIdAsync(context.User, onlineLogId, cancellationToken);
 
 		return onlineLog is null
 			? ApiProblemResults.OnlineLogNotFound(context)

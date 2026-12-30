@@ -106,14 +106,15 @@ public sealed partial class AgentChatService {
 	/// <summary>
 	/// 投影日志列表中的上报信息
 	/// </summary>
-	/// <param name="log">日志摘要</param>
+	/// <param name="log">日志数据</param>
 	/// <returns>模型可见的日志数据</returns>
-	private static object GetLogSummary(OnlineLogSummary log) =>
+	private static object GetLogSummary(OnlineLogData log) =>
 		new {
 			OnlineLogId = log.OnlineLogId.ToString(CultureInfo.InvariantCulture),
 			log.LogTime,
 			log.ReportedAddresses,
 			log.ReporterRemoteAddress,
+			log.SubmitterKind,
 			log.SubmittedByUserName,
 			log.SubmittedByUserDisplayName,
 			log.Message

@@ -163,6 +163,11 @@ public class DeviceStatusBeaconContext(DbContextOptions<DeviceStatusBeaconContex
 			tableBuilder.HasTrigger(SqliteTriggerNames.OnlineLogsDeviceSummaryAfterUpdate);
 			tableBuilder.HasTrigger(SqliteTriggerNames.OnlineLogsDeviceSummaryAfterDelete);
 			tableBuilder.HasCheckConstraint(
+				"CK_OnlineLogs_SubmitterKind_PrincipalKind",
+				"""
+				"SubmitterKind" BETWEEN 0 AND 3
+				""");
+			tableBuilder.HasCheckConstraint(
 				"CK_OnlineLogs_ReportedAddresses_JsonArrayShape",
 				"""
 				json_valid("ReportedAddresses")
@@ -188,11 +193,16 @@ public class DeviceStatusBeaconContext(DbContextOptions<DeviceStatusBeaconContex
 		// 因此额外为 (设备 ID, 日志 ID) 建立复合索引以降低回写成本
 		onlineLogBuilder.HasIndex(e => new { e.DeviceId, e.OnlineLogId });
 
-		// 非设备主体代提交日志时记录所属用户，便于后续审计
+		// 非设备主体代提交日志时分别记录提交用户和 API 凭据
 		onlineLogBuilder
 			.HasOne(log => log.SubmittedByUser)
 			.WithMany(user => user.SubmittedOnlineLogs)
 			.HasForeignKey(log => log.SubmittedByUserId)
+			.OnDelete(DeleteBehavior.SetNull);
+		onlineLogBuilder
+			.HasOne(log => log.SubmittedByApiCredential)
+			.WithMany(credential => credential.SubmittedOnlineLogs)
+			.HasForeignKey(log => log.SubmittedByApiCredentialId)
 			.OnDelete(DeleteBehavior.SetNull);
 	}
 

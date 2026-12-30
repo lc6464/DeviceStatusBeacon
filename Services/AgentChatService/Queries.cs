@@ -115,7 +115,7 @@ public sealed partial class AgentChatService {
 			return ToolError("请指定日志 ID。");
 		}
 
-		var log = await queryService.GetOnlineLogDetailsAsync(session, onlineLogId, cancellationToken);
+		var log = await queryService.GetOnlineLogByIdAsync(session, onlineLogId, cancellationToken);
 		return log is null
 			? ToolError("未找到可见的日志。")
 			: ToolSuccess(new {
@@ -125,6 +125,7 @@ public sealed partial class AgentChatService {
 				log.LogTime,
 				log.ReportedAddresses,
 				log.ReporterRemoteAddress,
+				log.SubmitterKind,
 				log.SubmittedByUserName,
 				log.SubmittedByUserDisplayName,
 				log.Message
