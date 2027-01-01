@@ -31,6 +31,27 @@ internal static partial class DeviceApiHandlers {
 	}
 
 	/// <summary>
+	/// 导出当前主体可读取的设备列表
+	/// </summary>
+	/// <param name="context">当前 HTTP 上下文</param>
+	/// <param name="deviceStatusQueryService">设备状态查询服务</param>
+	/// <param name="count">导出条目数</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <param name="q">设备名称或显示名称筛选关键字</param>
+	/// <returns>设备列表 CSV 文件响应</returns>
+	public static async Task<IResult> ExportDevicesAsync(
+		HttpContext context,
+		IDeviceStatusQueryService deviceStatusQueryService,
+		int count,
+		CancellationToken cancellationToken,
+		string? q = null) {
+		var devices = await deviceStatusQueryService.GetDevicesForExportAsync(
+			context.User, q, count, cancellationToken);
+
+		return ApiCsvResults.FromDevices(devices);
+	}
+
+	/// <summary>
 	/// 按设备 ID 获取单个设备详情
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>

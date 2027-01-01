@@ -186,7 +186,7 @@ public interface IDeviceStatusQueryService {
 	/// <param name="sortByNormalizedDeviceName">是否按标准化设备名称升序排序</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为设备列表片段</returns>
-	Task<IReadOnlyCollection<DeviceSummary>> GetDeviceSliceAsync(DeviceStatusQuerySession session, string? searchTerm, int take, bool sortByNormalizedDeviceName = false, CancellationToken cancellationToken = default);
+	Task<List<DeviceSummary>> GetDeviceSliceAsync(DeviceStatusQuerySession session, string? searchTerm, int take, bool sortByNormalizedDeviceName = false, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// 按设备名称获取单个设备的最新摘要。
@@ -232,7 +232,7 @@ public interface IDeviceStatusQueryService {
 	/// <param name="take">返回条数</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为日志列表</returns>
-	Task<IReadOnlyCollection<OnlineLogData>> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int take, CancellationToken cancellationToken = default);
+	Task<List<OnlineLogData>> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int take, CancellationToken cancellationToken = default);
 
 	/// <summary>
 	/// 按设备 ID 获取最近日志列表
@@ -242,5 +242,28 @@ public interface IDeviceStatusQueryService {
 	/// <param name="take">返回条数</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为日志列表</returns>
-	Task<IReadOnlyCollection<OnlineLogData>> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int take, CancellationToken cancellationToken = default);
+	Task<List<OnlineLogData>> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int take, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// 按列表顺序获取待导出的设备
+	/// </summary>
+	/// <param name="principal">当前登录主体</param>
+	/// <param name="searchTerm">设备名称或显示名称筛选关键字</param>
+	/// <param name="count">导出条目数</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>一个表示异步操作的任务，任务结果为符合条件的设备列表</returns>
+	Task<List<DeviceSummary>> GetDevicesForExportAsync(ClaimsPrincipal principal, string? searchTerm, int count, CancellationToken cancellationToken = default);
+
+	/// <summary>
+	/// 按列表顺序获取待导出的日志
+	/// </summary>
+	/// <param name="principal">当前登录主体</param>
+	/// <param name="deviceKeyword">设备名称或显示名称筛选关键字</param>
+	/// <param name="exactDeviceMatch">是否按设备名称精确匹配</param>
+	/// <param name="startTime">开始时间，包含此时间</param>
+	/// <param name="endTime">结束时间，不包含此时间</param>
+	/// <param name="count">导出条目数</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>一个表示异步操作的任务，任务结果为符合条件的日志列表</returns>
+	Task<List<OnlineLogData>> GetLogsForExportAsync(ClaimsPrincipal principal, string? deviceKeyword, bool exactDeviceMatch, DateTimeOffset? startTime, DateTimeOffset? endTime, int count, CancellationToken cancellationToken = default);
 }

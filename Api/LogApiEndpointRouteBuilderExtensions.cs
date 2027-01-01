@@ -36,6 +36,11 @@ public static class LogApiEndpointRouteBuilderExtensions {
 			var group = endpoints.MapGroup("/logs")
 				.WithTags("InternalLogs");
 
+			group.MapGet("/export", LogApiHandlers.ExportLogsAsync)
+				.WithRateLimit(RateLimitCategory.Read)
+				.RequireAuthorization(AuthorizationPolicyNames.InteractiveUser)
+				.WithName("ExportLogs");
+
 			group.MapPost("/by-name/{deviceName:identityName}", LogApiHandlers.CreateInternalOnlineLogAsync)
 				.WithRateLimit(RateLimitCategory.LogWrite)
 				.RequireAuthorization(AuthorizationPolicyNames.InteractiveDeviceManagement)

@@ -1,6 +1,17 @@
+/** @import { ElementOptions } from "./dom.js" */
+
 import { createButton, createElement, createLabel } from "./dom.js";
 
 let nextDialogId = 1;
+
+/**
+ * @typedef {object} ConfirmDialogInput 确认输入及校验要求
+ * @property {string} [label] 输入框标签
+ * @property {string} [placeholder] 输入提示
+ * @property {ElementOptions["attributes"]} [attributes] 输入框属性
+ * @property {string} [expectedValue] 需要用户输入的确认内容
+ * @property {string} [mismatchMessage] 确认内容不匹配时的提示
+ */
 
 /** @typedef {{confirmed: boolean, inputValue: string|null}} ConfirmDialogResult 确认结果及去除首尾空白的输入 */
 
@@ -14,7 +25,7 @@ let nextDialogId = 1;
  * @param {string} [options.variant] 确认按钮样式
  * @param {boolean} [options.hideCancel] 是否隐藏取消按钮
  * @param {boolean} [options.confirmOnInputEnter] 是否允许在输入框中回车确认
- * @param {{label?: string, placeholder?: string, expectedValue?: string, mismatchMessage?: string}} [options.input] 确认输入及校验要求
+ * @param {ConfirmDialogInput} [options.input] 确认输入及校验要求
  * @returns {Promise<ConfirmDialogResult>} 用户确认或取消后的结果
  */
 export async function showConfirmDialog({
@@ -51,7 +62,8 @@ export async function showConfirmDialog({
             attributes: {
                 type: "text",
                 autocomplete: "off",
-                placeholder: input.placeholder
+                placeholder: input.placeholder,
+                ...input.attributes
             }
         });
 
@@ -70,6 +82,11 @@ export async function showConfirmDialog({
     // 按钮和键盘共用同一个 Promise，只采用第一次确认或取消的结果
     const cancel = () => resolve({ confirmed: false, inputValue: null });
     const confirm = () => {
+        // 先检查输入框的原生约束，再核对需要用户确认的内容
+        if (inputElement != null && !inputElement.reportValidity()) {
+            return;
+        }
+
         const inputValue = inputElement?.value.trim() ?? null;
         if (input?.expectedValue !== undefined && inputValue !== input.expectedValue) {
             if (errorElement != null) {

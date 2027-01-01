@@ -1,9 +1,13 @@
 ﻿@page "/devices"
 @model DeviceStatusBeacon.Pages.Devices.IndexModel
+@using DeviceStatusBeacon.Services
 @{
 	ViewData["Title"] = "设备查询";
 	var session = Model.PageData.Session;
 	var pagination = Model.Pagination;
+
+	// 使用已应用的筛选条件生成导出地址，省略分页参数
+	var exportUrl = Url.RouteUrl("ExportDevices", new { q = Model.SearchTerm });
 
 	// 设置空状态提示信息，仅在当前没查到设备时才显示
 	var emptyStateMessage = "没有找到符合条件的设备。";
@@ -13,11 +17,19 @@
 }
 
 @section HeadStyles {
+	<link rel="stylesheet" href="~/css/components/dialog.css" asp-append-version="true" />
 	<link rel="stylesheet" href="~/css/pages/devices.css" asp-append-version="true" />
 }
 
 @section HeadModulePreloads {
 	<link rel="modulepreload" href="~/js/components/date-time.js" />
+	<link rel="modulepreload" href="~/js/components/dom.js" />
+	<link rel="modulepreload" href="~/js/components/confirm-dialog.js" />
+	<link rel="modulepreload" href="~/js/components/problem-details.js" />
+}
+
+@section HeadModules {
+	<script type="module" src="~/js/pages/list-export.js" asp-append-version="true"></script>
 }
 
 <div class="page">
@@ -62,6 +74,12 @@
 			<div class="filter-toolbar__actions">
 				<button type="submit" class="button button--primary">筛选</button>
 				<a asp-page="/Devices/Index" class="button button--secondary">清空</a>
+				<button id="export-list"
+						type="button"
+						class="button button--secondary"
+						value="@exportUrl"
+						data-list-name="设备列表"
+						data-max-count="@DeviceStatusQueryService.MaxExportCount">导出</button>
 			</div>
 		</form>
 

@@ -27,6 +27,7 @@ public static class ApplicationApiEndpointRouteBuilderExtensions {
 				.AddEndpointFilter(ApiEndpointFilters.ValidateAntiforgeryTokenAsync);
 
 			internalApi.MapDashboardInternalApiEndpoints();
+			internalApi.MapDeviceInternalApiEndpoints();
 			internalApi.MapLogInternalApiEndpoints();
 			internalApi.MapUserInternalApiEndpoints();
 			internalApi.MapApiCredentialInternalApiEndpoints();

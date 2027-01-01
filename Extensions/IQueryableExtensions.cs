@@ -196,5 +196,30 @@ public static class IQueryableExtensions {
 					log.Device.NormalizedDeviceName.Contains(normalizedName)
 					|| (log.Device.DisplayName != null && log.Device.DisplayName.Contains(displayName)));
 		}
+
+		/// <summary>
+		/// 按时间范围筛选日志
+		/// </summary>
+		/// <param name="startTime">开始时间，包含此时间</param>
+		/// <param name="endTime">结束时间，不包含此时间</param>
+		/// <returns>应用筛选后的日志查询</returns>
+		/// <exception cref="DeviceStatusQueryException">开始时间不早于结束时间</exception>
+		public IQueryable<OnlineLog> WhereLogTimeInRange(DateTimeOffset? startTime, DateTimeOffset? endTime) {
+			if (startTime.HasValue && endTime.HasValue && startTime.Value >= endTime.Value) {
+				throw new DeviceStatusQueryException(StatusCodes.Status422UnprocessableEntity, "开始时间必须早于结束时间");
+			}
+
+			// 按 UTC 时间应用已指定的上下界，包含开始时间，不包含结束时间
+			if (startTime.HasValue) {
+				var startTimeUtc = startTime.Value.UtcDateTime;
+				logs = logs.Where(log => log.LogTime >= startTimeUtc);
+			}
+			if (endTime.HasValue) {
+				var endTimeUtc = endTime.Value.UtcDateTime;
+				logs = logs.Where(log => log.LogTime < endTimeUtc);
+			}
+
+			return logs;
+		}
 	}
 }

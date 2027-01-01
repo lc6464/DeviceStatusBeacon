@@ -4,46 +4,46 @@ namespace DeviceStatusBeacon.Services;
 
 public sealed partial class DeviceStatusQueryService {
 	/// <inheritdoc/>
-	public async Task<LogListData> GetLogsAsync(ClaimsPrincipal principal, string? deviceKeyword, int pageNumber, int pageSize, bool exactDeviceMatch, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) =>
-		await GetLogsAsync(CreateQuerySessionAsync(principal), deviceKeyword, pageNumber, pageSize, exactDeviceMatch: exactDeviceMatch, startTime, endTime, cancellationToken);
+	public Task<LogListData> GetLogsAsync(ClaimsPrincipal principal, string? deviceKeyword, int pageNumber, int pageSize, bool exactDeviceMatch, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) =>
+		GetLogsAsync(CreateQuerySessionAsync(principal), deviceKeyword, pageNumber, pageSize, exactDeviceMatch, startTime, endTime, cancellationToken);
 
 	/// <inheritdoc/>
-	public async Task<LogListData> GetLogsAsync(DeviceStatusQuerySession session, string? deviceKeyword, int pageNumber, int pageSize, bool exactDeviceMatch, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
-		// 构建当前可读取的日志范围，并应用设备筛选
-		var filteredLogs = BuildAccessibleLogQuery(session);
-		if (exactDeviceMatch && !string.IsNullOrWhiteSpace(deviceKeyword)) {
-			var deviceNameLookup = CreateDeviceNameLookup(deviceKeyword);
-			filteredLogs = filteredLogs.WhereDeviceName(deviceNameLookup);
-		} else {
-			var deviceSearchTerm = IdentitySearchTerm.Create(deviceKeyword, lookupNormalizer);
-			filteredLogs = filteredLogs.WhereDeviceMatches(deviceSearchTerm);
-		}
+	public Task<LogListData> GetLogsAsync(DeviceStatusQuerySession session, string? deviceKeyword, int pageNumber, int pageSize, bool exactDeviceMatch, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
+		// 构建当前可读取的日志范围，并应用设备和时间范围筛选
+		var filteredLogs = BuildLogQueryByDevice(session, deviceKeyword, exactDeviceMatch)
+			.WhereLogTimeInRange(startTime, endTime);
 
-		return await QueryLogListAsync(session, filteredLogs, pageNumber, pageSize, startTime, endTime, cancellationToken);
+		return QueryLogPageAsync(session, filteredLogs, pageNumber, pageSize, cancellationToken);
 	}
 
 	/// <inheritdoc/>
-	public async Task<LogListData> GetLogsByDeviceNameAsync(ClaimsPrincipal principal, string deviceName, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) =>
-		await GetLogsByDeviceNameAsync(CreateQuerySessionAsync(principal), deviceName, pageNumber, pageSize, startTime, endTime, cancellationToken);
+	public Task<LogListData> GetLogsByDeviceNameAsync(ClaimsPrincipal principal, string deviceName, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) =>
+		GetLogsByDeviceNameAsync(CreateQuerySessionAsync(principal), deviceName, pageNumber, pageSize, startTime, endTime, cancellationToken);
 
 	/// <inheritdoc/>
-	public async Task<LogListData> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
+	public Task<LogListData> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
 		var deviceNameLookup = CreateDeviceNameLookup(deviceName);
 
+		// 构建当前可读取的日志范围，并应用设备名称和时间范围筛选
 		var filteredLogs = BuildAccessibleLogQuery(session)
-			.WhereDeviceName(deviceNameLookup);
-		return await QueryLogListAsync(session, filteredLogs, pageNumber, pageSize, startTime, endTime, cancellationToken);
+			.WhereDeviceName(deviceNameLookup)
+			.WhereLogTimeInRange(startTime, endTime);
+
+		return QueryLogPageAsync(session, filteredLogs, pageNumber, pageSize, cancellationToken);
 	}
 
 	/// <inheritdoc/>
-	public async Task<LogListData> GetLogsByDeviceIdAsync(ClaimsPrincipal principal, Guid deviceId, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) =>
-		await GetLogsByDeviceIdAsync(CreateQuerySessionAsync(principal), deviceId, pageNumber, pageSize, startTime, endTime, cancellationToken);
+	public Task<LogListData> GetLogsByDeviceIdAsync(ClaimsPrincipal principal, Guid deviceId, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) =>
+		GetLogsByDeviceIdAsync(CreateQuerySessionAsync(principal), deviceId, pageNumber, pageSize, startTime, endTime, cancellationToken);
 
 	/// <inheritdoc/>
-	public async Task<LogListData> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
+	public Task<LogListData> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int pageNumber, int pageSize, DateTimeOffset? startTime = null, DateTimeOffset? endTime = null, CancellationToken cancellationToken = default) {
+		// 构建当前可读取的日志范围，并应用设备 ID 和时间范围筛选
 		var filteredLogs = BuildAccessibleLogQuery(session)
-			.WhereDeviceId(deviceId);
-		return await QueryLogListAsync(session, filteredLogs, pageNumber, pageSize, startTime, endTime, cancellationToken);
+			.WhereDeviceId(deviceId)
+			.WhereLogTimeInRange(startTime, endTime);
+
+		return QueryLogPageAsync(session, filteredLogs, pageNumber, pageSize, cancellationToken);
 	}
 
 	/// <inheritdoc/>
@@ -60,7 +60,7 @@ public sealed partial class DeviceStatusQueryService {
 	}
 
 	/// <inheritdoc/>
-	public Task<IReadOnlyCollection<OnlineLogData>> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int take, CancellationToken cancellationToken = default) {
+	public Task<List<OnlineLogData>> GetLogsByDeviceNameAsync(DeviceStatusQuerySession session, string deviceName, int take, CancellationToken cancellationToken = default) {
 		var deviceNameLookup = CreateDeviceNameLookup(deviceName);
 
 		// 标准化查询数量
@@ -70,11 +70,11 @@ public sealed partial class DeviceStatusQueryService {
 		var filteredLogs = BuildAccessibleLogQuery(session)
 			.WhereDeviceName(deviceNameLookup);
 
-		return QueryLogsPageAsync(filteredLogs, 0, normalizedTake, cancellationToken);
+		return QueryLogSliceAsync(filteredLogs, 0, normalizedTake, cancellationToken);
 	}
 
 	/// <inheritdoc/>
-	public Task<IReadOnlyCollection<OnlineLogData>> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int take, CancellationToken cancellationToken = default) {
+	public Task<List<OnlineLogData>> GetLogsByDeviceIdAsync(DeviceStatusQuerySession session, Guid deviceId, int take, CancellationToken cancellationToken = default) {
 		// 标准化查询数量
 		var normalizedTake = PaginationData.NormalizePageSize(take, MaxLogQueryCount);
 
@@ -82,40 +82,55 @@ public sealed partial class DeviceStatusQueryService {
 		var filteredLogs = BuildAccessibleLogQuery(session)
 			.WhereDeviceId(deviceId);
 
-		return QueryLogsPageAsync(filteredLogs, 0, normalizedTake, cancellationToken);
+		return QueryLogSliceAsync(filteredLogs, 0, normalizedTake, cancellationToken);
+	}
+
+	/// <inheritdoc/>
+	public Task<List<OnlineLogData>> GetLogsForExportAsync(ClaimsPrincipal principal, string? deviceKeyword, bool exactDeviceMatch, DateTimeOffset? startTime, DateTimeOffset? endTime, int count, CancellationToken cancellationToken = default) {
+		ValidateExportCount(count);
+
+		// 按设备和时间范围筛选日志，按日志 ID 降序读取前 count 条
+		var filteredLogs = BuildLogQueryByDevice(CreateQuerySessionAsync(principal), deviceKeyword, exactDeviceMatch)
+			.WhereLogTimeInRange(startTime, endTime);
+
+		return QueryLogSliceAsync(filteredLogs, 0, count, cancellationToken);
 	}
 
 	/// <summary>
-	/// 按日期范围查询日志列表页数据。
+	/// 构建当前主体按设备筛选的日志查询
 	/// </summary>
 	/// <param name="session">查询会话</param>
-	/// <param name="filteredLogs">已应用权限和设备筛选的日志查询</param>
+	/// <param name="deviceKeyword">设备名称或显示名称筛选关键字</param>
+	/// <param name="exactDeviceMatch">是否按设备名称精确匹配</param>
+	/// <returns>已应用权限和设备筛选的日志查询</returns>
+	private IQueryable<OnlineLog> BuildLogQueryByDevice(DeviceStatusQuerySession session, string? deviceKeyword, bool exactDeviceMatch) {
+		var accessibleLogs = BuildAccessibleLogQuery(session);
+		return exactDeviceMatch && !string.IsNullOrWhiteSpace(deviceKeyword)
+			? accessibleLogs.WhereDeviceName(CreateDeviceNameLookup(deviceKeyword))
+			: accessibleLogs.WhereDeviceMatches(IdentitySearchTerm.Create(deviceKeyword, lookupNormalizer));
+	}
+
+	/// <summary>
+	/// 统计筛选结果并查询指定页的日志
+	/// </summary>
+	/// <param name="session">查询会话</param>
+	/// <param name="filteredLogs">已应用全部筛选条件的日志查询</param>
 	/// <param name="pageNumber">页码</param>
 	/// <param name="pageSize">每页数量</param>
-	/// <param name="startTime">开始时间，包含此时间</param>
-	/// <param name="endTime">结束时间，不包含此时间</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为日志列表页数据</returns>
-	private async Task<LogListData> QueryLogListAsync(DeviceStatusQuerySession session, IQueryable<OnlineLog> filteredLogs, int pageNumber, int pageSize, DateTimeOffset? startTime, DateTimeOffset? endTime, CancellationToken cancellationToken) {
-		if (startTime.HasValue && endTime.HasValue && startTime.Value >= endTime.Value) {
-			throw new DeviceStatusQueryException(StatusCodes.Status422UnprocessableEntity, "开始时间必须早于结束时间");
-		}
-
-		if (startTime.HasValue) {
-			var startTimeUtc = startTime.Value.UtcDateTime;
-			filteredLogs = filteredLogs.Where(log => log.LogTime >= startTimeUtc);
-		}
-		if (endTime.HasValue) {
-			var endTimeUtc = endTime.Value.UtcDateTime;
-			filteredLogs = filteredLogs.Where(log => log.LogTime < endTimeUtc);
-		}
-
+	private static async Task<LogListData> QueryLogPageAsync(
+		DeviceStatusQuerySession session,
+		IQueryable<OnlineLog> filteredLogs,
+		int pageNumber,
+		int pageSize,
+		CancellationToken cancellationToken) {
 		// 统计查询范围内的日志总量，并按实际总页数纠正页码
 		var totalCount = await filteredLogs.CountAsync(cancellationToken);
 		var pagination = PaginationData.Create(totalCount, pageNumber, pageSize, MaxLogQueryCount);
 
 		// 查询当前页的日志列表
-		var logs = await QueryLogsPageAsync(
+		var logs = await QueryLogSliceAsync(
 			filteredLogs,
 			pagination.SkipCount,
 			pagination.PageSize,
@@ -128,25 +143,25 @@ public sealed partial class DeviceStatusQueryService {
 	}
 
 	/// <summary>
-	/// 查询日志分页数据
+	/// 按偏移量和数量读取日志
 	/// </summary>
-	/// <param name="logs">已应用全部过滤的日志查询</param>
+	/// <param name="filteredLogs">已应用全部过滤的日志查询</param>
 	/// <param name="skip">已经规范化的跳过数量</param>
 	/// <param name="take">已经规范化的查询数量</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为日志列表</returns>
-	private static async Task<IReadOnlyCollection<OnlineLogData>> QueryLogsPageAsync(
-		IQueryable<OnlineLog> logs,
+	private static Task<List<OnlineLogData>> QueryLogSliceAsync(
+		IQueryable<OnlineLog> filteredLogs,
 		int skip,
 		int take,
 		CancellationToken cancellationToken) {
 		// 按照日志 ID 降序排序
-		var logsToReturn = logs
+		var logSlice = filteredLogs
 			.OrderByDescending(log => log.OnlineLogId)
 			.Skip(skip)
 			.Take(take);
 
-		return await MapLogsToData(logsToReturn).ToListAsync(cancellationToken);
+		return MapLogsToData(logSlice).ToListAsync(cancellationToken);
 	}
 
 	/// <summary>
@@ -170,7 +185,7 @@ public sealed partial class DeviceStatusQueryService {
 			log.Message));
 
 	/// <summary>
-	/// 基于查询会话构建日志可读取范围查询。
+	/// 基于查询会话构建日志可读取范围查询
 	/// </summary>
 	/// <param name="session">查询会话</param>
 	/// <returns>日志可读取范围查询</returns>

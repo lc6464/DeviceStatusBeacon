@@ -7,6 +7,15 @@
 	ViewData["Title"] = "日志查询";
 	var session = Model.PageData.Session;
 	var pagination = Model.Pagination;
+
+	// 使用已应用的筛选条件生成导出地址，省略分页参数
+	var exportUrl = Url.RouteUrl("ExportLogs", new {
+		device = Model.DeviceKeyword,
+		exact = Model.Exact,
+		from = Model.From?.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+		to = Model.To?.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
+	});
+
 	var canManageLogs = session.Role.CanManageDevices();
 	var deviceNameTitle = $"设备名称长度为 {IdentityNameRules.MinimumLength} 到 {IdentityNameRules.MaximumLength} 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字。";
 
@@ -59,6 +68,7 @@
 }
 
 @section HeadModules {
+	<script type="module" src="~/js/pages/list-export.js" asp-append-version="true"></script>
 	<script type="module" src="~/js/pages/logs.js" asp-append-version="true"></script>
 }
 
@@ -129,6 +139,12 @@
 			<div class="filter-toolbar__actions">
 				<button type="submit" class="button button--primary">筛选</button>
 				<a asp-page="/Logs" class="button button--secondary">清空</a>
+				<button id="export-list"
+						type="button"
+						class="button button--secondary"
+						value="@exportUrl"
+						data-list-name="日志列表"
+						data-max-count="@DeviceStatusQueryService.MaxExportCount">导出</button>
 			</div>
 		</form>
 

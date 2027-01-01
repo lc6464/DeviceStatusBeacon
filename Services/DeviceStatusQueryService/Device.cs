@@ -4,22 +4,20 @@ namespace DeviceStatusBeacon.Services;
 
 public sealed partial class DeviceStatusQueryService {
 	/// <inheritdoc/>
-	public async Task<DeviceListData> GetDevicesAsync(ClaimsPrincipal principal, string? searchTerm, int pageNumber, int pageSize, CancellationToken cancellationToken = default) =>
-		await GetDevicesAsync(CreateQuerySessionAsync(principal), searchTerm, pageNumber, pageSize, cancellationToken);
+	public Task<DeviceListData> GetDevicesAsync(ClaimsPrincipal principal, string? searchTerm, int pageNumber, int pageSize, CancellationToken cancellationToken = default) =>
+		GetDevicesAsync(CreateQuerySessionAsync(principal), searchTerm, pageNumber, pageSize, cancellationToken);
 
 	/// <inheritdoc/>
 	public async Task<DeviceListData> GetDevicesAsync(DeviceStatusQuerySession session, string? searchTerm, int pageNumber, int pageSize, CancellationToken cancellationToken = default) {
 		// 构建当前可读取的设备范围，并应用关键字筛选
-		var deviceSearchTerm = IdentitySearchTerm.Create(searchTerm, lookupNormalizer);
-		var filteredDevices = BuildAccessibleDeviceQuery(session)
-			.WhereMatches(deviceSearchTerm);
+		var filteredDevices = BuildDeviceSearchQuery(session, searchTerm);
 
 		// 统计查询范围内的设备总量，并按实际总页数纠正页码
 		var totalCount = await filteredDevices.CountAsync(cancellationToken);
 		var pagination = PaginationData.Create(totalCount, pageNumber, pageSize, MaxDeviceQueryCount);
 
 		// 查询当前页的设备列表
-		var devices = await QueryDevicesPageAsync(
+		var devices = await QueryDeviceSliceAsync(
 			filteredDevices,
 			pagination.SkipCount,
 			pagination.PageSize,
@@ -33,25 +31,18 @@ public sealed partial class DeviceStatusQueryService {
 	}
 
 	/// <inheritdoc/>
-	public async Task<IReadOnlyCollection<DeviceSummary>> GetDeviceSliceAsync(DeviceStatusQuerySession session, string? searchTerm, int take, bool sortByNormalizedDeviceName = false, CancellationToken cancellationToken = default) {
+	public Task<List<DeviceSummary>> GetDeviceSliceAsync(DeviceStatusQuerySession session, string? searchTerm, int take, bool sortByNormalizedDeviceName = false, CancellationToken cancellationToken = default) {
 		// 标准化查询数量
 		var normalizedTake = PaginationData.NormalizePageSize(take, MaxDeviceQueryCount);
 
 		// 构建当前可读取的设备范围，并应用关键字筛选
-		var deviceSearchTerm = IdentitySearchTerm.Create(searchTerm, lookupNormalizer);
-		var filteredDevices = BuildAccessibleDeviceQuery(session)
-			.WhereMatches(deviceSearchTerm);
+		var filteredDevices = BuildDeviceSearchQuery(session, searchTerm);
 
-		return await QueryDevicesPageAsync(
-			filteredDevices,
-			0,
-			normalizedTake,
-			sortByNormalizedDeviceName,
-			cancellationToken);
+		return QueryDeviceSliceAsync(filteredDevices, 0, normalizedTake, sortByNormalizedDeviceName, cancellationToken);
 	}
 
 	/// <inheritdoc/>
-	public async Task<DeviceSummary?> GetDeviceByNameAsync(DeviceStatusQuerySession session, string deviceName, CancellationToken cancellationToken = default) {
+	public Task<DeviceSummary?> GetDeviceByNameAsync(DeviceStatusQuerySession session, string deviceName, CancellationToken cancellationToken = default) {
 		var deviceNameLookup = CreateDeviceNameLookup(deviceName);
 
 		// 构建当前可读取的设备范围，并应用设备名称筛选
@@ -59,19 +50,17 @@ public sealed partial class DeviceStatusQueryService {
 			.WhereDeviceName(deviceNameLookup);
 
 		// 显式查询单个设备
-		return await MapDevicesToSummary(filteredDevices)
-			.SingleOrDefaultAsync(cancellationToken);
+		return MapDevicesToSummary(filteredDevices).SingleOrDefaultAsync(cancellationToken);
 	}
 
 	/// <inheritdoc/>
-	public async Task<DeviceSummary?> GetDeviceByIdAsync(DeviceStatusQuerySession session, Guid deviceId, CancellationToken cancellationToken = default) {
+	public Task<DeviceSummary?> GetDeviceByIdAsync(DeviceStatusQuerySession session, Guid deviceId, CancellationToken cancellationToken = default) {
 		// 构建当前可读取的设备范围，并应用设备 ID 筛选
 		var filteredDevices = BuildAccessibleDeviceQuery(session)
 			.WhereDeviceId(deviceId);
 
 		// 显式查询单个设备
-		return await MapDevicesToSummary(filteredDevices)
-			.SingleOrDefaultAsync(cancellationToken);
+		return MapDevicesToSummary(filteredDevices).SingleOrDefaultAsync(cancellationToken);
 	}
 
 	/// <inheritdoc/>
@@ -106,36 +95,54 @@ public sealed partial class DeviceStatusQueryService {
 		return new(device, recentLogs);
 	}
 
+	/// <inheritdoc/>
+	public Task<List<DeviceSummary>> GetDevicesForExportAsync(ClaimsPrincipal principal, string? searchTerm, int count, CancellationToken cancellationToken = default) {
+		ValidateExportCount(count);
+
+		// 按设备列表顺序读取筛选结果中的前 count 台设备
+		var filteredDevices = BuildDeviceSearchQuery(CreateQuerySessionAsync(principal), searchTerm);
+
+		return QueryDeviceSliceAsync(filteredDevices, 0, count, sortByNormalizedDeviceName: false, cancellationToken);
+	}
+
 	/// <summary>
-	/// 查询设备分页数据。
+	/// 构建当前主体按关键字筛选的设备查询
 	/// </summary>
-	/// <param name="devices">已应用全部过滤的设备查询</param>
+	/// <param name="session">查询会话</param>
+	/// <param name="searchTerm">设备名称或显示名称筛选关键字</param>
+	/// <returns>已应用权限和关键字筛选的设备查询</returns>
+	private IQueryable<Device> BuildDeviceSearchQuery(DeviceStatusQuerySession session, string? searchTerm) =>
+		BuildAccessibleDeviceQuery(session).WhereMatches(IdentitySearchTerm.Create(searchTerm, lookupNormalizer));
+
+	/// <summary>
+	/// 按偏移量和数量读取设备
+	/// </summary>
+	/// <param name="filteredDevices">已应用全部过滤的设备查询</param>
 	/// <param name="skip">已经规范化的跳过数量</param>
 	/// <param name="take">已经规范化的查询数量</param>
 	/// <param name="sortByNormalizedDeviceName">是否按标准化设备名称升序排序</param>
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务，任务结果为设备列表</returns>
-	private static async Task<IReadOnlyCollection<DeviceSummary>> QueryDevicesPageAsync(
-		IQueryable<Device> devices,
+	private static Task<List<DeviceSummary>> QueryDeviceSliceAsync(
+		IQueryable<Device> filteredDevices,
 		int skip,
 		int take,
 		bool sortByNormalizedDeviceName,
 		CancellationToken cancellationToken) {
 		// 按指定方式排序、投影并执行查询
 		var orderedDevices = sortByNormalizedDeviceName
-			? devices.OrderBy(device => device.NormalizedDeviceName)
-			: devices
+			? filteredDevices.OrderBy(device => device.NormalizedDeviceName)
+			: filteredDevices
 				.OrderByDescending(device => device.LatestLogTime)
 				.ThenBy(device => device.NormalizedDeviceName);
 
-		var devicesToReturn = orderedDevices.Skip(skip).Take(take);
+		var deviceSlice = orderedDevices.Skip(skip).Take(take);
 
-		return await MapDevicesToSummary(devicesToReturn)
-			.ToListAsync(cancellationToken);
+		return MapDevicesToSummary(deviceSlice).ToListAsync(cancellationToken);
 	}
 
 	/// <summary>
-	/// 将设备查询投影为设备摘要查询。
+	/// 将设备查询投影为设备摘要查询
 	/// </summary>
 	/// <param name="devices">设备查询</param>
 	/// <returns>设备摘要查询</returns>
@@ -147,8 +154,7 @@ public sealed partial class DeviceStatusQueryService {
 			device.Enabled,
 			device.LatestLogTime,
 			device.LatestReportedAddresses,
-			device.LatestReporterRemoteAddress
-		));
+			device.LatestReporterRemoteAddress));
 
 	/// <summary>
 	/// 基于查询会话构建设备可读取范围查询。

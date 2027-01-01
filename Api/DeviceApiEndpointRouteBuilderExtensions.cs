@@ -74,5 +74,19 @@ public static class DeviceApiEndpointRouteBuilderExtensions {
 
 			return endpoints;
 		}
+
+		/// <summary>
+		/// 注册设备内部 Minimal API 端点
+		/// </summary>
+		/// <returns>当前端点构建器</returns>
+		public IEndpointRouteBuilder MapDeviceInternalApiEndpoints() {
+			endpoints.MapGet("/devices/export", DeviceApiHandlers.ExportDevicesAsync)
+				.WithTags("InternalDevices")
+				.WithRateLimit(RateLimitCategory.Read)
+				.RequireAuthorization(AuthorizationPolicyNames.InteractiveUser)
+				.WithName("ExportDevices");
+
+			return endpoints;
+		}
 	}
 }
