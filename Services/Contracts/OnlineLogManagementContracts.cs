@@ -15,7 +15,7 @@ public sealed class CreateOnlineLogCommand : IValidatableObject {
 	/// <summary>
 	/// 本次上报附带的附加消息。
 	/// </summary>
-	[StringLength(256, ErrorMessage = "提交消息长度不能超过 256 个字符。")]
+	[StringLength(CommandValidation.OnlineLogMessageMaximumLength, ErrorMessage = "提交消息长度不能超过 {1} 个字符。")]
 	public string? Message { get; init; }
 
 	/// <inheritdoc/>
@@ -38,7 +38,7 @@ public sealed class UpdateOnlineLogMessageCommand : IValidatableObject {
 	/// <summary>
 	/// 新的附加消息；传入 null 表示清空消息。
 	/// </summary>
-	[StringLength(256, ErrorMessage = "提交消息长度不能超过 256 个字符。")]
+	[StringLength(CommandValidation.OnlineLogMessageMaximumLength, ErrorMessage = "提交消息长度不能超过 {1} 个字符。")]
 	public string? Message { get; init; }
 
 	/// <inheritdoc/>

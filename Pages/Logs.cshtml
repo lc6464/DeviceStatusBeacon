@@ -1,5 +1,7 @@
 ﻿@page "/logs"
 @model DeviceStatusBeacon.Pages.LogsModel
+@using DeviceStatusBeacon.Services
+@using DeviceStatusBeacon.Services.Contracts
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
 	ViewData["Title"] = "日志查询";
@@ -25,6 +27,8 @@
 			? Url.Page("/Admin/Users/Settings", new { userName = "UserNamePlaceholder" })
 			: null,
 		Management = canManageLogs ? new {
+			MaxReportedAddresses = ReportedAddressList.MaxCount,
+			MaxMessageLength = CommandValidation.OnlineLogMessageMaximumLength,
 			CreateLogUrlTemplate = Url.RouteUrl("CreateOnlineLogByDeviceName", new { deviceName = "DeviceNamePlaceholder" }),
 			UpdateMessageUrlTemplate = Url.RouteUrl("UpdateOnlineLogMessage", logRouteValues),
 			DeleteLogUrlTemplate = Url.RouteUrl("DeleteOnlineLog", logRouteValues),

@@ -68,5 +68,5 @@ public sealed partial class DeviceStatusQueryService(DeviceStatusBeaconContext d
 	/// <returns>设备名称查找条件</returns>
 	private IdentityNameLookup CreateDeviceNameLookup(string value) =>
 		IdentityNameLookup.TryCreate(value, lookupNormalizer)
-			?? throw new DeviceStatusQueryException(StatusCodes.Status422UnprocessableEntity, "设备名称格式无效，长度应当为 4 到 64 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字");
+			?? throw new DeviceStatusQueryException(StatusCodes.Status422UnprocessableEntity, $"设备名称格式无效，长度应当为 {IdentityNameRules.MinimumLength} 到 {IdentityNameRules.MaximumLength} 个字符，只能包含字母、数字、下划线和连字符，且首尾必须是字母或数字");
 }

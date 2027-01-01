@@ -96,6 +96,24 @@ public partial class InitialCreate : Migration {
 			});
 
 		migrationBuilder.CreateTable(
+			name: "AgentProviderConfigurations",
+			columns: table => new {
+				UserId = table.Column<Guid>(type: "TEXT", nullable: false),
+				Endpoint = table.Column<string>(type: "TEXT", nullable: false),
+				Model = table.Column<string>(type: "TEXT", nullable: false),
+				ProtectedApiKey = table.Column<byte[]>(type: "BLOB", nullable: false)
+			},
+			constraints: table => {
+				table.PrimaryKey("PK_AgentProviderConfigurations", x => x.UserId);
+				table.ForeignKey(
+					name: "FK_AgentProviderConfigurations_AspNetUsers_UserId",
+					column: x => x.UserId,
+					principalTable: "AspNetUsers",
+					principalColumn: "Id",
+					onDelete: ReferentialAction.Cascade);
+			});
+
+		migrationBuilder.CreateTable(
 			name: "ApiCredentials",
 			columns: table => new {
 				ApiCredentialId = table.Column<Guid>(type: "TEXT", nullable: false),
@@ -394,6 +412,9 @@ public partial class InitialCreate : Migration {
 	/// <inheritdoc />
 	protected override void Down(MigrationBuilder migrationBuilder) {
 		DropTriggers(migrationBuilder);
+
+		migrationBuilder.DropTable(
+			name: "AgentProviderConfigurations");
 
 		migrationBuilder.DropTable(
 			name: "ApiCredentialDevice");

@@ -1,6 +1,7 @@
 ﻿@page "/agent"
 @model DeviceStatusBeacon.Pages.AgentModel
 @using DeviceStatusBeacon.Services
+@using DeviceStatusBeacon.Services.Contracts
 @inject Microsoft.AspNetCore.Antiforgery.IAntiforgery Antiforgery
 @{
 	ViewData["Title"] = "智能分析";
@@ -9,24 +10,28 @@
 	var agentOptions = new {
 		ApplicationPath = Request.PathBase.HasValue ? Request.PathBase.Value : "/",
 		UserId = User.GetAuthenticatedPrincipalInfo().PrincipalId,
+		Model.SavedProvider,
 		Api = new {
-			AgentApiUrl = Url.RouteUrl("AgentChat"),
+			ProviderUrl = Url.RouteUrl("GetAgentProvider"),
+			ChatUrl = Url.RouteUrl("AgentChat"),
 			RequestVerificationToken = Antiforgery.GetAndStoreTokens(HttpContext).RequestToken
 		},
-		MaxRounds = AgentChatService.MaxConversationRounds,
+		MaxRounds = AgentService.MaxConversationRounds,
 		HistoryLimits = new {
-			AgentChatService.MaxHistoryMessages,
-			AgentChatService.MaxHistoryCharacters
+			AgentService.MaxHistoryMessages,
+			AgentService.MaxHistoryCharacters
 		},
-		AgentChatService.ToolDisplayNames
+		AgentService.ToolDisplayNames
 	};
 }
 
 @section HeadStyles {
+	<link rel="stylesheet" href="~/css/components/dialog.css" asp-append-version="true" />
 	<link rel="stylesheet" href="~/css/pages/agent.css" asp-append-version="true" />
 }
 
 @section HeadModulePreloads {
+	<link rel="modulepreload" href="~/js/components/confirm-dialog.js" />
 	<link rel="modulepreload" href="~/js/components/date-time.js" />
 	<link rel="modulepreload" href="~/js/components/dom.js" />
 	<link rel="modulepreload" href="~/js/components/problem-details.js" />
@@ -68,21 +73,42 @@
 		<aside>
 			<details id="agent-provider" class="panel" open>
 				<summary>模型设置</summary>
-				<div>
+				<div id="agent-saved-provider" hidden>
+					<dl>
+						<dt>接口地址</dt>
+						<dd></dd>
+						<dt>模型名称</dt>
+						<dd></dd>
+						<dt>API Key</dt>
+						<dd>服务器已保存</dd>
+					</dl>
+					<p class="subtext">使用服务器中保存的与本账号绑定的模型设置信息，以请求发送时实际值为准。</p>
+				</div>
+				<fieldset disabled hidden>
 					<div class="field">
 						<label for="agent-endpoint" class="field__label">接口地址</label>
-						<input id="agent-endpoint" type="url" class="field__input" placeholder="https://api.deepseek.com" autocomplete="off" required />
+						<input id="agent-endpoint" type="url" class="field__input" placeholder="https://api.deepseek.com"
+							   pattern="[Hh][Tt][Tt][Pp][Ss]?://.+" title="请输入 HTTP 或 HTTPS 地址"
+							   maxlength="@AgentProviderSettings.MaxEndpointLength" autocomplete="off" required />
 					</div>
 					<div class="field">
 						<label for="agent-model" class="field__label">模型名称</label>
-						<input id="agent-model" class="field__input" placeholder="填写服务商提供的模型名称" autocomplete="off" pattern=".*\S.*" required />
+						<input id="agent-model" class="field__input" placeholder="填写服务商提供的模型名称"
+							   maxlength="@AgentProviderSettings.MaxModelLength" autocomplete="off" pattern=".*\S.*" required />
 					</div>
 					<div class="field">
 						<label for="agent-api-key" class="field__label">API Key</label>
-						<input id="agent-api-key" class="field__input" type="password" autocomplete="off" pattern=".*\S.*" required />
+						<input id="agent-api-key" class="field__input" type="password" placeholder="填写服务商提供的 API Key"
+							   maxlength="@AgentProviderSettings.MaxApiKeyLength" autocomplete="off" pattern=".*\S.*" required />
 					</div>
-					<div class="subtext">API Key 仅保存在当前标签页，更换接口地址不会清除 API Key，请在发送前核对密钥是否适用于新地址。</div>
+					<div class="subtext">配置暂存于当前标签页，保存到账号后可跨设备使用，更换接口地址后，请核对 API Key。</div>
+				</fieldset>
+				<div class="agent-controls">
+					<button type="button" id="agent-switch-provider" class="agent-action" disabled>使用已保存配置</button>
+					<button type="button" id="agent-save-provider" class="agent-action" disabled>保存到账号</button>
+					<button type="button" id="agent-delete-provider" class="agent-action agent-delete" hidden>删除已保存配置</button>
 				</div>
+				<div class="agent-error" role="alert" hidden></div>
 			</details>
 
 			<details class="panel" open>
@@ -114,7 +140,7 @@
 				<textarea id="agent-message"
 						  class="field__input"
 						  rows="3"
-						  maxlength="@AgentChatService.MaxQuestionCharacters"
+						  maxlength="@AgentService.MaxQuestionCharacters"
 						  placeholder="输入问题，按 Enter 发送，Shift + Enter 换行"
 						  disabled></textarea>
 				<div class="agent-controls">

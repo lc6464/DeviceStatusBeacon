@@ -18,6 +18,19 @@ public static class AgentApiEndpointRouteBuilderExtensions {
 				.RequireAuthorization(AuthorizationPolicyNames.InteractiveDeviceManagement)
 				.WithTags("InternalAgent");
 
+			var provider = group.MapGroup("/provider");
+			provider.MapGet("", AgentApiHandlers.GetProviderAsync)
+				.WithRateLimit(RateLimitCategory.Read)
+				.WithName("GetAgentProvider");
+
+			provider.MapPut("", AgentApiHandlers.SaveProviderAsync)
+				.WithRateLimit(RateLimitCategory.ManagementWrite)
+				.WithName("SaveAgentProvider");
+
+			provider.MapDelete("", AgentApiHandlers.DeleteProviderAsync)
+				.WithRateLimit(RateLimitCategory.ManagementWrite)
+				.WithName("DeleteAgentProvider");
+
 			group.MapPost("/chat", AgentApiHandlers.ChatAsync)
 				.WithRateLimit(RateLimitCategory.AgentChat)
 				.WithName("AgentChat");

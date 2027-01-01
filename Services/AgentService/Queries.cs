@@ -2,7 +2,7 @@
 
 namespace DeviceStatusBeacon.Services;
 
-public sealed partial class AgentChatService {
+public sealed partial class AgentService {
 	/// <summary>
 	/// 查询系统概览及近期活动样本
 	/// </summary>

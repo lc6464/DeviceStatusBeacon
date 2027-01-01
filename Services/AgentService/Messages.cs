@@ -2,7 +2,7 @@
 
 namespace DeviceStatusBeacon.Services;
 
-public sealed partial class AgentChatService {
+public sealed partial class AgentService {
 	/// <summary>
 	/// 单次提问的字符数上限
 	/// </summary>
@@ -65,11 +65,11 @@ public sealed partial class AgentChatService {
 	/// <returns>系统指令、历史消息及本轮用户问题</returns>
 	private static List<JsonElement> CreateMessages(AgentChatRequest request, DateTimeOffset receivedAt) {
 		if (string.IsNullOrWhiteSpace(request.Text) || request.Text.Length > MaxQuestionCharacters) {
-			throw new AgentChatException(StatusCodes.Status422UnprocessableEntity, $"请输入不超过 {MaxQuestionCharacters} 个字符的问题。");
+			throw new AgentException(StatusCodes.Status422UnprocessableEntity, $"请输入不超过 {MaxQuestionCharacters} 个字符的问题。");
 		}
 		if (request.History is null || request.History.Count > MaxHistoryMessages
 			|| request.History.Sum(message => message.GetRawText().Length) > MaxHistoryCharacters) {
-			throw new AgentChatException(StatusCodes.Status422UnprocessableEntity, "对话历史缺失或过长，请新建会话后重试。");
+			throw new AgentException(StatusCodes.Status422UnprocessableEntity, "对话历史缺失或过长，请新建会话后重试。");
 		}
 
 		// 检查历史中的问答顺序及工具配对，不执行历史消息中记录的工具调用
@@ -136,12 +136,12 @@ public sealed partial class AgentChatService {
 					break;
 			}
 
-			throw new AgentChatException(StatusCodes.Status422UnprocessableEntity, "历史消息顺序或内容无效。");
+			throw new AgentException(StatusCodes.Status422UnprocessableEntity, "历史消息顺序或内容无效。");
 		}
 
 		// 仅接受空历史或以最终回答结束的完整对话
 		if (state != HistoryState.AwaitingUser) {
-			throw new AgentChatException(StatusCodes.Status422UnprocessableEntity, "历史对话缺少最终回答。");
+			throw new AgentException(StatusCodes.Status422UnprocessableEntity, "历史对话缺少最终回答。");
 		}
 	}
 
@@ -156,7 +156,7 @@ public sealed partial class AgentChatService {
 			return [];
 		}
 		if (calls.ValueKind != JsonValueKind.Array || calls.GetArrayLength() > MaxToolCallsPerBatch) {
-			throw new AgentChatException(statusCode, "工具调用列表无效或单批调用次数超限。");
+			throw new AgentException(statusCode, "工具调用列表无效或单批调用次数超限。");
 		}
 
 		// 先检查整批调用，防止已执行部分查询后才发现无法关联结果
@@ -167,7 +167,7 @@ public sealed partial class AgentChatService {
 				|| GetString(call, "type") != "function" || !call.TryGetProperty("function", out var function)
 				|| GetString(function, "name") is not { Length: > 0 } name
 				|| GetString(function, "arguments") is not string arguments) {
-				throw new AgentChatException(statusCode, "工具调用格式无效或调用 ID 重复。");
+				throw new AgentException(statusCode, "工具调用格式无效或调用 ID 重复。");
 			}
 
 			batch.Add(new(id, name, arguments));

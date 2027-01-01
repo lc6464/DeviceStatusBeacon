@@ -14,6 +14,27 @@ namespace DeviceStatusBeacon.Migrations {
 #pragma warning disable 612, 618
 			modelBuilder.HasAnnotation("ProductVersion", "10.0.9");
 
+			modelBuilder.Entity("DeviceStatusBeacon.Database.AgentProviderConfiguration", b => {
+				b.Property<Guid>("UserId")
+					.HasColumnType("TEXT");
+
+				b.Property<string>("Endpoint")
+					.IsRequired()
+					.HasColumnType("TEXT");
+
+				b.Property<string>("Model")
+					.IsRequired()
+					.HasColumnType("TEXT");
+
+				b.Property<byte[]>("ProtectedApiKey")
+					.IsRequired()
+					.HasColumnType("BLOB");
+
+				b.HasKey("UserId");
+
+				b.ToTable("AgentProviderConfigurations");
+			});
+
 			modelBuilder.Entity("DeviceStatusBeacon.Database.ApiCredential", b => {
 				b.Property<Guid>("ApiCredentialId")
 					.ValueGeneratedOnAdd()
@@ -448,6 +469,16 @@ namespace DeviceStatusBeacon.Migrations {
 				b.ToTable("AspNetUserTokens", (string)null);
 			});
 
+			modelBuilder.Entity("DeviceStatusBeacon.Database.AgentProviderConfiguration", b => {
+				b.HasOne("DeviceStatusBeacon.Database.User", "User")
+					.WithOne("AgentProviderConfiguration")
+					.HasForeignKey("DeviceStatusBeacon.Database.AgentProviderConfiguration", "UserId")
+					.OnDelete(DeleteBehavior.Cascade)
+					.IsRequired();
+
+				b.Navigation("User");
+			});
+
 			modelBuilder.Entity("DeviceStatusBeacon.Database.ApiCredential", b => {
 				b.HasOne("DeviceStatusBeacon.Database.User", "User")
 					.WithMany("ApiCredentials")
@@ -583,6 +614,8 @@ namespace DeviceStatusBeacon.Migrations {
 			});
 
 			modelBuilder.Entity("DeviceStatusBeacon.Database.User", b => {
+				b.Navigation("AgentProviderConfiguration");
+
 				b.Navigation("ApiCredentials");
 
 				b.Navigation("AuthorizedDeviceLinks");

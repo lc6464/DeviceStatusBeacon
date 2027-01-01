@@ -14,7 +14,7 @@
 }
 
 .agent-layout>aside,
-#agent-provider>div,
+:where(#agent-provider>fieldset),
 #agent-session-list,
 #agent-chat,
 .agent-message,
@@ -45,8 +45,31 @@
     font-weight: 600;
 }
 
-#agent-provider>div {
-    margin-top: var(--space-lg);
+#agent-provider>fieldset,
+#agent-saved-provider dl {
+    margin: var(--space-lg) 0 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+
+#agent-provider dt {
+    color: var(--color-fg-muted);
+    font-size: 0.875rem;
+}
+
+#agent-provider dd {
+    overflow-wrap: anywhere;
+    margin: var(--space-xs) 0 var(--space-md);
+}
+
+#agent-provider .agent-controls {
+    flex-wrap: wrap;
+    margin-bottom: 0;
+}
+
+#agent-provider .agent-error {
+    margin-top: var(--space-md);
 }
 
 .agent-controls,
@@ -281,7 +304,7 @@ p.agent-damaged,
 }
 
 .agent-tools,
-:where(#agent-session-notice) {
+#agent-session-notice {
     padding: var(--space-md) var(--space-lg);
     background: var(--color-canvas-inset);
     border: var(--border-width) solid var(--color-border-muted);

@@ -111,9 +111,9 @@ public sealed class DeviceAdministrationException(int statusCode, string message
 }
 
 /// <summary>
-/// 智能分析对话异常
+/// 智能分析异常
 /// </summary>
 /// <param name="statusCode">HTTP 状态码</param>
 /// <param name="message">错误信息</param>
-public sealed class AgentChatException(int statusCode, string message)
+public sealed class AgentException(int statusCode, string message)
 	: ServiceException(statusCode, "智能分析失败", message);

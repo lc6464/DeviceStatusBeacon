@@ -2,7 +2,7 @@
 
 namespace DeviceStatusBeacon.Services;
 
-public sealed partial class AgentChatService {
+public sealed partial class AgentService {
 	/// <summary>
 	/// 查询工具定义
 	/// </summary>
@@ -24,7 +24,7 @@ public sealed partial class AgentChatService {
 	/// <summary>
 	/// 初始化模型工具定义和页面显示名称
 	/// </summary>
-	static AgentChatService() {
+	static AgentService() {
 		ToolDefinition[] definitions = [
 			GetSystemOverviewArguments.Definition,
 			ListDevicesArguments.Definition,

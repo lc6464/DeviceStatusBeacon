@@ -98,3 +98,34 @@ public class OnlineLog {
 	/// <remarks>此实体由 EF Core 管理</remarks>
 	public Device Device { get; set; } = null!;
 }
+
+/// <summary>
+/// 用户保存的智能分析模型配置
+/// </summary>
+public class AgentProviderConfiguration {
+	/// <summary>
+	/// 所属用户 ID
+	/// </summary>
+	public Guid UserId { get; set; }
+
+	/// <summary>
+	/// 该模型配置所属的用户
+	/// </summary>
+	/// <remarks>此实体由 EF Core 管理</remarks>
+	public User User { get; set; } = null!;
+
+	/// <summary>
+	/// 模型服务接口地址
+	/// </summary>
+	public required string Endpoint { get; set; }
+
+	/// <summary>
+	/// 模型名称
+	/// </summary>
+	public required string Model { get; set; }
+
+	/// <summary>
+	/// 受保护的模型服务密钥
+	/// </summary>
+	public required byte[] ProtectedApiKey { get; set; }
+}

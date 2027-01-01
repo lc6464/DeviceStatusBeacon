@@ -80,6 +80,13 @@ public static class PrincipalExtensions {
 				&& identity.AuthenticationType == AuthenticationSchemeNames.IdentityCookie);
 
 		/// <summary>
+		/// 获取当前登录用户的 ID
+		/// </summary>
+		/// <returns>用户 ID，主体不是用户或缺少有效 ID 时返回 null</returns>
+		public Guid? GetAuthenticatedUserId() =>
+			principal.GetAuthenticatedPrincipalInfo() is (PrincipalKind.User, var userId, _) ? userId : null;
+
+		/// <summary>
 		/// 获取当前已认证主体的业务类型、主体 ID 与管理角色
 		/// </summary>
 		/// <returns>当前已认证主体的业务类型、主体 ID 与管理角色</returns>

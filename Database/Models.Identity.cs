@@ -21,6 +21,12 @@ public class User : IdentityUser<Guid> {
 	public ICollection<ApiCredential> ApiCredentials { get; } = [];
 
 	/// <summary>
+	/// 该用户保存的智能分析模型配置
+	/// </summary>
+	/// <remarks>此实体由 EF Core 管理</remarks>
+	public AgentProviderConfiguration? AgentProviderConfiguration { get; set; }
+
+	/// <summary>
 	/// 该用户有权限查询的设备列表，仅适用于具有 <see cref="PrincipalRole.LimitedQuery"/> 角色的用户
 	/// </summary>
 	/// <remarks>此集合由 EF Core 管理</remarks>

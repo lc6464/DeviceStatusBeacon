@@ -6,7 +6,7 @@ using DeviceStatusBeacon.Json;
 
 namespace DeviceStatusBeacon.Services;
 
-public sealed partial class AgentChatService {
+public sealed partial class AgentService {
 	/// <summary>
 	/// 工具参数与结果的 JSON 配置
 	/// </summary>

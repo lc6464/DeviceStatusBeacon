@@ -16,8 +16,6 @@ public sealed partial class AccountSettingsService(
 	/// <param name="principal">当前登录主体</param>
 	/// <returns>当前用户 ID</returns>
 	private static Guid GetCurrentUserId(ClaimsPrincipal principal) =>
-		principal.GetAuthenticatedPrincipalInfo() switch {
-			(PrincipalKind.User, Guid userId, _) => userId,
-			_ => throw new AccountSettingsException(StatusCodes.Status401Unauthorized, "当前用户未登录")
-		};
+		principal.GetAuthenticatedUserId()
+			?? throw new AccountSettingsException(StatusCodes.Status401Unauthorized, "当前用户未登录");
 }

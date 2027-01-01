@@ -1,81 +1,102 @@
-/** @import { AgentStorageKeys } from "./options.js" */
+import { hasContentType, readProblemMessage } from "../../components/problem-details.js";
+import { api, storageKeys } from "./options.js";
 
-/** @typedef {{endpoint: string, model: string, apiKey: string}} Provider 单次请求使用的模型配置 */
+/** @typedef {{endpoint: string, model: string}} AgentProviderInfo 账号中保存的接口地址和模型名称 */
+/** @typedef {AgentProviderInfo & {apiKey: string}} AgentProviderSettings 手动填写的完整模型配置 */
 
 /**
- * 读取并解析浏览器中保存的 JSON 配置
- * @param {Storage} storage 浏览器存储区域
- * @param {string} name 配置键名
- * @returns {Record<string, string>|null} 保存的配置字段，缺失或读取失败时返回 null
+ * 读取当前标签页保存的整组配置
+ * @returns {AgentProviderSettings|null} 手动填写的配置，未保存或内容无效时返回 null
  */
-function readStoredConfig(storage, name) {
+export function loadTemporarySettings() {
     try {
-        const value = storage.getItem(name);
-        return value == null ? null : JSON.parse(value);
+        const value = sessionStorage.getItem(storageKeys.providerSettings);
+        if (value == null) {
+            return null;
+        }
+        const settings = JSON.parse(value);
+        return typeof settings?.endpoint === "string" && typeof settings.model === "string" && typeof settings.apiKey === "string"
+            ? settings : null;
     } catch {
         return null;
     }
 }
 
-/** 管理本地模型配置和当前账号的临时密钥 */
-export class AgentProviderStorage {
-    /** 当前登录用户的标识 */
-    #userId;
-    /** 当前应用的存储键 */
-    #storageKeys;
-
-    /**
-     * 绑定当前登录用户的模型设置
-     * @param {string} userId 当前用户 ID
-     * @param {AgentStorageKeys} storageKeys 当前应用的存储键
-     */
-    constructor(userId, storageKeys) {
-        this.#userId = userId;
-        this.#storageKeys = storageKeys;
+/**
+ * 暂存手动填写的模型配置，输入全部清空时移除暂存记录
+ * @param {AgentProviderSettings} settings 手动填写的模型配置
+ * @returns {boolean} 是否已暂存或清除配置
+ */
+export function saveTemporarySettings(settings) {
+    if (settings.endpoint === "" && settings.model === "" && settings.apiKey === "") {
+        return clearTemporarySettings();
     }
-
-    /**
-     * 读取模型配置和当前标签页的密钥
-     * @returns {Provider} 模型配置及当前账号的密钥
-     */
-    load() {
-        // 从本地配置恢复接口和模型，缺少配置时使用默认值
-        const config = readStoredConfig(localStorage, this.#storageKeys.provider);
-        const endpoint = config?.endpoint ?? "https://api.deepseek.com";
-        const model = config?.model ?? "deepseek-flash";
-
-        // 仅恢复当前账号的密钥，切换账号后清除原有记录
-        const secret = readStoredConfig(sessionStorage, this.#storageKeys.apiKey);
-        if (secret != null && secret.userId === this.#userId) {
-            return { endpoint, model, apiKey: secret.apiKey };
-        }
-        sessionStorage.removeItem(this.#storageKeys.apiKey);
-        return { endpoint, model, apiKey: "" };
+    try {
+        sessionStorage.setItem(storageKeys.providerSettings, JSON.stringify(settings));
+        return true;
+    } catch {
+        return false;
     }
+}
 
-    /**
-     * 保存接口地址和模型名称
-     * @param {string} endpoint 接口地址
-     * @param {string} model 模型名称
-     */
-    saveProvider(endpoint, model) {
-        // 两项都清空时删除配置，下次加载恢复默认值
-        if (endpoint === "" && model === "") {
-            localStorage.removeItem(this.#storageKeys.provider);
-            return;
-        }
-        localStorage.setItem(this.#storageKeys.provider, JSON.stringify({ endpoint, model }));
+/**
+ * 清除当前标签页暂存的模型配置
+ * @returns {boolean} 是否已清除暂存配置
+ */
+export function clearTemporarySettings() {
+    try {
+        sessionStorage.removeItem(storageKeys.providerSettings);
+        return true;
+    } catch {
+        return false;
     }
+}
 
-    /**
-     * 保存当前账号的临时密钥，留空时移除
-     * @param {string} apiKey 模型服务密钥
-     */
-    saveApiKey(apiKey) {
-        if (apiKey === "") {
-            sessionStorage.removeItem(this.#storageKeys.apiKey);
-        } else {
-            sessionStorage.setItem(this.#storageKeys.apiKey, JSON.stringify({ userId: this.#userId, apiKey }));
-        }
+/**
+ * 重新读取当前账号保存的配置
+ * @returns {Promise<AgentProviderInfo>} 账号保存的接口地址和模型名称
+ */
+export async function getSavedInfo() {
+    const response = await fetch(api.providerUrl);
+    return readProviderInfo(response);
+}
+
+/**
+ * 将手动填写的配置保存到当前账号
+ * @param {AgentProviderSettings} settings 手动填写的配置
+ * @returns {Promise<AgentProviderInfo>} 保存后的接口地址和模型名称
+ */
+export async function saveSettings(settings) {
+    const response = await fetch(api.providerUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", RequestVerificationToken: api.requestVerificationToken },
+        body: JSON.stringify(settings)
+    });
+    return readProviderInfo(response);
+}
+
+/**
+ * 删除当前账号保存的模型配置
+ * @returns {Promise<void>} 配置已删除或不存在时完成
+ */
+export async function deleteSettings() {
+    const response = await fetch(api.providerUrl, {
+        method: "DELETE",
+        headers: { RequestVerificationToken: api.requestVerificationToken }
+    });
+    if (response.status !== 204) {
+        throw new Error(await readProblemMessage(response, "删除模型配置失败，请稍后重试。"));
     }
+}
+
+/**
+ * 解析读取或保存配置后返回的公开字段
+ * @param {Response} response 模型配置响应
+ * @returns {Promise<AgentProviderInfo>} 服务端确认的配置
+ */
+async function readProviderInfo(response) {
+    if (!response.ok || !hasContentType(response, "application/json")) {
+        throw new Error(await readProblemMessage(response, "模型配置操作失败，请稍后重试。"));
+    }
+    return response.json();
 }

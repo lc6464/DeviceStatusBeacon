@@ -1,24 +1,37 @@
+/** @import { AgentProviderOptions } from "./agent/chat.js" */
+
 import { getErrorMessage } from "../components/problem-details.js";
-import { requestRound } from "./agent/chat.js";
+import { requestRound, SavedProviderMissingError } from "./agent/chat.js";
 import { AgentComposer } from "./agent/composer.js";
 import { AgentDraftWriter } from "./agent/drafts.js";
-import { api, historyLimits, maxRounds, storageKeys, userId } from "./agent/options.js";
+import { api, historyLimits, maxRounds, savedProvider, storageKeys } from "./agent/options.js";
 import { AgentRoundPreview } from "./agent/preview.js";
 import { AgentProviderForm } from "./agent/provider-form.js";
-import { AgentProviderStorage } from "./agent/provider-storage.js";
 import { getHistory } from "./agent/round.js";
 import { AgentSessionManager, getSessionTitle, supportsSessionLocks } from "./agent/session-manager.js";
 import { AgentSessionStore } from "./agent/session-store.js";
 import { AgentSessionView } from "./agent/session-view.js";
 
 // 绑定模型设置、会话列表和消息输入区的控件
-const providerForm = new AgentProviderForm(new AgentProviderStorage(userId, storageKeys));
+const providerForm = new AgentProviderForm(isBusy => composer.setProviderBusy(isBusy));
 const composer = new AgentComposer({
     onInput: () => draftWriter.scheduleSave(sessionManager.activeSession.sessionSummary, composer.text, composer.isEditingLastRound),
     onCancelEdit: () => replaceDraft(""),
     onSubmit: async () => {
-        await runSessionOperation(submitQuestion);
-        // 校验失败时保留模型设置面板内的焦点，校验成功时聚焦输入区
+        // 在将输入框设为只读之前先校验并取得本轮配置
+        const providerOptions = providerForm.prepareProviderOptions();
+        if (providerOptions == null) {
+            return;
+        }
+
+        // 提交期间将模型设置面板置为只读
+        providerForm.setReadOnly(true);
+        try {
+            await runSessionOperation(() => submitQuestion(providerOptions));
+        } finally {
+            providerForm.setReadOnly(false);
+        }
+        // 保留用户在模型设置面板内的焦点
         if (!providerForm.panel.contains(document.activeElement)) {
             composer.focus();
         }
@@ -41,9 +54,9 @@ const compactLayout = matchMedia("(max-width: 52em)");
 let sessionManager = null;
 /** @type {AgentDraftWriter|null} 数据库打开后可用的草稿写入调度器 */
 let draftWriter = null;
-/** @type {AbortController|null} 仅在本轮请求期间有效 */
+/** @type {AbortController|null} 当前对话请求的取消控制器 */
 let requestController = null;
-/** 是否正在执行会话操作，包括等待模型回答和保存结果 */
+/** 是否正在执行会话操作 */
 let isBusy = false;
 
 /**
@@ -73,7 +86,6 @@ async function runSessionOperation(operation) {
 
 /** 根据会话容量、完整性和请求进度更新页面控件 */
 function updateControls() {
-    providerForm.panel.inert = isBusy;
     sessionView.updateSessionControls(sessionManager, isBusy, requestController?.signal);
 }
 
@@ -194,13 +206,12 @@ async function handleRequestInterruption(wasStopped, error) {
     }
 }
 
-/** 提交当前问题，在完整回答写入历史前保留预览 */
-async function submitQuestion() {
-    const provider = providerForm.prepare();
-    if (provider == null) {
-        return;
-    }
-
+/**
+ * 提交当前问题，在完整回答写入历史前保留预览
+ * @param {AgentProviderOptions} providerOptions 本轮对话的模型配置
+ * @returns {Promise<void>} 本轮请求及结果处理结束后完成
+ */
+async function submitQuestion(providerOptions) {
     // 编辑重发时排除原末轮，历史超限或问题写入失败时保留原输入
     const { loadedRounds } = sessionManager.activeSession;
     const history = getHistory(composer.isEditingLastRound ? loadedRounds.slice(0, -1) : loadedRounds, historyLimits);
@@ -219,10 +230,14 @@ async function submitQuestion() {
     composer.focus(compactLayout.matches);
     let completedRound;
     try {
-        completedRound = await requestRound(api, provider, history, pendingQuestion.text, signal, roundPreview);
+        completedRound = await requestRound(api, providerOptions, history, pendingQuestion.text, signal, roundPreview);
         signal.throwIfAborted();
     } catch (error) {
         await finishChatRequest();
+        // 账号中已无保存的配置时切回手动填写，原问题沿用中断恢复流程
+        if (error instanceof SavedProviderMissingError) {
+            providerForm.switchToManualInput();
+        }
         await handleRequestInterruption(signal.aborted, error);
         return;
     }
@@ -274,7 +289,7 @@ void runSessionOperation(async () => {
         document.getElementById("agent-lock-warning").hidden = false;
     }
     // 恢复模型设置，未填写密钥时展开面板
-    providerForm.load();
+    providerForm.initialize(savedProvider);
 
     // 为会话与草稿绑定同一个数据库连接
     const sessionStore = await AgentSessionStore.open(storageKeys.sessions, maxRounds);

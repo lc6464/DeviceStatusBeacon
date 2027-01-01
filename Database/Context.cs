@@ -37,6 +37,11 @@ public class DeviceStatusBeaconContext(DbContextOptions<DeviceStatusBeaconContex
 	/// </summary>
 	public DbSet<SettingInDb> Settings { get; set; }
 
+	/// <summary>
+	/// 用户的智能分析模型配置
+	/// </summary>
+	public DbSet<AgentProviderConfiguration> AgentProviderConfigurations { get; set; }
+
 	/// <inheritdoc/>
 	protected override void OnModelCreating(ModelBuilder modelBuilder) {
 		base.OnModelCreating(modelBuilder);
@@ -44,6 +49,15 @@ public class DeviceStatusBeaconContext(DbContextOptions<DeviceStatusBeaconContex
 		modelBuilder.Entity<OnlineLog>(ConfigureOnlineLog);
 		modelBuilder.Entity<ApiCredential>(ConfigureApiCredential);
 		modelBuilder.Entity<UserRole>(ConfigureUserRole);
+
+		// 配置账号的智能分析模型配置为一对一关系，使用 UserId 作为主键和外键，级联删除
+		modelBuilder.Entity<AgentProviderConfiguration>(providerBuilder => {
+			providerBuilder.HasKey(provider => provider.UserId);
+			providerBuilder.HasOne(provider => provider.User)
+				.WithOne(user => user.AgentProviderConfiguration)
+				.HasForeignKey<AgentProviderConfiguration>(provider => provider.UserId)
+				.OnDelete(DeleteBehavior.Cascade);
+		});
 
 		// 配置 User 实体：为可选显示名称增加数据库层面的基础格式兜底
 		modelBuilder.Entity<User>(userBuilder => userBuilder.ToTable(tableBuilder =>

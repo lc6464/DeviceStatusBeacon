@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Security.Claims;
+using System.Text.Json;
 
 namespace DeviceStatusBeacon.Api;
 
@@ -7,16 +8,65 @@ namespace DeviceStatusBeacon.Api;
 /// </summary>
 internal static class AgentApiHandlers {
 	/// <summary>
+	/// 获取当前账号的模型配置
+	/// </summary>
+	/// <param name="context">当前 HTTP 上下文</param>
+	/// <param name="agentService">智能分析服务</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>不含密钥的配置或配置不存在的错误响应</returns>
+	public static async Task<IResult> GetProviderAsync(
+		HttpContext context,
+		AgentService agentService,
+		CancellationToken cancellationToken) {
+		var provider = await agentService.GetProviderInfoAsync(context.User, cancellationToken);
+		return provider is null
+			? ApiProblemResults.CreateProblem(context, StatusCodes.Status404NotFound, "模型配置不存在", "当前账号尚未保存模型配置。")
+			: Results.Ok(provider);
+	}
+
+	/// <summary>
+	/// 将模型配置保存到当前账号
+	/// </summary>
+	/// <param name="principal">当前登录主体</param>
+	/// <param name="settings">完整模型配置</param>
+	/// <param name="agentService">智能分析服务</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>保存后的接口地址和模型名称</returns>
+	public static async Task<IResult> SaveProviderAsync(
+		ClaimsPrincipal principal,
+		AgentProviderSettings settings,
+		AgentService agentService,
+		CancellationToken cancellationToken) {
+		var (provider, created) = await agentService.SetProviderAsync(principal, settings, cancellationToken);
+		return created ? Results.CreatedAtRoute("GetAgentProvider", value: provider) : Results.Ok(provider);
+	}
+
+	/// <summary>
+	/// 删除当前账号的模型配置
+	/// </summary>
+	/// <param name="principal">当前登录主体</param>
+	/// <param name="agentService">智能分析服务</param>
+	/// <param name="cancellationToken">取消令牌</param>
+	/// <returns>删除完成后的空响应</returns>
+	public static async Task<IResult> DeleteProviderAsync(
+		ClaimsPrincipal principal,
+		AgentService agentService,
+		CancellationToken cancellationToken) {
+		await agentService.DeleteProviderAsync(principal, cancellationToken);
+		return Results.NoContent();
+	}
+
+	/// <summary>
 	/// 接收用户问题并按行返回本轮对话事件
 	/// </summary>
 	/// <param name="context">当前 HTTP 上下文</param>
-	/// <param name="agentChatService">智能分析对话服务</param>
+	/// <param name="agentService">智能分析服务</param>
 	/// <param name="loggerFactory">日志工厂</param>
 	/// <param name="cancellationToken">请求取消令牌</param>
 	/// <returns>对话事件流或统一错误响应</returns>
 	public static async Task<IResult> ChatAsync(
 		HttpContext context,
-		AgentChatService agentChatService,
+		AgentService agentService,
 		ILoggerFactory loggerFactory,
 		CancellationToken cancellationToken) {
 		// 在读取历史消息前记录接收时间，页面和模型使用同一个时间值
@@ -41,7 +91,7 @@ internal static class AgentApiHandlers {
 
 		string error;
 		try {
-			var result = await agentChatService.ChatAsync(
+			var result = await agentService.ChatAsync(
 				context.User,
 				request,
 				receivedAt,
@@ -55,7 +105,7 @@ internal static class AgentApiHandlers {
 			return Results.Empty;
 		} catch (OperationCanceledException) {
 			error = "本轮分析超时，请稍后重试。";
-		} catch (AgentChatException e) {
+		} catch (ServiceException e) {
 			if (!context.Response.HasStarted) {
 				return ApiProblemResults.FromServiceException(context, e);
 			}

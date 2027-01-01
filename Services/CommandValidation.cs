@@ -3,16 +3,21 @@
 namespace DeviceStatusBeacon.Services;
 
 /// <summary>
-/// 服务层命令校验辅助方法。
+/// 服务层命令校验辅助方法
 /// </summary>
 public static class CommandValidation {
 	/// <summary>
-	/// 显示名称最大长度。
+	/// 显示名称最大长度
 	/// </summary>
 	public const int DisplayNameMaximumLength = 64;
 
 	/// <summary>
-	/// 校验命令对象。
+	/// 在线日志提交消息的最大长度
+	/// </summary>
+	public const int OnlineLogMessageMaximumLength = 256;
+
+	/// <summary>
+	/// 校验命令对象
 	/// </summary>
 	/// <typeparam name="TException">校验失败时抛出的异常类型</typeparam>
 	/// <param name="command">命令对象</param>
@@ -29,7 +34,7 @@ public static class CommandValidation {
 	}
 
 	/// <summary>
-	/// 校验可选显示名称。
+	/// 校验可选显示名称
 	/// </summary>
 	/// <param name="displayName">显示名称</param>
 	/// <param name="memberName">成员名称</param>
@@ -46,7 +51,7 @@ public static class CommandValidation {
 	}
 
 	/// <summary>
-	/// 校验必填显示名称。
+	/// 校验必填显示名称
 	/// </summary>
 	/// <param name="displayName">显示名称</param>
 	/// <param name="memberName">成员名称</param>
@@ -64,7 +69,7 @@ public static class CommandValidation {
 	}
 
 	/// <summary>
-	/// 校验非 null 显示名称。
+	/// 校验非 null 显示名称
 	/// </summary>
 	/// <param name="displayName">显示名称</param>
 	/// <param name="memberName">成员名称</param>

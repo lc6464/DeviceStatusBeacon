@@ -14,6 +14,8 @@ const userNamePlaceholder = "UserNamePlaceholder";
 
 /**
  * @typedef {object} LogManagement 日志管理配置
+ * @property {number} maxReportedAddresses 单次上报的最大地址数量
+ * @property {number} maxMessageLength 提交消息的最大长度
  * @property {string} createLogUrlTemplate 模拟提交地址模板
  * @property {string} updateMessageUrlTemplate 修改消息地址模板
  * @property {string} deleteLogUrlTemplate 删除日志地址模板
@@ -121,7 +123,7 @@ function openSimulatedLogDialog() {
         className: "field__input",
         attributes: {
             rows: 4,
-            placeholder: "最多 16 个，逗号或换行分隔\n192.168.1.10, 10.0.0.5"
+            placeholder: `最多 ${management.maxReportedAddresses} 个，逗号或换行分隔\n192.168.1.10, 10.0.0.5`
         }
     });
 
@@ -130,7 +132,7 @@ function openSimulatedLogDialog() {
         className: "field__input",
         attributes: {
             rows: 4,
-            maxlength: 256,
+            maxlength: management.maxMessageLength,
             placeholder: "可选"
         }
     });
@@ -213,8 +215,8 @@ async function submitSimulatedLog({
         return;
     }
 
-    if (reportedAddresses.length > 16) {
-        errorElement.textContent = "上报地址不能超过 16 个。";
+    if (reportedAddresses.length > management.maxReportedAddresses) {
+        errorElement.textContent = `上报地址不能超过 ${management.maxReportedAddresses} 个。`;
         return;
     }
 
@@ -510,7 +512,7 @@ function openEditMessageDialog(logId, onlineLog, onUpdated) {
         className: "field__input",
         attributes: {
             rows: 5,
-            maxlength: 256,
+            maxlength: management.maxMessageLength,
             placeholder: originalMessage === "" ? "留空将删除消息" : originalMessage
         }
     });

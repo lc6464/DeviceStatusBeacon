@@ -18,6 +18,7 @@ public static class CustomServiceCollectionExtensions {
 		public IServiceCollection AddCustomServices() {
 			services.AddHostedService<AuthenticationMaintenanceService>()
 				.AddSingleton<DataProtectorV1>()
+				.AddSingleton<AgentProtector>()
 				.AddSingleton<NonceReplayProtectionService>()
 				.AddSingleton<SecurityServiceV1>()
 				.AddScoped<IDeviceStatusQueryService, DeviceStatusQueryService>()
@@ -25,10 +26,11 @@ public static class CustomServiceCollectionExtensions {
 				.AddScoped<IAccessAdministrationService, AccessAdministrationService>()
 				.AddScoped<IAccessAdministrationQueryService, AccessAdministrationQueryService>()
 				.AddScoped<AccountSettingsService>()
+				.AddScoped<AgentService>()
 				.AddScoped<OnlineLogManagementService>();
 
 			// 限制单次模型请求的耗时和响应大小，避免在内存中缓冲过大的回答
-			services.AddHttpClient<AgentChatService>(client => {
+			services.AddHttpClient(nameof(AgentService), client => {
 				client.Timeout = TimeSpan.FromMinutes(2);
 				client.MaxResponseContentBufferSize = 8 * 1024 * 1024;
 			})
@@ -38,7 +40,8 @@ public static class CustomServiceCollectionExtensions {
 					UseCookies = false
 				})
 				// 关闭模型客户端的请求日志，防止记录用户提供的完整地址
-				.RemoveAllLoggers();
+				.RemoveAllLoggers()
+				.AddAsKeyed();
 			return services;
 		}
 

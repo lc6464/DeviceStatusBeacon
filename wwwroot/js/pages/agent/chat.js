@@ -1,29 +1,32 @@
+/** @import { AgentApiOptions } from "./options.js" */
 /** @import { AgentRoundPreview } from "./preview.js" */
-/** @import { Provider } from "./provider-storage.js" */
+/** @import { AgentProviderSettings } from "./provider-storage.js" */
 /** @import { CompletedRound, ModelMessage, ToolExecution } from "./round.js" */
 
 import { hasContentType, readProblemMessage } from "../../components/problem-details.js";
 import { isValidRound } from "./round.js";
 
+/** 当前账号缺少已保存模型配置的错误 */
+export class SavedProviderMissingError extends Error { }
+
 /**
- * @typedef {object} AgentApiOptions 对话接口配置
- * @property {string} agentApiUrl 对话接口地址
- * @property {string} requestVerificationToken 请求防伪令牌
+ * @typedef {{useSavedProvider: true} | {useSavedProvider: false, provider: AgentProviderSettings}} AgentProviderOptions
+ * 本轮对话的模型配置选项
  */
 
 /**
  * 发送对话请求并从响应流中解析工具进度和完整问答
- * @param {AgentApiOptions} api 对话接口地址和防伪令牌
- * @param {Provider} provider 本次请求使用的模型配置
+ * @param {AgentApiOptions} api 智能分析接口配置
+ * @param {AgentProviderOptions} providerOptions 本次请求使用的模型配置
  * @param {ModelMessage[]} history 按原始顺序排列的历史消息
  * @param {string} userText 本轮提问原文
  * @param {AbortSignal} signal 本次请求的取消信号
  * @param {AgentRoundPreview} roundPreview 本轮的模型和工具进度
  * @returns {Promise<CompletedRound>} 已通过消息顺序和工具配对校验的完整轮次
  */
-export async function requestRound(api, provider, history, userText, signal, roundPreview) {
+export async function requestRound(api, providerOptions, history, userText, signal, roundPreview) {
     // 向服务端发送请求，预期按 NDJSON 流式返回状态、工具调用和最终回答
-    const response = await fetch(api.agentApiUrl, {
+    const response = await fetch(api.chatUrl, {
         method: "POST",
         credentials: "same-origin",
         headers: {
@@ -31,9 +34,15 @@ export async function requestRound(api, provider, history, userText, signal, rou
             "Content-Type": "application/json",
             RequestVerificationToken: api.requestVerificationToken
         },
-        body: JSON.stringify({ provider, history, text: userText }),
+        body: JSON.stringify({ ...providerOptions, history, text: userText }),
         signal
     });
+
+    // 对话接口在开始事件流前用 409 表示当前账号没有已保存的模型配置
+    // 模型服务返回的错误通过事件流传递，不影响当前配置模式
+    if (providerOptions.useSavedProvider && response.status === 409 && hasContentType(response, "application/problem+json")) {
+        throw new SavedProviderMissingError(await readProblemMessage(response, "当前账号没有已保存的模型配置，请核对接口地址和模型名称并填写 API Key。"));
+    }
 
     // 检查响应状态和内容类型，确保是可解析的 NDJSON 流
     if (!response.ok || response.body == null || !hasContentType(response, "application/x-ndjson")) {
@@ -89,7 +98,7 @@ export async function requestRound(api, provider, history, userText, signal, rou
     const completedRound = {
         userText,
         toolExecutions,
-        model: provider.model, // 记录本次请求指定的模型名称
+        model: donePayload?.model,
         modelMessages: donePayload?.messages,
         receivedAt: donePayload?.receivedAt,
         completedAt: donePayload?.completedAt

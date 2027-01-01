@@ -14,6 +14,8 @@ export class AgentComposer {
     #isEditingLastRound = false;
     /** 会话状态是否允许提交非空问题 */
     #canSubmit = false;
+    /** 是否正在读取或修改账号配置 */
+    #isProviderBusy = false;
     /** 输入法是否仍在组合文字 */
     #isComposing = false;
 
@@ -103,9 +105,18 @@ export class AgentComposer {
         }
     }
 
-    /** 根据会话状态、输入法组合状态和输入内容更新发送按钮的可用性 */
+    /**
+     * 读写账号配置时暂停发送，保留草稿输入和编辑操作
+     * @param {boolean} isBusy 是否正在读写账号配置
+     */
+    setProviderBusy(isBusy) {
+        this.#isProviderBusy = isBusy;
+        this.#updateSubmitButtonState();
+    }
+
+    /** 根据会话状态、配置操作、输入法组合状态和输入内容更新发送按钮的可用性 */
     #updateSubmitButtonState() {
-        this.#submitButton.disabled = !this.#canSubmit || this.#isComposing || this.text.trim() === "";
+        this.#submitButton.disabled = !this.#canSubmit || this.#isProviderBusy || this.#isComposing || this.text.trim() === "";
     }
 
     /**

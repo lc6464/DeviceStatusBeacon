@@ -3,12 +3,7 @@ using System.Text.Json;
 
 namespace DeviceStatusBeacon.Services;
 
-/// <summary>
-/// 智能分析对话服务
-/// </summary>
-/// <param name="httpClient">模型服务 HTTP 客户端</param>
-/// <param name="queryService">设备状态查询服务</param>
-public sealed partial class AgentChatService(HttpClient httpClient, IDeviceStatusQueryService queryService) {
+public sealed partial class AgentService {
 	/// <summary>
 	/// 每轮对话允许的工具调用批次数上限
 	/// </summary>
@@ -69,7 +64,7 @@ public sealed partial class AgentChatService(HttpClient httpClient, IDeviceStatu
 		CancellationToken cancellationToken = default) {
 
 		// 校验配置与历史后再报告进度，便于接口在开始响应前返回请求错误
-		var provider = ValidateProvider(request.Provider);
+		var provider = await GetProviderAsync(principal, request, cancellationToken);
 		var messages = CreateMessages(request, receivedAt);
 		var session = queryService.CreateQuerySessionAsync(principal);
 
@@ -103,16 +98,16 @@ public sealed partial class AgentChatService(HttpClient httpClient, IDeviceStatu
 			if (calls.Count == 0) {
 				// 没有工具调用时返回本轮对话结果
 				if (string.IsNullOrWhiteSpace(GetString(message, "content"))) {
-					throw new AgentChatException(StatusCodes.Status502BadGateway, "模型未返回有效回答。");
+					throw new AgentException(StatusCodes.Status502BadGateway, "模型未返回有效回答。");
 				}
 
 				// 只返回本轮新增的消息，保留用户问题中的原始时间与模型的扩展字段
-				return new(messages[roundStartIndex..], receivedAt, DateTimeOffset.UtcNow);
+				return new(messages[roundStartIndex..], receivedAt, DateTimeOffset.UtcNow, provider.Model);
 			}
 
 			// 检查是否到了工具调用批次上限，避免模型无限循环调用工具
 			if (final) {
-				throw new AgentChatException(StatusCodes.Status502BadGateway, "已达到工具调用上限，模型未给出最终回答。");
+				throw new AgentException(StatusCodes.Status502BadGateway, "已达到工具调用上限，模型未给出最终回答。");
 			}
 
 			// 在同一个查询会话中依次执行本批工具，避免并发访问当前数据库上下文
@@ -143,7 +138,7 @@ public sealed partial class AgentChatService(HttpClient httpClient, IDeviceStatu
 		void AppendMessage(JsonElement message) {
 			roundCharacterCount += message.GetRawText().Length;
 			if (roundCharacterCount > MaxRoundCharacters) {
-				throw new AgentChatException(StatusCodes.Status422UnprocessableEntity, "本轮数据过多，请缩小查询范围。");
+				throw new AgentException(StatusCodes.Status422UnprocessableEntity, "本轮数据过多，请缩小查询范围。");
 			}
 			messages.Add(message);
 		}
