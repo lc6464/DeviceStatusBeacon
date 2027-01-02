@@ -65,12 +65,6 @@ public class LogsModel(IDeviceStatusQueryService deviceStatusQueryService) : Pag
 	public PaginationData Pagination => PageData.Pagination;
 
 	/// <summary>
-	/// 每页数量选项
-	/// </summary>
-	public int[] PageSizeOptions =>
-		field ??= PageSizeOptionHelper.Create([20, 50, 100], Pagination.PageSize);
-
-	/// <summary>
 	/// 处理日志总览页加载
 	/// </summary>
 	/// <param name="cancellationToken">取消令牌</param>
@@ -80,7 +74,7 @@ public class LogsModel(IDeviceStatusQueryService deviceStatusQueryService) : Pag
 			return BadRequest();
 		}
 
-		var session = deviceStatusQueryService.CreateQuerySessionAsync(User);
+		var session = deviceStatusQueryService.CreateQuerySession(User);
 		try {
 			PageData = await deviceStatusQueryService.GetLogsAsync(
 				session,
@@ -96,7 +90,7 @@ public class LogsModel(IDeviceStatusQueryService deviceStatusQueryService) : Pag
 			ErrorMessage = e.Message;
 			PageData = new(
 				session.ToData(),
-				PaginationData.Create(0, 1, PageSize, DeviceStatusQueryService.MaxLogQueryCount),
+				PaginationData.CreateEmpty(PageSize, DeviceStatusQueryService.MaxLogQueryCount),
 				[]);
 			Response.StatusCode = e.StatusCode;
 			return Page();

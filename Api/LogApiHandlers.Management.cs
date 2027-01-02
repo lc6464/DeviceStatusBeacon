@@ -23,7 +23,7 @@ internal static partial class LogApiHandlers {
 		IDeviceStatusQueryService deviceStatusQueryService,
 		OnlineLogManagementService onlineLogManagementService,
 		CancellationToken cancellationToken) {
-		var session = deviceStatusQueryService.CreateQuerySessionAsync(context.User);
+		var session = deviceStatusQueryService.CreateQuerySession(context.User);
 		var device = await deviceStatusQueryService.GetDeviceByNameAsync(session, deviceName, cancellationToken);
 		if (device is null) {
 			return ApiProblemResults.DeviceNotFound(context);

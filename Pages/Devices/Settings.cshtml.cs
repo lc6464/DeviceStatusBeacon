@@ -82,7 +82,7 @@ public class SettingsModel(
 	/// <returns>一个表示异步操作的任务</returns>
 	[RateLimit(RateLimitCategory.Read)]
 	public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken) {
-		var session = deviceStatusQueryService.CreateQuerySessionAsync(User);
+		var session = deviceStatusQueryService.CreateQuerySession(User);
 
 		var device = await deviceStatusQueryService.GetDeviceByNameAsync(session, DeviceName, cancellationToken);
 		if (device is null) {
@@ -191,7 +191,7 @@ public class SettingsModel(
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	public async Task<IActionResult> OnPostDeleteAsync(CancellationToken cancellationToken) {
-		var session = deviceStatusQueryService.CreateQuerySessionAsync(User);
+		var session = deviceStatusQueryService.CreateQuerySession(User);
 
 		var device = await deviceStatusQueryService.GetDeviceByNameAsync(session, DeviceName, cancellationToken);
 		if (device is null) {

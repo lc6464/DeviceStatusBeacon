@@ -38,7 +38,7 @@ public class DetailsModel(IDeviceStatusQueryService deviceStatusQueryService) : 
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>一个表示异步操作的任务</returns>
 	public async Task<IActionResult> OnGetAsync(CancellationToken cancellationToken) {
-		var session = deviceStatusQueryService.CreateQuerySessionAsync(User);
+		var session = deviceStatusQueryService.CreateQuerySession(User);
 		Session = session.ToData();
 
 		var deviceDetails = await deviceStatusQueryService.GetDeviceDetailsByNameAsync(

@@ -62,7 +62,6 @@ public sealed partial class AccessAdministrationQueryService {
 				credential.UserId,
 				credential.User.UserName ?? string.Empty,
 				credential.User.DisplayName,
-				credential.User.UserRoles.Select(userRole => userRole.Role.Name).SingleOrDefault(),
 				credential.AuthorizedDeviceLinks.Count))
 			.ToListAsync(cancellationToken);
 }

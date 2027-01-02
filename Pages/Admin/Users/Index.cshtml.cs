@@ -54,12 +54,6 @@ public class IndexModel(IAccessAdministrationQueryService accessAdministrationQu
 	public PaginationData Pagination => PageData.Pagination;
 
 	/// <summary>
-	/// 每页数量选项
-	/// </summary>
-	public int[] PageSizeOptions =>
-		field ??= PageSizeOptionHelper.Create([10, 20, 50], Pagination.PageSize);
-
-	/// <summary>
 	/// 处理用户列表页加载
 	/// </summary>
 	/// <param name="cancellationToken">取消令牌</param>

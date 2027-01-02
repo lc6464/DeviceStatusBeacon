@@ -161,7 +161,7 @@ public sealed partial class AgentService {
 		string name,
 		string displayName,
 		string description,
-		params (string Name, object Schema, bool Required)[] parameters) {
+		params ReadOnlySpan<(string Name, object Schema, bool Required)> parameters) {
 		// 按 Web JSON 命名规则生成参数名和必填列表
 		Dictionary<string, object> properties = [];
 		List<string> required = [];

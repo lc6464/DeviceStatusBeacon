@@ -86,9 +86,15 @@ public sealed record AccessUserSummary(
 	int ApiCredentialCount
 ) {
 	/// <summary>
-	/// 用户角色。
+	/// 用户角色名称
 	/// </summary>
-	public PrincipalRole? Role => field ?? (PrincipalRole.TryParseOrNull(RoleName, out field) ? field : null);
+	public string? RoleName { get; } = RoleName;
+
+	/// <summary>
+	/// 用户角色
+	/// </summary>
+	internal PrincipalRole? Role { get; } =
+		PrincipalRole.TryParse(RoleName, out var role) ? role : null;
 }
 
 /// <summary>
@@ -101,7 +107,6 @@ public sealed record AccessUserSummary(
 /// <param name="OwnerUserId">所属用户 ID</param>
 /// <param name="OwnerUserName">所属用户名</param>
 /// <param name="OwnerDisplayName">所属用户显示名称</param>
-/// <param name="OwnerRoleName">所属用户角色名称</param>
 /// <param name="AuthorizedDeviceCount">授权设备数量</param>
 public sealed record AccessApiCredentialSummary(
 	Guid ApiCredentialId,
@@ -111,11 +116,5 @@ public sealed record AccessApiCredentialSummary(
 	Guid OwnerUserId,
 	string OwnerUserName,
 	string? OwnerDisplayName,
-	string? OwnerRoleName,
 	int AuthorizedDeviceCount
-) {
-	/// <summary>
-	/// 所属用户角色。
-	/// </summary>
-	public PrincipalRole? OwnerRole => field ?? (PrincipalRole.TryParseOrNull(OwnerRoleName, out field) ? field : null);
-}
+);

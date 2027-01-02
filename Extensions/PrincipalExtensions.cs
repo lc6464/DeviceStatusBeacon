@@ -1,5 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
-using System.Security.Claims;
+﻿using System.Security.Claims;
 
 namespace DeviceStatusBeacon.Extensions;
 
@@ -7,22 +6,6 @@ namespace DeviceStatusBeacon.Extensions;
 /// 为主体类型、角色和当前登录主体提供扩展方法
 /// </summary>
 public static class PrincipalExtensions {
-	/// <summary>
-	/// 为 <see cref="PrincipalKind"/> 提供主体类型相关的扩展方法组
-	/// </summary>
-	/// <param name="kind">主体类型</param>
-	extension(PrincipalKind kind) {
-		/// <summary>
-		/// 获取主体类型名称
-		/// </summary>
-		/// <remarks>
-		/// 在查询结果投影中调用此方法，由应用程序转换枚举名称，避免 EF Core 生成 SQL CASE 表达式。
-		/// 在 EF Core 表达式树之外的场景中请直接使用 <see cref="Enum.ToString()"/> 方法获取枚举名称。
-		/// </remarks>
-		/// <returns>主体类型名称</returns>
-		public string GetName() => kind.ToString();
-	}
-
 	/// <summary>
 	/// 为 <see cref="PrincipalRole"/> 值提供权限语义判断相关的扩展方法组
 	/// </summary>
@@ -197,18 +180,6 @@ public static class PrincipalExtensions {
 			if (!result) {
 				role = default;
 			}
-			return result;
-		}
-
-		/// <summary>
-		/// 尝试将字符串解析为已定义的主体角色
-		/// </summary>
-		/// <param name="roleString">角色字符串</param>
-		/// <param name="role">解析得到的主体角色</param>
-		/// <returns>如果字符串能解析为已定义的主体角色，则返回 true；否则返回 false</returns>
-		public static bool TryParseOrNull(string? roleString, [NotNullWhen(true)] out PrincipalRole? role) {
-			var result = TryParse(roleString, out var parsedRole);
-			role = result ? parsedRole : null;
 			return result;
 		}
 	}

@@ -65,7 +65,7 @@
 			<div class="field">
 				<label for="device-page-size" class="field__label">每页数量</label>
 				<select id="device-page-size" name="pageSize" class="field__input">
-					@foreach (var option in Model.PageSizeOptions) {
+					@foreach (var option in Model.PageData.GetPageSizeOptions()) {
 						<option value="@option" selected="@(pagination.PageSize == option)">@option</option>
 					}
 				</select>

@@ -58,8 +58,7 @@ public class SettingsModel(
 	/// <summary>
 	/// 处理当前账号设置页加载
 	/// </summary>
-	public void OnGet() =>
-		Session = deviceStatusQueryService.CreateQuerySessionAsync(User).ToData();
+	public void OnGet() => Session = deviceStatusQueryService.CreateQuerySession(User).ToData();
 
 	/// <summary>
 	/// 处理当前用户显示名称更新

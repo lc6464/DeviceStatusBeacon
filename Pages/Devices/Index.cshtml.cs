@@ -42,12 +42,6 @@ public class IndexModel(IDeviceStatusQueryService deviceStatusQueryService) : Pa
 	public PaginationData Pagination => PageData.Pagination;
 
 	/// <summary>
-	/// 每页数量选项
-	/// </summary>
-	public int[] PageSizeOptions =>
-		field ??= PageSizeOptionHelper.Create([10, 20, 50], Pagination.PageSize);
-
-	/// <summary>
 	/// 成功提示
 	/// </summary>
 	[TempData]

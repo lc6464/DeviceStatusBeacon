@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Text.Json.Serialization;
 
 namespace DeviceStatusBeacon.Services.Contracts;
 
@@ -189,7 +190,7 @@ public sealed record DeviceSummary(
 /// <param name="LogTime">日志时间</param>
 /// <param name="ReportedAddresses">上报地址</param>
 /// <param name="ReporterRemoteAddress">上报来源地址</param>
-/// <param name="SubmitterKind">日志提交主体类型</param>
+/// <param name="SubmitterKindValue">日志提交主体类型</param>
 /// <param name="SubmittedByUserId">代提交用户 ID 或代提交 API 凭据所属用户 ID</param>
 /// <param name="SubmittedByUserName">代提交用户名或代提交 API 凭据所属用户名</param>
 /// <param name="SubmittedByUserDisplayName">代提交用户显示名称或代提交 API 凭据所属用户显示名称</param>
@@ -202,9 +203,14 @@ public sealed record OnlineLogData(
 	DateTime LogTime,
 	IReadOnlyCollection<IPAddress> ReportedAddresses,
 	IPAddress? ReporterRemoteAddress,
-	string SubmitterKind,
+	[property: JsonIgnore] PrincipalKind SubmitterKindValue,
 	Guid? SubmittedByUserId,
 	string? SubmittedByUserName,
 	string? SubmittedByUserDisplayName,
 	string? Message
-);
+) {
+	/// <summary>
+	/// 日志提交主体类型名称
+	/// </summary>
+	public string SubmitterKind => SubmitterKindValue.ToString();
+}

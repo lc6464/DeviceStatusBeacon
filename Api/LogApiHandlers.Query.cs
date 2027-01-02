@@ -51,7 +51,7 @@ internal static partial class LogApiHandlers {
 	/// <param name="from">开始时间，包含此时间</param>
 	/// <param name="to">结束时间，不包含此时间</param>
 	/// <returns>日志列表 CSV 文件响应</returns>
-	public static async Task<IResult> ExportLogsAsync(
+	public static Task<IResult> ExportLogsAsync(
 		HttpContext context,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		int count,
@@ -60,10 +60,10 @@ internal static partial class LogApiHandlers {
 		bool exact = false,
 		DateTimeOffset? from = null,
 		DateTimeOffset? to = null) {
-		var logs = await deviceStatusQueryService.GetLogsForExportAsync(
-			context.User, device, exact, from, to, count, cancellationToken);
+		var logs = deviceStatusQueryService.GetLogsForExport(
+			context.User, device, exact, from, to, count);
 
-		return ApiCsvResults.FromLogs(logs);
+		return ApiCsvResults.FromLogsAsync(logs, cancellationToken);
 	}
 
 	/// <summary>

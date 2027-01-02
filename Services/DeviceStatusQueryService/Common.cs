@@ -4,31 +4,31 @@ using Microsoft.AspNetCore.Identity;
 namespace DeviceStatusBeacon.Services;
 
 /// <summary>
-/// 设备状态查询服务。
+/// 设备状态查询服务
 /// </summary>
 public sealed partial class DeviceStatusQueryService(DeviceStatusBeaconContext dbContext, ILookupNormalizer lookupNormalizer) : IDeviceStatusQueryService {
 	/// <summary>
-	/// 首页摘要中展示的设备数量。
+	/// Dashboard 摘要中展示的设备数量
 	/// </summary>
 	private const int DashboardDeviceActivityCount = 8;
 
 	/// <summary>
-	/// Dashboard 中“近期活跃设备”统计使用的时间窗口（小时）。
+	/// Dashboard 中“近期活跃设备”统计使用的时间窗口（小时）
 	/// </summary>
 	private const int DashboardRecentActiveWindowHours = 24;
 
 	/// <summary>
-	/// 设备查询允许的最大分页大小。
+	/// 设备分页和定量查询的最大条目数
 	/// </summary>
 	private const int MaxDeviceQueryCount = 50;
 
 	/// <summary>
-	/// 日志查询允许的最大分页大小。
+	/// 日志分页和定量查询的最大条目数
 	/// </summary>
 	internal const int MaxLogQueryCount = 100;
 
 	/// <summary>
-	/// 单设备详情中返回的最近日志数量。
+	/// 单设备详情中返回的最近日志数量
 	/// </summary>
 	private const int DeviceDetailsRecentLogCount = 5;
 
@@ -38,7 +38,7 @@ public sealed partial class DeviceStatusQueryService(DeviceStatusBeaconContext d
 	internal const int MaxExportCount = 10_000;
 
 	/// <inheritdoc/>
-	public DeviceStatusQuerySession CreateQuerySessionAsync(ClaimsPrincipal principal) {
+	public DeviceStatusQuerySession CreateQuerySession(ClaimsPrincipal principal) {
 		var (principalKind, principalId, role) = principal.GetAuthenticatedPrincipalInfo();
 		var queryPrincipalKind = principalKind switch {
 			PrincipalKind.User => DeviceStatusQueryPrincipalKind.User,
@@ -67,7 +67,7 @@ public sealed partial class DeviceStatusQueryService(DeviceStatusBeaconContext d
 			Role: PrincipalRole.Administrator);
 
 	/// <summary>
-	/// 创建设备名称查找条件。
+	/// 创建设备名称查找条件
 	/// </summary>
 	/// <param name="deviceName">原始设备名称</param>
 	/// <returns>设备名称查找条件</returns>

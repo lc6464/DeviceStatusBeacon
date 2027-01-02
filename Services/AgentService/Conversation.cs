@@ -66,7 +66,7 @@ public sealed partial class AgentService {
 		// 校验配置与历史后再报告进度，便于接口在开始响应前返回请求错误
 		var provider = await GetProviderAsync(principal, request, cancellationToken);
 		var messages = CreateMessages(request, receivedAt);
-		var session = queryService.CreateQuerySessionAsync(principal);
+		var session = queryService.CreateQuerySession(principal);
 
 		// 记录本轮用户消息的索引，从这条消息开始统计字符数并返回本轮对话
 		var roundStartIndex = messages.Count - 1;

@@ -143,7 +143,7 @@ public static partial class ConsoleDispatcher {
 			return 3;
 		}
 
-		var logs = await deviceStatusQueryService.GetLogsByDeviceNameAsync(deviceStatusQuerySession, name, count);
+		var logs = await deviceStatusQueryService.GetLogSliceByDeviceNameAsync(deviceStatusQuerySession, name, count);
 
 		return PrintListWithHeader(
 			logs,

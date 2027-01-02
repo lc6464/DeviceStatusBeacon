@@ -39,16 +39,16 @@ internal static partial class DeviceApiHandlers {
 	/// <param name="cancellationToken">取消令牌</param>
 	/// <param name="q">设备名称或显示名称筛选关键字</param>
 	/// <returns>设备列表 CSV 文件响应</returns>
-	public static async Task<IResult> ExportDevicesAsync(
+	public static Task<IResult> ExportDevicesAsync(
 		HttpContext context,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		int count,
 		CancellationToken cancellationToken,
 		string? q = null) {
-		var devices = await deviceStatusQueryService.GetDevicesForExportAsync(
-			context.User, q, count, cancellationToken);
+		var devices = deviceStatusQueryService.GetDevicesForExport(
+			context.User, q, count);
 
-		return ApiCsvResults.FromDevices(devices);
+		return ApiCsvResults.FromDevicesAsync(devices, cancellationToken);
 	}
 
 	/// <summary>
@@ -64,7 +64,7 @@ internal static partial class DeviceApiHandlers {
 		[FromRoute] Guid deviceId,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken) {
-		var session = deviceStatusQueryService.CreateQuerySessionAsync(context.User);
+		var session = deviceStatusQueryService.CreateQuerySession(context.User);
 		var deviceDetails = await deviceStatusQueryService.GetDeviceDetailsByIdAsync(
 			session,
 			deviceId,
@@ -86,7 +86,7 @@ internal static partial class DeviceApiHandlers {
 		[FromRoute] string deviceName,
 		IDeviceStatusQueryService deviceStatusQueryService,
 		CancellationToken cancellationToken) {
-		var session = deviceStatusQueryService.CreateQuerySessionAsync(context.User);
+		var session = deviceStatusQueryService.CreateQuerySession(context.User);
 		var deviceDetails = await deviceStatusQueryService.GetDeviceDetailsByNameAsync(
 			session,
 			deviceName,

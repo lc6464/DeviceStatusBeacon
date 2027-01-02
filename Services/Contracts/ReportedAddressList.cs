@@ -38,9 +38,10 @@ public sealed class ReportedAddressList {
 			return new(addresses, $"上报地址数量必须在 1 到 {MaxCount} 个之间。");
 		}
 
-		HashSet<IPAddress> uniqueAddresses = [];
-		foreach (var address in addresses) {
-			if (!uniqueAddresses.Add(address)) {
+		// 逐个检查当前地址是否已在前面的上报地址中出现
+		for (var index = 1; index < addresses.Count; index++) {
+			var address = addresses[index];
+			if (addresses.IndexOf(address, 0, index) >= 0) {
 				return new(addresses, $"上报地址 {address} 重复，请检查地址列表。");
 			}
 		}

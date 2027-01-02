@@ -16,15 +16,16 @@ internal static class ApiCsvResults {
 	/// 创建设备列表的 CSV 文件响应
 	/// </summary>
 	/// <param name="devices">按列表顺序排列的设备</param>
+	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>设备列表 CSV 文件响应</returns>
-	public static IResult FromDevices(IReadOnlyCollection<DeviceSummary> devices) {
+	public static async Task<IResult> FromDevicesAsync(IAsyncEnumerable<DeviceSummary> devices, CancellationToken cancellationToken) {
 		MemoryStream stream = new();
 
 		// 使用带作用域的 using 语句确保 StreamWriter 在写入完成后刷新并释放
 		using (var writer = stream.CreateCsvWriter(
 			"设备名称", "显示名称", "状态", "最近上报时间（UTC）", "最近地址", "来源地址")) {
 			// 每台设备写入一行，最近一次上报的全部地址合并到同一列
-			foreach (var device in devices) {
+			await foreach (var device in devices.WithCancellation(cancellationToken)) {
 				writer.WriteRow(
 					device.DeviceName,
 					device.DisplayName,
@@ -44,20 +45,21 @@ internal static class ApiCsvResults {
 	/// 创建日志列表的 CSV 文件响应
 	/// </summary>
 	/// <param name="logs">按列表顺序排列的日志</param>
+	/// <param name="cancellationToken">取消令牌</param>
 	/// <returns>日志列表 CSV 文件响应</returns>
-	public static IResult FromLogs(IReadOnlyCollection<OnlineLogData> logs) {
+	public static async Task<IResult> FromLogsAsync(IAsyncEnumerable<OnlineLogData> logs, CancellationToken cancellationToken) {
 		MemoryStream stream = new();
 
 		// 使用带作用域的 using 语句确保 StreamWriter 在写入完成后刷新并释放
 		using (var writer = stream.CreateCsvWriter(
 			"日志 ID", "设备名称", "设备显示名称", "上报时间（UTC）", "上报地址", "来源地址", "消息", "提交来源", "代提交用户名", "代提交用户显示名称")) {
 			// 每条日志写入一行，提交来源与代提交用户信息分列记录
-			foreach (var log in logs) {
+			await foreach (var log in logs.WithCancellation(cancellationToken)) {
 				// 根据提交者类型确定提交来源和代提交用户名
-				var (submitterKindText, submittedByUserName) = log.SubmitterKind switch {
-					nameof(PrincipalKind.Device) => ("设备自身", null),
-					nameof(PrincipalKind.User) => ("用户代提交", log.SubmittedByUserName ?? "<代提交用户已被删除>"),
-					nameof(PrincipalKind.ApiCredential) => ("API 凭据代提交", log.SubmittedByUserName ?? "<凭据关联用户已被删除>"),
+				var (submitterKindText, submittedByUserName) = log.SubmitterKindValue switch {
+					PrincipalKind.Device => ("设备自身", null),
+					PrincipalKind.User => ("用户代提交", log.SubmittedByUserName ?? "<代提交用户已被删除>"),
+					PrincipalKind.ApiCredential => ("API 凭据代提交", log.SubmittedByUserName ?? "<凭据关联用户已被删除>"),
 					_ => ("未知", log.SubmittedByUserName)
 				};
 

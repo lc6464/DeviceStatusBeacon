@@ -80,6 +80,15 @@ public sealed record PaginationData {
 	}
 
 	/// <summary>
+	/// 创建空结果的分页数据
+	/// </summary>
+	/// <param name="pageSize">请求的每页数量</param>
+	/// <param name="maxPageSize">允许的每页最大数量</param>
+	/// <returns>空结果的第一页分页数据</returns>
+	internal static PaginationData CreateEmpty(int pageSize, int maxPageSize) =>
+		new(0, 1, NormalizePageSize(pageSize, maxPageSize));
+
+	/// <summary>
 	/// 根据数据总数和每页数量计算总页数
 	/// </summary>
 	/// <param name="totalCount">数据总数</param>
