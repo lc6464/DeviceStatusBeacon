@@ -3,7 +3,7 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
-namespace DeviceStatusBeacon.Security;
+namespace DeviceStatusBeacon.Security.Signature;
 
 /// <inheritdoc/>
 public class AuthenticationHandlerV1(IOptionsMonitor<AuthenticationSchemeOptions> options,

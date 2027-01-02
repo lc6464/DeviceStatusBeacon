@@ -1,4 +1,4 @@
-﻿namespace DeviceStatusBeacon.Api;
+﻿namespace DeviceStatusBeacon.Api.ApiCredentials;
 
 /// <summary>
 /// API 凭据管理内部端点注册扩展方法

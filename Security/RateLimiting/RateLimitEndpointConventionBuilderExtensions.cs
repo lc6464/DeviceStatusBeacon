@@ -1,4 +1,4 @@
-﻿namespace DeviceStatusBeacon.Extensions;
+﻿namespace DeviceStatusBeacon.Security.RateLimiting;
 
 /// <summary>
 /// 请求限流使用的端点分类

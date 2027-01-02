@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 
-namespace DeviceStatusBeacon.Api;
+namespace DeviceStatusBeacon.Api.Logs;
 
 /// <summary>
 /// Log 相关 Minimal API 处理逻辑

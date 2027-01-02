@@ -2,7 +2,7 @@
 using System.Security.Cryptography;
 using System.Text;
 
-namespace DeviceStatusBeacon.Security;
+namespace DeviceStatusBeacon.Security.Signature;
 
 /// <summary>
 /// 计算和验证 V1 鉴权签名，提供鉴权头解析及密钥生成所需的公共方法

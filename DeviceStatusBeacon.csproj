@@ -20,6 +20,8 @@
 		<Using Include="DeviceStatusBeacon.Database" />
 		<Using Include="DeviceStatusBeacon.Extensions" />
 		<Using Include="DeviceStatusBeacon.Security" />
+		<Using Include="DeviceStatusBeacon.Security.RateLimiting" />
+		<Using Include="DeviceStatusBeacon.Security.Signature" />
 		<Using Include="DeviceStatusBeacon.Services" />
 		<Using Include="DeviceStatusBeacon.Services.Contracts" />
 		<Using Include="DeviceStatusBeacon.Services.Interfaces" />

@@ -1,7 +1,7 @@
 ﻿using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.DataProtection;
 
-namespace DeviceStatusBeacon.Security;
+namespace DeviceStatusBeacon.Security.Signature;
 
 /// <summary>
 /// 通过 ASP.NET Core 数据保护 API 保护和解密 V1 鉴权密钥

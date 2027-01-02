@@ -1,6 +1,6 @@
 ﻿using System.Security.Claims;
 
-namespace DeviceStatusBeacon.Extensions;
+namespace DeviceStatusBeacon.Security;
 
 /// <summary>
 /// 为主体类型、角色和当前登录主体提供扩展方法
@@ -151,18 +151,6 @@ public static class PrincipalExtensions {
 				PrincipalQueryScope.Limited => "部分设备",
 				_ => "未知权限"
 			};
-	}
-
-	/// <summary>
-	/// 为 <see cref="TEnum"/> 提供枚举值定义判定的扩展方法组
-	/// </summary>
-	/// <param name="value">当前要判定是否为已定义枚举值的枚举实例</param>
-	extension<TEnum>(TEnum value) where TEnum : struct, Enum {
-		/// <summary>
-		/// 判断当前枚举值是否为已定义的枚举值
-		/// </summary>
-		/// <returns>如果当前枚举值已定义，则返回 true；否则返回 false</returns>
-		public bool IsDefined() => Enum.IsDefined(value);
 	}
 
 	/// <summary>

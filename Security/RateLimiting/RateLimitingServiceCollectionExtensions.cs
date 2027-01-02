@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.AspNetCore.Mvc.RazorPages.Infrastructure;
 using Microsoft.AspNetCore.RateLimiting;
 
-namespace DeviceStatusBeacon.Extensions;
+namespace DeviceStatusBeacon.Security.RateLimiting;
 
 /// <summary>
 /// 请求限流和认证失败阻断配置扩展方法

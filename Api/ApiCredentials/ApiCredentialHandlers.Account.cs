@@ -1,7 +1,7 @@
 ﻿using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 
-namespace DeviceStatusBeacon.Api;
+namespace DeviceStatusBeacon.Api.ApiCredentials;
 
 /// <summary>
 /// API 凭据管理请求处理方法

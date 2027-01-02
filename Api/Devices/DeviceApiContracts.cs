@@ -1,4 +1,4 @@
-﻿namespace DeviceStatusBeacon.Api;
+﻿namespace DeviceStatusBeacon.Api.Devices;
 
 /// <summary>
 /// 设备列表 API 响应。

@@ -1,7 +1,7 @@
 ﻿using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 
-namespace DeviceStatusBeacon.Security;
+namespace DeviceStatusBeacon.Security.Signature;
 
 /// <summary>
 /// 用于计算签名的基础信息

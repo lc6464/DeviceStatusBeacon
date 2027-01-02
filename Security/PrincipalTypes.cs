@@ -1,4 +1,4 @@
-﻿namespace DeviceStatusBeacon.Extensions;
+﻿namespace DeviceStatusBeacon.Security;
 
 /// <summary>
 /// 主体类型

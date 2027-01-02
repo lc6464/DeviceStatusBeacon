@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 
-namespace DeviceStatusBeacon.Api;
+namespace DeviceStatusBeacon.Api.ApiCredentials;
 
 internal static partial class ApiCredentialHandlers {
 	/// <summary>

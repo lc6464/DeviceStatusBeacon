@@ -1,4 +1,4 @@
-﻿namespace DeviceStatusBeacon.Extensions;
+﻿namespace DeviceStatusBeacon.Security.Signature;
 
 /// <summary>
 /// 为 <see cref="HttpContext"/> 提供签名认证实体读取相关的扩展方法。

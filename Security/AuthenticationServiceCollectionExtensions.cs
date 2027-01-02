@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 
-namespace DeviceStatusBeacon.Extensions;
+namespace DeviceStatusBeacon.Security;
 
 /// <summary>
 /// 认证与授权配置扩展方法。

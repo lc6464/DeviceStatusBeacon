@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Primitives;
 
-namespace DeviceStatusBeacon.Security;
+namespace DeviceStatusBeacon.Security.Signature;
 
 /// <summary>
 /// 鉴权方案枚举

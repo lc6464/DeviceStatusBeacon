@@ -1,4 +1,4 @@
-﻿namespace DeviceStatusBeacon.Api;
+﻿namespace DeviceStatusBeacon.Api.Devices;
 
 /// <summary>
 /// Device 分类 Minimal API 注册扩展方法

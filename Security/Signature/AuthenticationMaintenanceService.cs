@@ -1,4 +1,4 @@
-﻿namespace DeviceStatusBeacon.Security;
+﻿namespace DeviceStatusBeacon.Security.Signature;
 
 /// <summary>
 /// 负责执行签名鉴权相关后台维护任务的服务

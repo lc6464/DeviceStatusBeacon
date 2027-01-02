@@ -1,4 +1,4 @@
-﻿namespace DeviceStatusBeacon.Security;
+﻿namespace DeviceStatusBeacon.Security.Signature;
 
 /// <summary>
 /// 基于进程内存字典的 nonce 防重放服务

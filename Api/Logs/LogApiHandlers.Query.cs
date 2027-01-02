@@ -1,6 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 
-namespace DeviceStatusBeacon.Api;
+namespace DeviceStatusBeacon.Api.Logs;
 
 internal static partial class LogApiHandlers {
 	/// <summary>

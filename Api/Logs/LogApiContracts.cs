@@ -1,4 +1,4 @@
-﻿namespace DeviceStatusBeacon.Api;
+﻿namespace DeviceStatusBeacon.Api.Logs;
 
 /// <summary>
 /// 日志列表 API 响应

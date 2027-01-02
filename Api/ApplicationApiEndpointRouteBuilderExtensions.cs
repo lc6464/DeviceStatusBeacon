@@ -1,4 +1,8 @@
-﻿namespace DeviceStatusBeacon.Api;
+﻿using DeviceStatusBeacon.Api.ApiCredentials;
+using DeviceStatusBeacon.Api.Devices;
+using DeviceStatusBeacon.Api.Logs;
+
+namespace DeviceStatusBeacon.Api;
 
 /// <summary>
 /// 应用 Minimal API 注册扩展方法
